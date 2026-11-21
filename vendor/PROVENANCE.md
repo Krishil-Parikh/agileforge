@@ -11,3 +11,6 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/pi/schema/ | earendil-works/pi | 780bf31fca | packages/schema (src, package.json) | MIT | none |
 | vendor/pi/telemetry/ | earendil-works/pi | 780bf31fca | packages/telemetry (src, package.json) | MIT | none |
 | vendor/pi/*/package.json | earendil-works/pi | 780bf31fca | packages/*/package.json | MIT | exports point at src/*.ts; deps trimmed to @google/genai, openai, partial-json (scripts/vendor-pi-workspace.ts) |
+| vendor/oh-my-pi/packages/coding-agent/src/config/model-roles.ts | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/config/model-roles.ts | MIT | none |
+| vendor/deepseek-harness/packages/llm/llm-deepseek/src/index.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/llm/llm-deepseek/src/index.ts | MIT | none |
+| vendor/deepseek-harness/packages/llm/deepseek-llm-api-extensions/src/index.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/llm/deepseek-llm-api-extensions/src/index.ts | MIT | none |

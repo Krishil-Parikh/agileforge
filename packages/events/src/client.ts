@@ -68,7 +68,9 @@ export class DaemonClient {
           {
             headers: authHeaders(this.endpoint),
             ...(opts.signal ? { signal: opts.signal } : {}),
-          },
+            // Live streams stay open indefinitely; reconnect logic handles drops.
+            timeout: false,
+          } as RequestInit,
         );
         if (!r.ok || !r.body) throw new Error(`stream ${r.status}`);
         opts.onState?.("online");

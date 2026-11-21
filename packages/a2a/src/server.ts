@@ -210,9 +210,12 @@ export function serveAgent(opts: {
         return new Response(
           new ReadableStream({
             async start(c) {
+              // Heartbeat comments keep long, quiet task streams alive.
+              const hb = setInterval(() => c.enqueue(enc.encode(": hb\n\n")), 15_000);
               try {
                 for await (const chunk of gen) c.enqueue(enc.encode(`data: ${JSON.stringify(chunk)}\n\n`));
               } finally {
+                clearInterval(hb);
                 c.close();
               }
             },

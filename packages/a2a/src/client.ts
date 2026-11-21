@@ -67,7 +67,9 @@ export async function sendTask(opts: {
       params: { message: msg },
     }),
     ...(opts.signal ? { signal: opts.signal } : {}),
-  });
+    // Agent tasks run for many minutes; only the abort signal may end this stream (Bun's default is 5 min).
+    timeout: false,
+  } as RequestInit);
   if (!res.ok || !res.body) throw new Error(`A2A ${res.status}: ${await res.text().catch(() => "")}`);
   const out: TaskOutcome = { taskId: "", state: "unknown", text: "" };
   const dec = new TextDecoder();

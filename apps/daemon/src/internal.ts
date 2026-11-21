@@ -1,6 +1,6 @@
 // Worker-facing routes (per-worker bearer tokens) and the task/agent control routes that drive them.
 import type { EventInput, EventType } from "@agileforge/events";
-import { type ProjectHub, parseTaskCard, runSingleTask, TaskCardSchema } from "@agileforge/orchestrator";
+import { type ProjectHub, parseTaskCard, runSingleTask, setStage, TaskCardSchema } from "@agileforge/orchestrator";
 import { newId } from "@agileforge/shared";
 import type { ToolExecState } from "@agileforge/store";
 import { parse as parseYaml } from "yaml";
@@ -150,14 +150,18 @@ export function internalRoutes(
       : TaskCardSchema.parse(typeof body.card === "string" ? parseYaml(body.card) : body.card);
     const run = runSingleTask(rt, card, ctx.supervisor, body.agentId ? { agentId: body.agentId } : {});
     if (body.wait) return json(await run);
-    run.catch((e) =>
+    run.catch((e) => {
       rt.tx(() =>
         rt.emit({
           type: "supervisor.alert",
+          taskId: card.id,
           payload: { detector: "task_runner", severity: "critical", message: String(e) },
         }),
-      ),
-    );
+      );
+      // Never leave a task stuck in `working` when its runner died.
+      if (rt.repos.tasks.get(card.id))
+        setStage(rt, card.id, "blocked", `task runner failed: ${String(e).slice(0, 200)}`);
+    });
     return json({ taskId: card.id, started: true }, 202);
   });
 

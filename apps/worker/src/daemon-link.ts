@@ -70,7 +70,9 @@ export class DaemonLink {
       method: "POST",
       headers: this.headers(),
       body: JSON.stringify({ agentId: this.env.agentId, kind, title, payload }),
-    }).catch(() => null);
+      // Waits for a human; no client-side timeout.
+      timeout: false,
+    } as RequestInit).catch(() => null);
     if (!r?.ok) return false;
     const j = (await r.json()) as { data?: { status?: string } };
     return j.data?.status === "approved";

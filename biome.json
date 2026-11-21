@@ -1,17 +1,9 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
   "files": {
-    "includes": [
-      "apps/**",
-      "packages/**",
-      "scripts/**",
-      "evals/**",
-      "!**/node_modules",
-      "!vendor",
-      "!.upstream"
-    ]
+    "includes": ["apps/**", "packages/**", "scripts/**", "evals/**", "!**/node_modules", "!vendor", "!.upstream"]
   },
-  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 110 },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "linter": {
     "enabled": true,
     "rules": {

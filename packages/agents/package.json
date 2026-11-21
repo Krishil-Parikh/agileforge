@@ -8,8 +8,11 @@
   },
   "dependencies": {
     "@agileforge/harness": "workspace:*",
+    "@agileforge/llm": "workspace:*",
     "@agileforge/memory": "workspace:*",
     "@agileforge/shared": "workspace:*",
+    "@agileforge/tools": "workspace:*",
+    "yaml": "2.8.1",
     "zod": "3.25.76"
   }
 }

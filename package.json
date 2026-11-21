@@ -1,0 +1,20 @@
+{
+  "name": "agileforge",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "depcruise": "depcruise apps packages --config .dependency-cruiser.cjs",
+    "test": "bun test",
+    "check": "bun run lint && bun run typecheck && bun run depcruise && bun run test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/bun": "^1.4.5",
+    "dependency-cruiser": "^18.8.0",
+    "typescript": "5.9.3"
+  }
+}

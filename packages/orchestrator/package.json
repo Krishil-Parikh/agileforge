@@ -1,0 +1,19 @@
+{
+  "name": "@agileforge/orchestrator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@agileforge/agile": "workspace:*",
+    "@agileforge/qa": "workspace:*",
+    "@agileforge/checkpoints": "workspace:*",
+    "@agileforge/env": "workspace:*",
+    "@agileforge/ingest": "workspace:*",
+    "@agileforge/a2a": "workspace:*",
+    "@agileforge/telemetry": "workspace:*",
+    "@agileforge/shared": "workspace:*"
+  }
+}

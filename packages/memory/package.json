@@ -1,0 +1,14 @@
+{
+  "name": "@agileforge/memory",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@agileforge/store": "workspace:*",
+    "@agileforge/llm": "workspace:*",
+    "@agileforge/shared": "workspace:*"
+  }
+}

@@ -10,8 +10,246 @@
         "typescript": "5.9.3",
       },
     },
+    "packages/a2a": {
+      "name": "@agileforge/a2a",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/events": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/agents": {
+      "name": "@agileforge/agents",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/harness": "workspace:*",
+        "@agileforge/memory": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/agile": {
+      "name": "@agileforge/agile",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/docs": "workspace:*",
+        "@agileforge/scheduler": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/checkpoints": {
+      "name": "@agileforge/checkpoints",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/gitops": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+        "@agileforge/store": "workspace:*",
+      },
+    },
+    "packages/contracts": {
+      "name": "@agileforge/contracts",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/shared": "workspace:*",
+        "@agileforge/store": "workspace:*",
+      },
+    },
+    "packages/docs": {
+      "name": "@agileforge/docs",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/shared": "workspace:*",
+        "@agileforge/store": "workspace:*",
+      },
+    },
+    "packages/env": {
+      "name": "@agileforge/env",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/policy": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/events": {
+      "name": "@agileforge/events",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/shared": "workspace:*",
+        "@agileforge/store": "workspace:*",
+      },
+    },
+    "packages/gitops": {
+      "name": "@agileforge/gitops",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/kernel": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/harness": {
+      "name": "@agileforge/harness",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/events": "workspace:*",
+        "@agileforge/llm": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+        "@agileforge/tools": "workspace:*",
+      },
+    },
+    "packages/ingest": {
+      "name": "@agileforge/ingest",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/gitops": "workspace:*",
+        "@agileforge/memory": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/kernel": {
+      "name": "@agileforge/kernel",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/llm": {
+      "name": "@agileforge/llm",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/memory": {
+      "name": "@agileforge/memory",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/llm": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+        "@agileforge/store": "workspace:*",
+      },
+    },
+    "packages/orchestrator": {
+      "name": "@agileforge/orchestrator",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/a2a": "workspace:*",
+        "@agileforge/agile": "workspace:*",
+        "@agileforge/checkpoints": "workspace:*",
+        "@agileforge/env": "workspace:*",
+        "@agileforge/ingest": "workspace:*",
+        "@agileforge/qa": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+        "@agileforge/telemetry": "workspace:*",
+      },
+    },
+    "packages/policy": {
+      "name": "@agileforge/policy",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/kernel": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/qa": {
+      "name": "@agileforge/qa",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/gitops": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/sandbox": {
+      "name": "@agileforge/sandbox",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/kernel": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/scheduler": {
+      "name": "@agileforge/scheduler",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/contracts": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/shared": {
+      "name": "@agileforge/shared",
+      "version": "0.0.0",
+    },
+    "packages/store": {
+      "name": "@agileforge/store",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/telemetry": {
+      "name": "@agileforge/telemetry",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/events": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "packages/tools": {
+      "name": "@agileforge/tools",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/kernel": "workspace:*",
+        "@agileforge/policy": "workspace:*",
+        "@agileforge/sandbox": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
   },
   "packages": {
+    "@agileforge/a2a": ["@agileforge/a2a@workspace:packages/a2a"],
+
+    "@agileforge/agents": ["@agileforge/agents@workspace:packages/agents"],
+
+    "@agileforge/agile": ["@agileforge/agile@workspace:packages/agile"],
+
+    "@agileforge/checkpoints": ["@agileforge/checkpoints@workspace:packages/checkpoints"],
+
+    "@agileforge/contracts": ["@agileforge/contracts@workspace:packages/contracts"],
+
+    "@agileforge/docs": ["@agileforge/docs@workspace:packages/docs"],
+
+    "@agileforge/env": ["@agileforge/env@workspace:packages/env"],
+
+    "@agileforge/events": ["@agileforge/events@workspace:packages/events"],
+
+    "@agileforge/gitops": ["@agileforge/gitops@workspace:packages/gitops"],
+
+    "@agileforge/harness": ["@agileforge/harness@workspace:packages/harness"],
+
+    "@agileforge/ingest": ["@agileforge/ingest@workspace:packages/ingest"],
+
+    "@agileforge/kernel": ["@agileforge/kernel@workspace:packages/kernel"],
+
+    "@agileforge/llm": ["@agileforge/llm@workspace:packages/llm"],
+
+    "@agileforge/memory": ["@agileforge/memory@workspace:packages/memory"],
+
+    "@agileforge/orchestrator": ["@agileforge/orchestrator@workspace:packages/orchestrator"],
+
+    "@agileforge/policy": ["@agileforge/policy@workspace:packages/policy"],
+
+    "@agileforge/qa": ["@agileforge/qa@workspace:packages/qa"],
+
+    "@agileforge/sandbox": ["@agileforge/sandbox@workspace:packages/sandbox"],
+
+    "@agileforge/scheduler": ["@agileforge/scheduler@workspace:packages/scheduler"],
+
+    "@agileforge/shared": ["@agileforge/shared@workspace:packages/shared"],
+
+    "@agileforge/store": ["@agileforge/store@workspace:packages/store"],
+
+    "@agileforge/telemetry": ["@agileforge/telemetry@workspace:packages/telemetry"],
+
+    "@agileforge/tools": ["@agileforge/tools@workspace:packages/tools"],
+
     "@biomejs/biome": ["@biomejs/biome@2.6.8", "", { "optionalDependencies": { "@biomejs/cli-android-arm64": "2.6.8", "@biomejs/cli-android-x64": "2.6.8", "@biomejs/cli-darwin-arm64": "2.6.8", "@biomejs/cli-darwin-x64": "2.6.8", "@biomejs/cli-linux-arm64": "2.6.8", "@biomejs/cli-linux-arm64-musl": "2.6.8", "@biomejs/cli-linux-x64": "2.6.8", "@biomejs/cli-linux-x64-musl": "2.6.8", "@biomejs/cli-win32-arm64": "2.6.8", "@biomejs/cli-win32-x64": "2.6.8" }, "bin": { "biome": "bin/biome" } }, "sha512-kqZUFvX6/aYQOmzfRN5ANcfNS9wLH4aHLWWP/dQKyhRZVoA6rdWszA7DGugFcxPbMiznUyVYyukVl+ExZN4PQA=="],
 
     "@biomejs/cli-android-arm64": ["@biomejs/cli-android-arm64@2.6.8", "", { "os": "android", "cpu": "arm64" }, "sha512-X4JKPLK85kfUTwuuaORFplnBfGjKkp62PsFhhcL7F/Tpltc7pyUofjlkkMnlZZLWsifFl7LNB8ngVrwJg1uo1Q=="],

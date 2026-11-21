@@ -1,0 +1,14 @@
+{
+  "name": "@agileforge/checkpoints",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@agileforge/gitops": "workspace:*",
+    "@agileforge/store": "workspace:*",
+    "@agileforge/shared": "workspace:*"
+  }
+}

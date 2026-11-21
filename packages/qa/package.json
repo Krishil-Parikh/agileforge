@@ -1,0 +1,13 @@
+{
+  "name": "@agileforge/qa",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@agileforge/gitops": "workspace:*",
+    "@agileforge/shared": "workspace:*"
+  }
+}

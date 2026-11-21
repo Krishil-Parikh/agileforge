@@ -1,0 +1,14 @@
+{
+  "name": "@agileforge/ingest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@agileforge/memory": "workspace:*",
+    "@agileforge/gitops": "workspace:*",
+    "@agileforge/shared": "workspace:*"
+  }
+}

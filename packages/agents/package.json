@@ -1,0 +1,14 @@
+{
+  "name": "@agileforge/agents",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@agileforge/harness": "workspace:*",
+    "@agileforge/memory": "workspace:*",
+    "@agileforge/shared": "workspace:*"
+  }
+}

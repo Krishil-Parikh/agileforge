@@ -10,6 +10,7 @@
     "@agileforge/kernel": "workspace:*",
     "@agileforge/policy": "workspace:*",
     "@agileforge/sandbox": "workspace:*",
-    "@agileforge/shared": "workspace:*"
+    "@agileforge/shared": "workspace:*",
+    "zod": "3.25.76"
   }
 }

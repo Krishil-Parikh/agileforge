@@ -7,8 +7,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@agileforge/store": "workspace:*",
     "@agileforge/llm": "workspace:*",
-    "@agileforge/shared": "workspace:*"
+    "@agileforge/shared": "workspace:*",
+    "@agileforge/store": "workspace:*",
+    "zod": "3.25.76"
   }
 }

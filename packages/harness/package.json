@@ -7,9 +7,10 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@agileforge/llm": "workspace:*",
-    "@agileforge/tools": "workspace:*",
     "@agileforge/events": "workspace:*",
-    "@agileforge/shared": "workspace:*"
+    "@agileforge/llm": "workspace:*",
+    "@agileforge/shared": "workspace:*",
+    "@agileforge/tools": "workspace:*",
+    "zod": "3.25.76"
   }
 }

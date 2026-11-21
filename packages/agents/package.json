@@ -9,6 +9,7 @@
   "dependencies": {
     "@agileforge/harness": "workspace:*",
     "@agileforge/memory": "workspace:*",
-    "@agileforge/shared": "workspace:*"
+    "@agileforge/shared": "workspace:*",
+    "zod": "3.25.76"
   }
 }

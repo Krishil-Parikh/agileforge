@@ -7,8 +7,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@agileforge/scheduler": "workspace:*",
     "@agileforge/docs": "workspace:*",
-    "@agileforge/shared": "workspace:*"
+    "@agileforge/scheduler": "workspace:*",
+    "@agileforge/shared": "workspace:*",
+    "zod": "3.25.76"
   }
 }

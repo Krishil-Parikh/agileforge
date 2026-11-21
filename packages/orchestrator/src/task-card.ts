@@ -1,0 +1,31 @@
+// Task card (TA §16.1).
+import { parse as parseYaml, stringify } from "yaml";
+import { z } from "zod";
+
+export const TaskCardSchema = z.object({
+  id: z.string().regex(/^T-\d+$/, "task ids look like T-014"),
+  title: z.string().min(3),
+  req_ids: z.array(z.string()).default([]),
+  lane: z.enum(["frontend", "backend", "data", "infra", "fullstack", "qa"]).default("fullstack"),
+  depends_on: z.array(z.string()).default([]),
+  contracts: z.array(z.string()).default([]),
+  allowed_paths: z.array(z.string()).default([]),
+  acceptance: z.array(z.string()).default([]),
+  estimate: z.enum(["XS", "S", "M", "L", "XL"]).default("M"),
+  test_command: z.string().optional(),
+});
+
+export type TaskCard = z.infer<typeof TaskCardSchema>;
+
+export function parseTaskCard(text: string): TaskCard {
+  return TaskCardSchema.parse(parseYaml(text));
+}
+
+export const taskCardYaml = (c: TaskCard) => stringify(c);
+
+export const branchFor = (c: Pick<TaskCard, "id" | "title">) =>
+  `af/${c.id}-${c.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40)}`;

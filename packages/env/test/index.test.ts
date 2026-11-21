@@ -24,10 +24,10 @@ test("docker installed but daemon down is degraded, not ok", () => {
   expect(c.version).toBe("27.1.1");
 });
 
-test("real scan of this machine returns a check per tool", { timeout: 120_000 }, () => {
+test("real scan of this machine returns a check per tool", () => {
   const r = scan([{ tool: "git", neededBy: "core" }]);
   expect(r.checks.find((c) => c.id === "git")?.found).toBeTruthy();
   expect(r.machine.ramGb).toBeGreaterThan(0);
   const s = summarize(r.checks);
   expect(s.ok + s.missing + s.optional).toBe(r.checks.length);
-});
+}, 120_000);

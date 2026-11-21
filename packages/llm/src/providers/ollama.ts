@@ -1,0 +1,111 @@
+// Ollama provider: chat through pi-ai's OpenAI-compatible adapter (Ollama serves /v1), embeddings and
+// model discovery through Ollama's native API. Local models cost $0.
+import { isEmbeddingModelName, type ModelCatalog, ollamaModelInfo } from "../models/catalog.ts";
+import type { ModelRef } from "../types.ts";
+import { piBackedStream } from "./pi-provider.ts";
+import type { Provider, ProviderStreamRequest } from "./provider.ts";
+
+interface TagModel {
+  name: string;
+  details?: { family?: string; families?: string[] | null };
+}
+
+const EMBED_FAMILIES = new Set(["nomic-bert", "bert", "xlm-roberta", "gemma-embedding", "jina-bert-v2"]);
+
+export interface OllamaOptions {
+  host?: string;
+  catalog: ModelCatalog;
+  fetch?: typeof fetch;
+}
+
+export class OllamaProvider implements Provider {
+  readonly id = "ollama";
+  private ctxCache = new Map<string, number>();
+  private readonly host: string;
+  private readonly f: typeof fetch;
+
+  constructor(private readonly opts: OllamaOptions) {
+    this.host = (opts.host ?? process.env.OLLAMA_HOST ?? "http://127.0.0.1:11434").replace(/\/$/, "");
+    if (!/^https?:\/\//.test(this.host)) this.host = `http://${this.host}`;
+    this.f = opts.fetch ?? fetch;
+  }
+
+  supports(model: ModelRef): boolean {
+    return model.provider === "ollama";
+  }
+
+  async available(): Promise<boolean> {
+    return (await this.tags()) !== null;
+  }
+
+  async tags(): Promise<TagModel[] | null> {
+    try {
+      const r = await this.f(`${this.host}/api/tags`, { signal: AbortSignal.timeout(2500) });
+      if (!r.ok) return null;
+      return ((await r.json()) as { models: TagModel[] }).models ?? [];
+    } catch {
+      return null;
+    }
+  }
+
+  static isEmbedding(m: TagModel): boolean {
+    const fams = [m.details?.family, ...(m.details?.families ?? [])];
+    return isEmbeddingModelName(m.name) || fams.some((f) => !!f && EMBED_FAMILIES.has(f));
+  }
+
+  async listModels(): Promise<string[]> {
+    return (await this.tags())?.filter((m) => !OllamaProvider.isEmbedding(m)).map((m) => m.name) ?? [];
+  }
+
+  async listEmbeddingModels(): Promise<string[]> {
+    return (await this.tags())?.filter((m) => OllamaProvider.isEmbedding(m)).map((m) => m.name) ?? [];
+  }
+
+  /** Context length from /api/show (model_info.*.context_length), cached. */
+  private async contextWindow(model: string): Promise<number> {
+    const hit = this.ctxCache.get(model);
+    if (hit) return hit;
+    let n = 32_768;
+    try {
+      const r = await this.f(`${this.host}/api/show`, {
+        method: "POST",
+        body: JSON.stringify({ model }),
+        signal: AbortSignal.timeout(3000),
+      });
+      if (r.ok) {
+        const j = (await r.json()) as { model_info?: Record<string, unknown>; parameters?: string };
+        const fromParams = /num_ctx\s+(\d+)/.exec(j.parameters ?? "")?.[1];
+        const fromInfo = Object.entries(j.model_info ?? {}).find(([k]) => k.endsWith(".context_length"))?.[1];
+        n = Number(fromParams ?? fromInfo ?? n) || n;
+      }
+    } catch {}
+    this.ctxCache.set(model, n);
+    return n;
+  }
+
+  stream(req: ProviderStreamRequest) {
+    return piBackedStream(
+      {
+        api: "openai-completions",
+        baseUrl: () => `${this.host}/v1`,
+        apiKey: () => "ollama",
+        catalog: this.opts.catalog,
+        modelInfo: async (id) =>
+          this.opts.catalog.list("ollama").find((m) => m.id === id) ??
+          ollamaModelInfo(id, await this.contextWindow(id)),
+      },
+      req,
+    );
+  }
+
+  async embed(texts: string[], model: ModelRef, signal?: AbortSignal): Promise<number[][]> {
+    const r = await this.f(`${this.host}/api/embed`, {
+      method: "POST",
+      body: JSON.stringify({ model: model.model, input: texts, truncate: true }),
+      ...(signal ? { signal } : {}),
+    });
+    if (!r.ok) throw new Error(`ollama embed ${r.status}: ${await r.text()}`);
+    const j = (await r.json()) as { embeddings: number[][] };
+    return j.embeddings;
+  }
+}

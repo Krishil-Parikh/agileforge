@@ -74,7 +74,7 @@ test.skipIf(!srtUp)(
     const outside = mk(join(tmpdir(), "af-srt-out-"));
     const sb = createSandbox("srt", { writable: [root], denyRead: [], network: "none" });
     const ok = await sb.run(`echo hi > "${join(root, "in.txt")}"`, { cwd: root });
-    expect(ok.exitCode).toBe(0);
+    expect({ code: ok.exitCode, err: ok.stderr }).toEqual({ code: 0, err: expect.any(String) });
     const bad = await sb.run(`echo pwned > "${join(outside, "x.txt")}"`, { cwd: root });
     expect(bad.exitCode).not.toBe(0);
   },

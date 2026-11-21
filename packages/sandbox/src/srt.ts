@@ -1,6 +1,10 @@
 // `srt` adapter: Anthropic sandbox-runtime (Apache-2.0; source vendored in vendor/sandbox-runtime, runtime from the
 // published package for its prebuilt srt-win.exe / seccomp helpers). OS-level filesystem + network restrictions:
 // bubblewrap on Linux, seatbelt on macOS, srt-win (dedicated account + WFP fence) on Windows (TA §22.1).
+
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Sandbox, SandboxPolicy, ShellProcess, ShellResult, ShellRunOptions } from "@agileforge/kernel";
 import { killTree, shellArgv } from "./none.ts";
 import { isInside } from "./paths.ts";
@@ -93,7 +97,34 @@ export async function srtAvailability(): Promise<SrtAvailability> {
   }
   const deps = (await m.SandboxManager.checkDependenciesAsync?.()) ?? m.SandboxManager.checkDependencies?.();
   if (deps?.errors.length) return { available: false, reason: deps.errors.join("; ") };
-  return { available: true };
+  // Dependencies present is not enough: e.g. Ubuntu 24.04's AppArmor userns restriction makes bubblewrap fail at
+  // runtime. Run a real command once; if it can't run, srt is unavailable and selection falls back (fail soft).
+  const probe = await probeSrt();
+  return probe.ok ? { available: true } : { available: false, reason: `srt probe failed: ${probe.detail}` };
+}
+
+let probed: { ok: boolean; detail: string } | null = null;
+
+/** Runs `echo ok` inside srt with a throwaway policy (cached per process). */
+export async function probeSrt(): Promise<{ ok: boolean; detail: string }> {
+  if (probed) return probed;
+  const dir = mkdtempSync(join(tmpdir(), "af-srt-probe-"));
+  try {
+    const r = await new SrtSandbox({ writable: [dir], denyRead: [], network: "none" }).run(
+      `echo ok > "${join(dir, "p")}" && echo ok`,
+      {
+        cwd: dir,
+        timeoutMs: 20_000,
+      },
+    );
+    probed = {
+      ok: r.exitCode === 0 && r.stdout.includes("ok"),
+      detail: `${r.exitCode} ${r.stderr.trim().slice(0, 300)}`,
+    };
+  } catch (e) {
+    probed = { ok: false, detail: String(e).slice(0, 300) };
+  }
+  return probed;
 }
 
 /** Windows one-time elevated install (shows a UAC prompt). Only ever called after an `env_install` approval. */

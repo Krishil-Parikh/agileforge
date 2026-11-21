@@ -10,12 +10,17 @@ export const DEFAULT_IMAGE = process.env.AGILEFORGE_SANDBOX_IMAGE ?? "oven/bun:1
 export function dockerAvailable(): { available: boolean; reason?: string } {
   const bin = Bun.which("docker") ?? Bun.which("podman");
   if (!bin) return { available: false, reason: "docker not installed" };
-  const r = Bun.spawnSync([bin, "info", "--format", "{{.ServerVersion}}"], {
+  // Linux containers are required (a Windows-containers engine cannot run the Linux sandbox image).
+  const r = Bun.spawnSync([bin, "info", "--format", "{{.OSType}}"], {
     stdout: "pipe",
     stderr: "pipe",
     timeout: 8000,
   });
-  return r.exitCode === 0 ? { available: true } : { available: false, reason: "docker daemon is not running" };
+  if (r.exitCode !== 0) return { available: false, reason: "docker daemon is not running" };
+  const os = r.stdout.toString().trim();
+  return os === "linux"
+    ? { available: true }
+    : { available: false, reason: `docker engine runs ${os} containers, not linux` };
 }
 
 /** Host path → container path; the workspace (first writable path) is mounted at /workspace. */

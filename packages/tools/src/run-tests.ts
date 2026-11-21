@@ -43,7 +43,38 @@ export function detectRunner(root: string): Runner | null {
     };
   if (has("go.mod")) return { name: "go", junit: false, command: () => "go test ./..." };
   if (has("Cargo.toml")) return { name: "cargo", junit: false, command: () => "cargo test" };
+  // No manifest (greenfield): fall back on test-file conventions.
+  if (hasFiles(root, "**/*.{test,spec}.{ts,tsx,js,mjs}") && Bun.which("bun")) return bunRunner;
+  if (hasFiles(root, "**/{test_*,*_test}.py"))
+    return {
+      name: "pytest",
+      junit: true,
+      command: (j, f) => `python -m pytest -q --junitxml="${j}"${f ? ` -k "${f}"` : ""}`,
+    };
   return null;
+}
+
+/** A filter that looks like a file path is passed positionally; anything else is a test-name pattern. */
+const bunFilter = (f?: string) => (!f ? "" : /[\\/]|\.(test|spec)\./.test(f) ? ` "${f}"` : ` -t "${f}"`);
+
+const bunRunner: Runner = {
+  name: "bun",
+  junit: true,
+  command: (j, f) => `bun test --reporter=junit --reporter-outfile="${j}"${bunFilter(f)}`,
+};
+
+function hasFiles(root: string, pattern: string): boolean {
+  for (const f of new Bun.Glob(pattern).scanSync({ cwd: root, onlyFiles: true })) {
+    if (!/(^|[\\/])(node_modules|\.git|\.agileforge)[\\/]/.test(f)) return true;
+  }
+  return false;
+}
+
+/** A custom `bun test …` command still gets JUnit output, so results stay structured. */
+function customRunner(command: string): Runner {
+  if (/^bun test\b/.test(command.trim()) && !command.includes("--reporter"))
+    return { name: "bun", junit: true, command: (j) => `${command.trim()} --reporter=junit --reporter-outfile="${j}"` };
+  return { name: "custom", junit: false, command: () => command };
 }
 
 /** Minimal JUnit XML reader: <testcase name classname time> with <failure>/<error>/<skipped>. */
@@ -83,7 +114,7 @@ const decode = (s: string) =>
     .replace(/&amp;/g, "&");
 
 export async function runTests(ctx: ToolContext, filter?: string, command?: string) {
-  const runner = command ? { name: "custom", junit: false, command: () => command } : detectRunner(ctx.root);
+  const runner = command ? customRunner(command) : detectRunner(ctx.root);
   if (!runner)
     return {
       ok: false,

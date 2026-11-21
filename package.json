@@ -7,7 +7,7 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "depcruise": "depcruise apps packages --config .dependency-cruiser.cjs",
+    "depcruise": "bun --bun depcruise apps packages --config .dependency-cruiser.cjs",
     "test": "bun test",
     "check": "bun run lint && bun run typecheck && bun run depcruise && bun run test"
   },

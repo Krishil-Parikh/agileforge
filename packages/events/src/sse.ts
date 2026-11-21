@@ -59,10 +59,7 @@ export function sseResponse(log: EventLog, opts: SseOptions): Response {
           close();
         } else push(ev);
       });
-      const hb = setInterval(
-        () => !closed && controller.enqueue(enc.encode(": hb\n\n")),
-        opts.heartbeatMs ?? 15000,
-      );
+      const hb = setInterval(() => !closed && controller.enqueue(enc.encode(": hb\n\n")), opts.heartbeatMs ?? 15000);
       cleanup = () => {
         unsubscribe();
         clearInterval(hb);

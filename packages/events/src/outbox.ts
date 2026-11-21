@@ -99,9 +99,7 @@ export class Outbox {
       const tasks = [...this.running.entries()].filter(([,]) => true);
       const relevant = kind
         ? tasks.filter(
-            ([id]) =>
-              this.store.get<{ kind: string }>("SELECT kind FROM outbox WHERE id=$i", { i: id })?.kind ===
-              kind,
+            ([id]) => this.store.get<{ kind: string }>("SELECT kind FROM outbox WHERE id=$i", { i: id })?.kind === kind,
           )
         : tasks;
       if (!relevant.length) return;
@@ -185,16 +183,13 @@ export class Outbox {
     } else {
       const attempts = row.attempts + 1;
       const delay = Math.min(h.retry[1], h.retry[0] * 2 ** Math.min(row.attempts, 16));
-      this.store.run(
-        "UPDATE outbox SET status = $s, attempts = $a, last_error = $e, next_at = $n WHERE id = $i",
-        {
-          i: row.id,
-          s: attempts >= h.maxAttempts ? "dead" : "queued",
-          a: attempts,
-          e: String(failure instanceof Error ? failure.message : failure).slice(0, 1000),
-          n: this.now() + delay,
-        },
-      );
+      this.store.run("UPDATE outbox SET status = $s, attempts = $a, last_error = $e, next_at = $n WHERE id = $i", {
+        i: row.id,
+        s: attempts >= h.maxAttempts ? "dead" : "queued",
+        a: attempts,
+        e: String(failure instanceof Error ? failure.message : failure).slice(0, 1000),
+        n: this.now() + delay,
+      });
     }
   }
 }

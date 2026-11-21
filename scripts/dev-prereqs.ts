@@ -6,8 +6,7 @@ import { totalmem } from "node:os";
 
 const OLLAMA = process.env.OLLAMA_HOST ?? "http://127.0.0.1:11434";
 const ramGb = totalmem() / 1024 ** 3;
-const recommended =
-  ramGb >= 48 ? "qwen2.5-coder:32b" : ramGb >= 24 ? "qwen2.5-coder:14b" : "qwen2.5-coder:7b";
+const recommended = ramGb >= 48 ? "qwen2.5-coder:32b" : ramGb >= 24 ? "qwen2.5-coder:14b" : "qwen2.5-coder:7b";
 const EMBED_FAMILIES = ["nomic-bert", "bert", "xlm-roberta", "gemma-embedding"];
 
 interface OllamaModel {
@@ -53,8 +52,7 @@ const tier = embeds.length
 rows.push(["embeddings", tier, "ok"]);
 rows.push(["RAM", `${ramGb.toFixed(1)} GB`, "ok"]);
 
-for (const [k, v, s] of rows)
-  console.log(`${s === "ok" ? "✓" : s === "optional" ? "○" : "✕"} ${k.padEnd(16)} ${v}`);
+for (const [k, v, s] of rows) console.log(`${s === "ok" ? "✓" : s === "optional" ? "○" : "✕"} ${k.padEnd(16)} ${v}`);
 
 if (process.argv.includes("--pull") && models && !chat.length) {
   console.log(`pulling ${recommended} …`);

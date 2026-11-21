@@ -3,7 +3,13 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const KEEP = new Set(["@google/genai", "openai", "partial-json", "@earendil-works/pi-schema", "@earendil-works/pi-telemetry"]);
+const KEEP = new Set([
+  "@google/genai",
+  "openai",
+  "partial-json",
+  "@earendil-works/pi-schema",
+  "@earendil-works/pi-telemetry",
+]);
 for (const p of ["ai", "schema", "telemetry"]) {
   const file = join(import.meta.dir, "..", "vendor", "pi", p, "package.json");
   const pkg = JSON.parse(readFileSync(file, "utf8"));

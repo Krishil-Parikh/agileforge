@@ -64,9 +64,7 @@ export class EventLog {
     const rows = this.store.all<EventRow>(
       `SELECT * FROM events WHERE project_id = $p AND seq > $s ${timelineId ? "AND timeline_id = $tl" : ""}
        ORDER BY seq LIMIT $l`,
-      timelineId
-        ? { p: projectId, s: after, l: limit, tl: timelineId }
-        : { p: projectId, s: after, l: limit },
+      timelineId ? { p: projectId, s: after, l: limit, tl: timelineId } : { p: projectId, s: after, l: limit },
     );
     return rows.map(toEvent);
   }

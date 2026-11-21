@@ -90,10 +90,9 @@ export class Repos {
     );
   }
   checkpointsFor(projectId: string): CheckpointRow[] {
-    return this.store.all<CheckpointRow>(
-      "SELECT * FROM checkpoints WHERE project_id = $p ORDER BY created_at, id",
-      { p: projectId },
-    );
+    return this.store.all<CheckpointRow>("SELECT * FROM checkpoints WHERE project_id = $p ORDER BY created_at, id", {
+      p: projectId,
+    });
   }
 }
 

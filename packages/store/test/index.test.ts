@@ -26,9 +26,7 @@ test("migrations create every §23 table and are idempotent", () => {
   const s = new Store(":memory:");
   expect(migrate(s)).toEqual(["0001_core.sql"]);
   expect(migrate(s)).toEqual([]);
-  const tables = s
-    .all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table'")
-    .map((r) => r.name);
+  const tables = s.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table'").map((r) => r.name);
   for (const t of ["projects", "agents", "tasks", "leases", "checkpoints", "events", "outbox", "approvals"]) {
     expect(tables).toContain(t);
   }

@@ -127,14 +127,7 @@ export interface LeaseRow {
   released_at: number | null;
 }
 
-export type MeetingKind =
-  | "kickoff"
-  | "sprint_planning"
-  | "standup"
-  | "contract_sync"
-  | "review"
-  | "retro"
-  | "grooming";
+export type MeetingKind = "kickoff" | "sprint_planning" | "standup" | "contract_sync" | "review" | "retro" | "grooming";
 export interface MeetingRow {
   id: string;
   project_id: string;

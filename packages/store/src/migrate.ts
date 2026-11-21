@@ -6,9 +6,7 @@ export const DEFAULT_MIGRATIONS_DIR = join(import.meta.dir, "..", "..", "..", "m
 
 /** Applies `NNNN_name.sql` files in order, each once, each in its own transaction. Returns applied names. */
 export function migrate(store: Store, dir: string = DEFAULT_MIGRATIONS_DIR): string[] {
-  store.db.exec(
-    "CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)",
-  );
+  store.db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)");
   const done = new Set(store.all<{ name: string }>("SELECT name FROM schema_migrations").map((r) => r.name));
   const files = readdirSync(dir)
     .filter((f) => /^\d{4}_.+\.sql$/.test(f))

@@ -10,6 +10,45 @@
         "typescript": "5.9.3",
       },
     },
+    "apps/cli": {
+      "name": "@agileforge/cli",
+      "version": "0.0.0",
+      "bin": {
+        "agileforge": "./src/main.ts",
+      },
+      "dependencies": {
+        "@agileforge/events": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "apps/daemon": {
+      "name": "@agileforge/daemon",
+      "version": "0.0.0",
+      "bin": {
+        "agileforged": "./src/main.ts",
+      },
+      "dependencies": {
+        "@agileforge/orchestrator": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "apps/tui": {
+      "name": "@agileforge/tui",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/events": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
+    "apps/worker": {
+      "name": "@agileforge/worker",
+      "version": "0.0.0",
+      "dependencies": {
+        "@agileforge/a2a": "workspace:*",
+        "@agileforge/agents": "workspace:*",
+        "@agileforge/shared": "workspace:*",
+      },
+    },
     "packages/a2a": {
       "name": "@agileforge/a2a",
       "version": "0.0.0",
@@ -212,7 +251,11 @@
 
     "@agileforge/checkpoints": ["@agileforge/checkpoints@workspace:packages/checkpoints"],
 
+    "@agileforge/cli": ["@agileforge/cli@workspace:apps/cli"],
+
     "@agileforge/contracts": ["@agileforge/contracts@workspace:packages/contracts"],
+
+    "@agileforge/daemon": ["@agileforge/daemon@workspace:apps/daemon"],
 
     "@agileforge/docs": ["@agileforge/docs@workspace:packages/docs"],
 
@@ -249,6 +292,10 @@
     "@agileforge/telemetry": ["@agileforge/telemetry@workspace:packages/telemetry"],
 
     "@agileforge/tools": ["@agileforge/tools@workspace:packages/tools"],
+
+    "@agileforge/tui": ["@agileforge/tui@workspace:apps/tui"],
+
+    "@agileforge/worker": ["@agileforge/worker@workspace:apps/worker"],
 
     "@biomejs/biome": ["@biomejs/biome@2.6.8", "", { "optionalDependencies": { "@biomejs/cli-android-arm64": "2.6.8", "@biomejs/cli-android-x64": "2.6.8", "@biomejs/cli-darwin-arm64": "2.6.8", "@biomejs/cli-darwin-x64": "2.6.8", "@biomejs/cli-linux-arm64": "2.6.8", "@biomejs/cli-linux-arm64-musl": "2.6.8", "@biomejs/cli-linux-x64": "2.6.8", "@biomejs/cli-linux-x64-musl": "2.6.8", "@biomejs/cli-win32-arm64": "2.6.8", "@biomejs/cli-win32-x64": "2.6.8" }, "bin": { "biome": "bin/biome" } }, "sha512-kqZUFvX6/aYQOmzfRN5ANcfNS9wLH4aHLWWP/dQKyhRZVoA6rdWszA7DGugFcxPbMiznUyVYyukVl+ExZN4PQA=="],
 

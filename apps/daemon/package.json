@@ -1,0 +1,16 @@
+{
+  "name": "@agileforge/daemon",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@agileforge/orchestrator": "workspace:*",
+    "@agileforge/shared": "workspace:*"
+  },
+  "bin": {
+    "agileforged": "./src/main.ts"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@agileforge/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@agileforge/events": "workspace:*",
+    "@agileforge/shared": "workspace:*"
+  },
+  "bin": {
+    "agileforge": "./src/main.ts"
+  }
+}

@@ -2,7 +2,11 @@
   "name": "agileforge",
   "private": true,
   "type": "module",
-  "workspaces": ["apps/*", "packages/*", "vendor/pi/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "vendor/pi/*"
+  ],
   "scripts": {
     "lint": "biome check .",
     "format": "biome format --write .",
@@ -16,5 +20,8 @@
     "@types/bun": "^1.4.5",
     "dependency-cruiser": "^18.8.0",
     "typescript": "5.9.3"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
   }
 }

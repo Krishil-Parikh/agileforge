@@ -1,0 +1,5 @@
+# Loads the Solid JSX transform for OpenTUI (.tsx) before any module is evaluated.
+preload = ["@opentui/solid/preload"]
+
+[test]
+preload = ["@opentui/solid/preload"]

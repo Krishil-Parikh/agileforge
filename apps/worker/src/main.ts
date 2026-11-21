@@ -89,6 +89,16 @@ export async function startWorker() {
         runtime.abort();
         return Response.json({ ok: true });
       }
+      if (u.pathname === "/pause" && req.method === "POST") {
+        runtime.pause.pause();
+        link.event({ type: "agent.status_changed", payload: { from: "working", to: "paused" } });
+        return Response.json({ ok: true });
+      }
+      if (u.pathname === "/resume" && req.method === "POST") {
+        runtime.pause.resume();
+        link.event({ type: "agent.status_changed", payload: { from: "paused", to: "working" } });
+        return Response.json({ ok: true });
+      }
       return new Response("not found", { status: 404 });
     },
   });
@@ -112,6 +122,18 @@ export async function startWorker() {
   };
   process.on("SIGTERM", shutdown);
   process.on("SIGINT", shutdown);
+  // Orphan guard: if the daemon dies (kill -9), workers must not keep editing files nobody supervises.
+  let misses = 0;
+  const heartbeat = setInterval(async () => {
+    const ok = await fetch(`${cfg.daemonUrl}/health`, { signal: AbortSignal.timeout(3000) })
+      .then((r) => r.status !== 0)
+      .catch(() => false);
+    misses = ok ? 0 : misses + 1;
+    if (misses >= 3) {
+      clearInterval(heartbeat);
+      await shutdown();
+    }
+  }, 5000);
   return { server, control, runtime };
 }
 

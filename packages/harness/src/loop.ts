@@ -37,6 +37,8 @@ export interface LoopDeps {
   maxTurns?: number;
   compaction?: CompactionConfig;
   maxOutputTokens?: number;
+  /** Awaited at every turn boundary; a paused project/agent blocks here (TA §24.2 "pause after current tool call"). */
+  gate?: () => Promise<void>;
   /** Called when a hook answers `ask`; resolves true to run the tool. */
   ask?: (reason: string, call: { tool: string; args: unknown }) => Promise<boolean>;
 }
@@ -103,6 +105,7 @@ export class AgentLoop {
     for (;;) {
       let more = true;
       while (more || pending.length) {
+        await this.d.gate?.();
         if (signal?.aborted) return { stopReason: "aborted", turns, finalText };
         if (turns >= maxTurns) return { stopReason: "max_turns", turns, finalText };
         for (const m of pending) this.d.session.addMessage(m);

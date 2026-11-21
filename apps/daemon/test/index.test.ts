@@ -62,3 +62,17 @@ test("llm proxy endpoint requires a token", async () => {
   const r = await fetch(`${d.info.url}/llm/embedder`);
   expect(r.status).toBe(401);
 });
+
+test("malformed task card YAML is a 400, not a 500", async () => {
+  const created = await client.post<ProjectSummary>("/projects", {
+    name: "bad-yaml",
+    problemStatement: "x",
+    source: { type: "greenfield" },
+  });
+  const r = await fetch(`${d.info.url}/projects/${created.id}/tasks/run`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${d.info.token}`, "content-type": "application/json" },
+    body: JSON.stringify({ yaml: 'id: T-1\ntitle: x\nacceptance:\n  - "a "quoted" word"\n' }),
+  });
+  expect(r.status).toBe(400);
+});

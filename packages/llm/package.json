@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@agileforge/shared": "workspace:*",
+    "@earendil-works/pi-ai": "workspace:*",
     "zod": "3.25.76"
   }
 }

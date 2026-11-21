@@ -3,35 +3,16 @@
 	"version": "1.6.0",
 	"description": "Vendor-neutral telemetry contracts and typed schema utilities for pi",
 	"type": "module",
-	"main": "./dist/index.js",
-	"types": "./dist/index.d.ts",
+	"main": "./src/index.ts",
 	"exports": {
-		".": {
-			"source": "./src/index.ts",
-			"types": "./dist/index.d.ts",
-			"import": "./dist/index.js"
-		},
-		"./render": {
-			"source": "./src/render.ts",
-			"types": "./dist/render.d.ts",
-			"import": "./dist/render.js"
-		},
-		"./testing": {
-			"source": "./src/testing/index.ts",
-			"types": "./dist/testing/index.d.ts",
-			"import": "./dist/testing/index.js"
-		}
+		".": "./src/index.ts",
+		"./render": "./src/render.ts",
+		"./testing": "./src/testing/index.ts"
 	},
 	"files": [
 		"dist",
 		"README.md"
 	],
-	"scripts": {
-		"clean": "node ../../scripts/package-files.mjs clean dist",
-		"build": "tsc -p tsconfig.build.json",
-		"test": "vitest --run",
-		"prepublishOnly": "npm run clean && npm run build"
-	},
 	"keywords": [
 		"telemetry",
 		"tracing",
@@ -47,8 +28,6 @@
 	"engines": {
 		"node": ">=22.19.0"
 	},
-	"devDependencies": {
-		"@types/node": "22.19.19",
-		"vitest": "4.1.12"
-	}
+	"private": true,
+	"dependencies": {}
 }

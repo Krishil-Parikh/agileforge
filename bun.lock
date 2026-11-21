@@ -28,8 +28,13 @@
         "agileforged": "./src/main.ts",
       },
       "dependencies": {
+        "@agileforge/env": "workspace:*",
+        "@agileforge/events": "workspace:*",
+        "@agileforge/llm": "workspace:*",
         "@agileforge/orchestrator": "workspace:*",
         "@agileforge/shared": "workspace:*",
+        "@agileforge/store": "workspace:*",
+        "zod": "3.25.76",
       },
     },
     "apps/tui": {

@@ -7,8 +7,13 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@agileforge/env": "workspace:*",
+    "@agileforge/events": "workspace:*",
+    "@agileforge/llm": "workspace:*",
     "@agileforge/orchestrator": "workspace:*",
-    "@agileforge/shared": "workspace:*"
+    "@agileforge/shared": "workspace:*",
+    "@agileforge/store": "workspace:*",
+    "zod": "3.25.76"
   },
   "bin": {
     "agileforged": "./src/main.ts"

@@ -1,0 +1,104 @@
+#!/usr/bin/env bun
+// agileforged — the long-running daemon (TA §5). Single instance per machine; clients find it via service.json.
+// Adapted lifecycle from OpenCode's background service (vendor/opencode/packages/client/src/promise/service.ts):
+// write registration after the server listens, remove it on shutdown only if it is still ours.
+import { appendFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { probe, readService, removeService, type ServiceInfo, serviceFile, writeService } from "@agileforge/events";
+import { homeDir, ProjectHub } from "@agileforge/orchestrator";
+import { newId, randomToken, redact } from "@agileforge/shared";
+import { createDaemonLLM } from "./llm.ts";
+import { type DaemonContext, serve } from "./server.ts";
+
+export const VERSION = "0.1.0";
+
+export interface StartOptions {
+  home?: string;
+  port?: number;
+  /** Register in service.json (false for in-process tests). */
+  register?: boolean;
+  extend?: DaemonContext["extend"];
+  onProjectCreated?: DaemonContext["onProjectCreated"];
+}
+
+export interface RunningDaemon {
+  ctx: DaemonContext;
+  info: ServiceInfo;
+  stop(): Promise<void>;
+}
+
+export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemon> {
+  const home = opts.home ?? homeDir();
+  if (opts.home) process.env.AGILEFORGE_HOME = opts.home;
+  const file = serviceFile(home);
+  if (opts.register !== false) {
+    const existing = readService(file);
+    if (existing && (await probe(existing)) === "ready") {
+      throw new Error(`agileforged is already running (pid ${existing.pid}, ${existing.url})`);
+    }
+  }
+  const logDir = join(home, "logs");
+  mkdirSync(logDir, { recursive: true });
+  const logFile = join(logDir, "daemon.log");
+  const llmRef: { secrets: () => string[] } = { secrets: () => [] };
+  const hub = new ProjectHub(home, () => llmRef.secrets());
+  const llm = createDaemonLLM(hub);
+  llmRef.secrets = () => llm.secrets();
+  const log = (msg: string) => appendFileSync(logFile, `${new Date().toISOString()} ${redact(msg, llm.secrets())}\n`);
+
+  let stopping: Promise<void> | null = null;
+  const ctx: DaemonContext = {
+    hub,
+    llm,
+    token: randomToken(),
+    workerTokens: new Set(),
+    version: VERSION,
+    startedAt: Date.now(),
+    shutdown: () => void stopAll(),
+    ...(opts.extend ? { extend: opts.extend } : {}),
+    ...(opts.onProjectCreated ? { onProjectCreated: opts.onProjectCreated } : {}),
+  };
+  const server = serve(ctx, opts.port ?? 0);
+  const info: ServiceInfo = {
+    id: newId("svc"),
+    version: VERSION,
+    url: `http://127.0.0.1:${server.port}`,
+    pid: process.pid,
+    token: ctx.token,
+    startedAt: ctx.startedAt,
+  };
+  for (const rt of hub.all()) rt.outbox.start();
+  if (opts.register !== false) writeService(info, file);
+  log(`started pid=${process.pid} url=${info.url}`);
+
+  async function stopAll(): Promise<void> {
+    if (stopping) return stopping;
+    stopping = (async () => {
+      log("stopping");
+      for (const rt of hub.all()) await rt.outbox.drain();
+      server.stop(true);
+      hub.closeAll();
+      if (opts.register !== false) removeService(info, file);
+      log("stopped");
+    })();
+    return stopping;
+  }
+  return { ctx, info, stop: stopAll };
+}
+
+if (import.meta.main) {
+  try {
+    const d = await startDaemon({ port: Number(process.env.AGILEFORGE_PORT ?? 0) });
+    console.log(`agileforged ${VERSION} listening on ${d.info.url} (pid ${process.pid})`);
+    const exit = async () => {
+      await d.stop();
+      process.exit(0);
+    };
+    process.on("SIGINT", exit);
+    process.on("SIGTERM", exit);
+    d.ctx.shutdown = () => void exit();
+  } catch (e) {
+    console.error(String(e instanceof Error ? e.message : e));
+    process.exit(1);
+  }
+}

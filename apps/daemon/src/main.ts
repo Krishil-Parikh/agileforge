@@ -5,10 +5,12 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { probe, readService, removeService, type ServiceInfo, serviceFile, writeService } from "@agileforge/events";
+import type { DirectLLM } from "@agileforge/llm";
 import { homeDir, ProjectHub } from "@agileforge/orchestrator";
 import { newId, randomToken, redact } from "@agileforge/shared";
 import { createDaemonLLM } from "./llm.ts";
 import { type DaemonContext, serve } from "./server.ts";
+import { WorkerSupervisor } from "./workers.ts";
 
 export const VERSION = "0.1.0";
 
@@ -19,6 +21,10 @@ export interface StartOptions {
   register?: boolean;
   extend?: DaemonContext["extend"];
   onProjectCreated?: DaemonContext["onProjectCreated"];
+  /** Inject an LLM client (tests use the fake provider). */
+  llm?: (hub: ProjectHub) => DirectLLM;
+  /** Auto-approve `ask` permissions in workers (tests / unattended evals). */
+  autoApprove?: boolean;
 }
 
 export interface RunningDaemon {
@@ -42,16 +48,25 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
   const logFile = join(logDir, "daemon.log");
   const llmRef: { secrets: () => string[] } = { secrets: () => [] };
   const hub = new ProjectHub(home, () => llmRef.secrets());
-  const llm = createDaemonLLM(hub);
+  const llm = opts.llm ? opts.llm(hub) : createDaemonLLM(hub);
   llmRef.secrets = () => llm.secrets();
   const log = (msg: string) => appendFileSync(logFile, `${new Date().toISOString()} ${redact(msg, llm.secrets())}\n`);
 
   let stopping: Promise<void> | null = null;
+  const urlRef = { url: "" };
+  const workerTokens = new Map<string, { projectId: string; agentId: string }>();
+  const supervisor = new WorkerSupervisor({
+    daemonUrl: () => urlRef.url,
+    registerToken: (t, who) => workerTokens.set(t, who),
+    revokeToken: (t) => workerTokens.delete(t),
+    ...(opts.autoApprove ? { autoApprove: true } : {}),
+  });
   const ctx: DaemonContext = {
+    supervisor,
     hub,
     llm,
     token: randomToken(),
-    workerTokens: new Set(),
+    workerTokens,
     version: VERSION,
     startedAt: Date.now(),
     shutdown: () => void stopAll(),
@@ -67,6 +82,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     token: ctx.token,
     startedAt: ctx.startedAt,
   };
+  urlRef.url = info.url;
   for (const rt of hub.all()) rt.outbox.start();
   if (opts.register !== false) writeService(info, file);
   log(`started pid=${process.pid} url=${info.url}`);
@@ -75,6 +91,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     if (stopping) return stopping;
     stopping = (async () => {
       log("stopping");
+      await supervisor.stopAll();
       for (const rt of hub.all()) await rt.outbox.drain();
       server.stop(true);
       hub.closeAll();

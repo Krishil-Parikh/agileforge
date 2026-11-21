@@ -52,9 +52,7 @@ export function parseJUnit(xml: string): TestCaseResult[] {
   const re = /<testcase\b([^>]*?)(\/>|>([\s\S]*?)<\/testcase>)/g;
   for (let m = re.exec(xml); m; m = re.exec(xml)) {
     const attrs = m[1]!;
-    const attr = (k: string) =>
-      new RegExp(`(?:^|[ 	
-])${k}="([^"]*)"`).exec(attrs)?.[1];
+    const attr = (k: string) => new RegExp(String.raw`(?:^|\s)${k}="([^"]*)"`).exec(attrs)?.[1];
     const inner = m[3] ?? "";
     const name = attr("name") ?? "?";
     const cls = attr("classname");

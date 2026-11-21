@@ -1,2 +1,1 @@
-// Public types for @agileforge/sandbox.
-export {};
+// Sandbox adapters: srt, docker, none.

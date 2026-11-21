@@ -1,0 +1,154 @@
+// Daemon HTTP API (TA §26). Binds 127.0.0.1 only; every request needs the bearer token from service.json.
+import { type CreateProjectInput, PROTOCOL_VERSION, sseResponse } from "@agileforge/events";
+import { type DirectLLM, handleProxyRequest } from "@agileforge/llm";
+import { type ProjectHub, projectState, summary } from "@agileforge/orchestrator";
+import { AppError } from "@agileforge/shared";
+import { z } from "zod";
+import { envReport } from "./env-report.ts";
+import { fail, HttpRouter, json, notImplemented } from "./http.ts";
+
+export interface DaemonContext {
+  hub: ProjectHub;
+  llm: DirectLLM;
+  token: string;
+  /** Extra tokens accepted on /llm/* only (one per worker process). */
+  workerTokens: Set<string>;
+  version: string;
+  startedAt: number;
+  shutdown: () => void;
+  /** Hook for the orchestrator: called after a project is created. */
+  onProjectCreated?: (id: string) => void;
+  /** Extra routes registered by later phases (orchestrator control, approvals, …). */
+  extend?: (r: HttpRouter) => void;
+}
+
+const CreateProject = z.object({
+  name: z.string().min(1).max(120),
+  problemStatement: z.string().min(1).max(200_000),
+  source: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("greenfield") }),
+    z.object({ type: z.literal("github_url"), url: z.string().url() }),
+    z.object({ type: z.literal("local_dir"), path: z.string().min(1) }),
+  ]),
+  workspaceMode: z.enum(["isolated", "in_place"]).default("isolated"),
+  documents: z.array(z.string()).default([]),
+  datasets: z.array(z.string()).default([]),
+  constraints: z.string().default(""),
+  budgetUsd: z.number().positive().optional(),
+  maxDevelopers: z.number().int().min(1).max(4).optional(),
+});
+
+export function buildRouter(ctx: DaemonContext): HttpRouter {
+  const r = new HttpRouter();
+  const budget = ctx.llm.config.budgets.project_usd;
+
+  r.get("/health", () =>
+    Response.json({ ok: true, pid: process.pid, protocol: PROTOCOL_VERSION, version: ctx.version }),
+  );
+  r.post("/shutdown", () => {
+    setTimeout(ctx.shutdown, 10);
+    return json({ stopping: true });
+  });
+
+  r.get("/env", async (_q, _p, url) => json(await envReport(ctx.llm, { fresh: url.searchParams.has("fresh") })));
+
+  r.get("/projects", () => json(ctx.hub.all().map((rt) => summary(rt, undefined, budget))));
+  r.post("/projects", async (req) => {
+    const input = CreateProject.parse(await req.json()) as CreateProjectInput & {
+      workspaceMode: "isolated" | "in_place";
+    };
+    const rt = ctx.hub.create({
+      name: input.name,
+      problemStatement: input.problemStatement,
+      sourceType: input.source.type,
+      sourceUri:
+        input.source.type === "github_url"
+          ? input.source.url
+          : input.source.type === "local_dir"
+            ? input.source.path
+            : null,
+      workspaceMode: input.workspaceMode,
+      ...(input.source.type === "local_dir" && input.workspaceMode === "in_place"
+        ? { repoPath: input.source.path }
+        : {}),
+    });
+    rt.tx(() => {
+      rt.store.run("INSERT OR REPLACE INTO project_inputs (key, value_json) VALUES ('wizard', $v)", {
+        v: JSON.stringify(input),
+      });
+    });
+    ctx.onProjectCreated?.(rt.id);
+    return json(summary(rt, undefined, budget), 201);
+  });
+
+  r.get("/projects/:id/state", (_q, p) => json(projectState(ctx.hub.get(p.id!), undefined, budget)));
+  r.get("/projects/:id/events", (_q, p, url) => {
+    const rt = ctx.hub.get(p.id!);
+    const after = Number(url.searchParams.get("after") ?? 0);
+    const limit = Math.min(50_000, Number(url.searchParams.get("limit") ?? 5000));
+    return json(rt.log.after(rt.id, after, limit));
+  });
+  r.get("/projects/:id/stream", (req, p, url) => {
+    const rt = ctx.hub.get(p.id!);
+    const after = Number(url.searchParams.get("after") ?? req.headers.get("last-event-id") ?? 0);
+    const types = url.searchParams.get("types")?.split(",").filter(Boolean);
+    return sseResponse(rt.log, { projectId: rt.id, after, signal: req.signal, ...(types ? { types } : {}) });
+  });
+
+  ctx.extend?.(r);
+
+  // Everything else in TA §26 is registered by later phases; until then it answers 501, not 404.
+  for (const path of [
+    "/projects/:id/pause",
+    "/projects/:id/resume",
+    "/projects/:id/checkpoints",
+    "/projects/:id/restart",
+    "/projects/:id/agents/:aid/message",
+    "/projects/:id/approvals/:apid",
+    "/projects/:id/tasks/:tid/reassign",
+    "/projects/:id/tasks/:tid/cancel",
+    "/projects/:id/tasks/:tid/retry",
+    "/projects/:id/documents/:kind/review",
+  ]) {
+    r.post(path, () => notImplemented(path));
+  }
+  for (const path of [
+    "/projects/:id/checkpoints",
+    "/projects/:id/agents/:aid",
+    "/projects/:id/tasks",
+    "/projects/:id/tasks/:tid",
+    "/projects/:id/documents/:kind",
+    "/projects/:id/approvals",
+    "/projects/:id/git",
+    "/projects/:id/memory/search",
+    "/projects/:id/graph/query",
+    "/projects/:id/costs",
+  ]) {
+    r.get(path, () => notImplemented(path));
+  }
+  return r;
+}
+
+export function serve(ctx: DaemonContext, port = 0) {
+  const router = buildRouter(ctx);
+  return Bun.serve({
+    hostname: "127.0.0.1",
+    port,
+    idleTimeout: 0,
+    async fetch(req) {
+      const auth = req.headers.get("authorization") ?? "";
+      const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+      const path = new URL(req.url).pathname;
+      if (path.startsWith("/llm/")) {
+        if (token !== ctx.token && !ctx.workerTokens.has(token)) return fail(401, "unauthorized", "bad token");
+        return (await handleProxyRequest(ctx.llm, req)) ?? fail(404, "not_found", path);
+      }
+      if (token !== ctx.token) return fail(401, "unauthorized", "bad token");
+      try {
+        return (await router.handle(req)) ?? fail(404, "not_found", path);
+      } catch (e) {
+        return fail(500, "internal", e instanceof AppError ? e.message : String(e));
+      }
+    },
+  });
+}

@@ -1,0 +1,44 @@
+{
+  "pi": {
+    "repo": "earendil-works/pi",
+    "branch": "main",
+    "sha": "780bf31fcaeb252fa9b68df3964c735eae75bde3",
+    "license": "MIT"
+  },
+  "oh-my-pi": {
+    "repo": "can1357/oh-my-pi",
+    "branch": "main",
+    "sha": "28435917985e4eae2fa55f17e8584390236f76ae",
+    "license": "MIT"
+  },
+  "opencode": {
+    "repo": "anomalyco/opencode",
+    "branch": "dev",
+    "sha": "7f513b15b70eed486ccdfb5c9838a49187656b39",
+    "license": "MIT"
+  },
+  "deepseek-harness": {
+    "repo": "deepseek-ai/deepseek-harness",
+    "branch": "master",
+    "sha": "2e39e70496aa02986ca6a820c5d497e816b69d7e",
+    "license": "MIT"
+  },
+  "dsh-superagent": {
+    "repo": "deepseek-ai/dsh-superagent-prototype",
+    "branch": "main",
+    "sha": "8c32a9dc5d72c033816c6a8110b37f40cf94fba4",
+    "license": "MIT"
+  },
+  "deepagents": {
+    "repo": "langchain-ai/deepagentsjs",
+    "branch": "main",
+    "sha": "cc136b0ef58f326066b018e18a2ed95e12b3f4a9",
+    "license": "MIT"
+  },
+  "sandbox-runtime": {
+    "repo": "anthropics/sandbox-runtime",
+    "branch": "main",
+    "sha": "0bbebed0aa9a8e628dc4df8bc30293550a1988eb",
+    "license": "Apache-2.0"
+  }
+}

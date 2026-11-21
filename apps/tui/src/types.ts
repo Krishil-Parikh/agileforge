@@ -1,2 +1,6 @@
-// Public types for @agileforge/tui.
-export {};
+import type { DaemonClient } from "@agileforge/events";
+
+export interface TuiOptions {
+  connect: () => Promise<DaemonClient>;
+  projectId?: string;
+}

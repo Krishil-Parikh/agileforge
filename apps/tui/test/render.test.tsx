@@ -1,0 +1,48 @@
+import { expect, test } from "bun:test";
+import type { DaemonClient } from "@agileforge/events";
+import { testRender } from "@opentui/solid";
+import { createApp } from "../src/app.ts";
+import { AppShell, layoutFor } from "../src/layout/AppShell.tsx";
+import { Launcher } from "../src/screens/Launcher.tsx";
+
+const api = {
+  endpoint: { url: "http://127.0.0.1:1", token: "t" },
+  get: async (p: string) =>
+    p === "/projects"
+      ? [
+          {
+            id: "prj_1",
+            name: "commerce-insights",
+            phase: "sprint_active",
+            paused: false,
+            badge: "RUNNING",
+            lastActivity: Date.now(),
+            spentUsd: 3.2,
+            budgetUsd: 40,
+            needsRecovery: true,
+            recoverySummary: "2 tool calls with unknown outcome",
+            pendingApprovals: 2,
+          },
+        ]
+      : {},
+} as unknown as DaemonClient;
+
+test("launcher renders projects and the recovery attention box", async () => {
+  const app = createApp(api, () => {});
+  const t = await testRender(() => <Launcher app={app} />, { width: 140, height: 30 });
+  await Bun.sleep(20);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).toContain("commerce-insights");
+  expect(frame).toContain("Attention");
+  expect(frame).toContain("recovery required");
+});
+
+test("responsive breakpoints follow design §11", () => {
+  expect(layoutFor(170, 46)).toMatchObject({ inspector: 44, eventRows: 5, navCompact: false });
+  expect(layoutFor(130, 36)).toMatchObject({ inspector: 0, eventRows: 2 });
+  expect(layoutFor(110, 30)).toMatchObject({ navCompact: true, eventRows: 0 });
+  expect(layoutFor(90, 30).tooSmall).toBe(true);
+  expect(AppShell).toBeDefined();
+});

@@ -1,0 +1,41 @@
+// Screen registry (design §2 screen map). Screens whose data lands in later phases show an explanatory empty state.
+import type { JSX } from "solid-js";
+import type { App } from "../app.ts";
+import { Launcher } from "./Launcher.tsx";
+import { Placeholder } from "./Placeholder.tsx";
+
+export interface ScreenDef {
+  title: string;
+  render: (app: App) => JSX.Element;
+  inspector?: (app: App) => JSX.Element;
+  hints?: Array<[string, string]>;
+}
+
+const later = (title: string, why: string, hint?: string): ScreenDef => ({
+  title,
+  render: (app) => <Placeholder app={app} title={title} why={why} {...(hint ? { hint } : {})} />,
+});
+
+export const SCREENS: Record<string, ScreenDef> = {
+  launcher: { title: "Launcher", render: (app) => <Launcher app={app} /> },
+  mission: later(
+    "Mission control",
+    "No sprint yet — sprint planning starts after the documents are approved.",
+    "5 Documents",
+  ),
+  agents: later("Agents", "No agents yet — the team is formed after ingestion."),
+  meetings: later("Meetings", "No meetings yet — the kickoff debate starts after the roster is approved."),
+  board: later("Sprint board", "No tasks yet — sprint planning starts after docs approval.", "5 Documents"),
+  documents: later("Document studio", "No documents yet — they are written after the kickoff debate."),
+  diffs: later("Diffs", "No code changes yet."),
+  git: later("Git & integration", "The integrated branch is created during ingestion."),
+  qa: later("QA & verification", "QA runs start once the first task requests a merge."),
+  memory: later("Memory", "Project memory is built during ingestion."),
+  graph: later("Knowledge graph", "The code graph is built during ingestion."),
+  timeline: later("Timeline", "No checkpoints yet."),
+  approvals: later("Approvals", "Nothing needs you right now."),
+  environment: later("Environment", "Run `agileforge doctor` for the full report.", "d doctor"),
+  advisor: later("Advisor & supervisor", "No consultations yet."),
+  costs: later("Costs & telemetry", "No spend yet."),
+  wizard: later("New project", "Use `agileforge new` until the wizard screen lands.", "esc back"),
+};

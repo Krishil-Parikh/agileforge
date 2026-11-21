@@ -101,6 +101,10 @@ export class AgentRuntime {
       chain.use(m);
     const globs = t.allowedPaths.map((g) => new Bun.Glob(g));
     const relPath = (abs: string) => abs.slice(t.worktree.length + 1).replace(/\\/g, "/");
+    // Each task attempt starts a fresh branch of the session tree. Without this the model sees its previous task's
+    // final report and imitates it (observed live: it "reported" a commit it never made). Earlier branches stay in
+    // the file; identity, private memory and the ledger are unchanged (TA §10.4).
+    this.session.setLeaf(null);
     this.session.addMarker("task_start", { taskId: t.taskId });
     const loop = new AgentLoop({
       llm: this.c.llm,
@@ -144,7 +148,9 @@ export class AgentRuntime {
       return await loop.run(
         [
           userText(
-            `${taskCardText(t)}\n\nImplement this task now. When you are done, commit and reply with a short report.`,
+            `${taskCardText(t)}\n\nImplement this task now using your tools. Nothing happens unless you call a tool: ` +
+              "files are only written by write/edit, tests only run through run_tests, and work only counts once git_commit " +
+              "succeeds. Do not describe changes you have not made. When git_commit has succeeded, reply with a short report.",
           ),
         ],
         ac.signal,

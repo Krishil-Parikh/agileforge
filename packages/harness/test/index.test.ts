@@ -145,3 +145,15 @@ test("patch-tool-calls adds results for dangling calls", async () => {
   });
   expect(r.messages.at(-1)?.role).toBe("tool");
 });
+
+test("a fresh task branch hides earlier tasks' turns from the model", () => {
+  const dir = mkdtempSync(join(tmpdir(), "af-branch-"));
+  const s = Session.open(join(dir, "s.jsonl"), "a");
+  s.addMessage(userText("task 1"));
+  s.addMessage({ role: "assistant", content: [{ type: "text", text: "committed abc (task 1 report)" }] });
+  s.setLeaf(null);
+  s.addMarker("task_start", { taskId: "T-2" });
+  s.addMessage(userText("task 2"));
+  expect(s.messages().map((m) => (m.content[0] as { text: string }).text)).toEqual(["task 2"]);
+  expect(s.size).toBe(4);
+});

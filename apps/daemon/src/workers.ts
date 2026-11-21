@@ -159,6 +159,44 @@ export class WorkerSupervisor implements AgentHost {
     await Promise.all([...this.workers.values()].map((w) => this.stop(w.projectId, w.agentId)));
   }
 
+  private async control(w: WorkerProc, path: "/pause" | "/resume" | "/abort"): Promise<boolean> {
+    if (!w.controlUrl) return false;
+    const r = await fetch(`${w.controlUrl}${path}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${w.token}` },
+    }).catch(() => null);
+    return !!r?.ok;
+  }
+
+  private of(projectId: string): WorkerProc[] {
+    return [...this.workers.values()].filter((w) => w.projectId === projectId);
+  }
+
+  // ---- WorkerControl (orchestrator pause/resume/fork) ----
+  async pauseAgents(projectId: string): Promise<void> {
+    await Promise.all(this.of(projectId).map((w) => this.control(w, "/pause")));
+  }
+  async resumeAgents(projectId: string): Promise<void> {
+    await Promise.all(this.of(projectId).map((w) => this.control(w, "/resume")));
+  }
+  async stopAgents(projectId: string): Promise<void> {
+    await Promise.all(this.of(projectId).map((w) => this.stop(w.projectId, w.agentId)));
+  }
+
+  // ---- per-agent control (design §6.9: p pause, k kill and restart from the last cursor) ----
+  async pauseAgent(projectId: string, agentId: string): Promise<boolean> {
+    const w = this.workers.get(this.key(projectId, agentId));
+    return w ? this.control(w, "/pause") : false;
+  }
+  async resumeAgent(projectId: string, agentId: string): Promise<boolean> {
+    const w = this.workers.get(this.key(projectId, agentId));
+    return w ? this.control(w, "/resume") : false;
+  }
+  /** Kill and let the next dispatch respawn it; the new process reconciles its ledger from the durable cursor. */
+  async restartAgent(projectId: string, agentId: string): Promise<void> {
+    await this.stop(projectId, agentId);
+  }
+
   list(): Array<{ projectId: string; agentId: string; pid: number | undefined; url: string | null }> {
     return [...this.workers.values()].map((w) => ({
       projectId: w.projectId,

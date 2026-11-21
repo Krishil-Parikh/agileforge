@@ -1,9 +1,10 @@
 // Daemon HTTP API (TA §26). Binds 127.0.0.1 only; every request needs the bearer token from service.json.
 import { type CreateProjectInput, PROTOCOL_VERSION, sseResponse } from "@agileforge/events";
 import { type DirectLLM, handleProxyRequest } from "@agileforge/llm";
-import { type ProjectHub, projectState, summary } from "@agileforge/orchestrator";
+import { type ProjectHub, projectState, recoveryInfo, summary } from "@agileforge/orchestrator";
 import { AppError } from "@agileforge/shared";
 import { z } from "zod";
+import { durabilityRoutes } from "./durability.ts";
 import { envReport } from "./env-report.ts";
 import { fail, HttpRouter, json, notImplemented } from "./http.ts";
 import { internalRoutes, type Who } from "./internal.ts";
@@ -55,7 +56,7 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
 
   r.get("/env", async (_q, _p, url) => json(await envReport(ctx.llm, { fresh: url.searchParams.has("fresh") })));
 
-  r.get("/projects", () => json(ctx.hub.all().map((rt) => summary(rt, undefined, budget))));
+  r.get("/projects", () => json(ctx.hub.all().map((rt) => summary(rt, recoveryInfo(rt), budget))));
   r.post("/projects", async (req) => {
     const input = CreateProject.parse(await req.json()) as CreateProjectInput & {
       workspaceMode: "isolated" | "in_place";
@@ -84,7 +85,10 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     return json(summary(rt, undefined, budget), 201);
   });
 
-  r.get("/projects/:id/state", (_q, p) => json(projectState(ctx.hub.get(p.id!), undefined, budget)));
+  r.get("/projects/:id/state", (_q, p) => {
+    const rt = ctx.hub.get(p.id!);
+    return json(projectState(rt, recoveryInfo(rt), budget));
+  });
   r.get("/projects/:id/events", (_q, p, url) => {
     const rt = ctx.hub.get(p.id!);
     const after = Number(url.searchParams.get("after") ?? 0);
@@ -103,14 +107,11 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     supervisor: ctx.supervisor,
     who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
   });
+  durabilityRoutes(r, { hub: ctx.hub, supervisor: ctx.supervisor });
   ctx.extend?.(r);
 
   // Everything else in TA §26 is registered by later phases; until then it answers 501, not 404.
   for (const path of [
-    "/projects/:id/pause",
-    "/projects/:id/resume",
-    "/projects/:id/checkpoints",
-    "/projects/:id/restart",
     "/projects/:id/tasks/:tid/reassign",
     "/projects/:id/tasks/:tid/cancel",
     "/projects/:id/tasks/:tid/retry",
@@ -119,8 +120,6 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     r.post(path, () => notImplemented(path));
   }
   for (const path of [
-    "/projects/:id/checkpoints",
-    "/projects/:id/agents/:aid",
     "/projects/:id/documents/:kind",
     "/projects/:id/git",
     "/projects/:id/memory/search",

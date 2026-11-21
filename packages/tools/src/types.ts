@@ -1,2 +1,70 @@
-// Public types for @agileforge/tools.
-export {};
+// Tool contract. A tool result is split (pattern copied from pi-agent-core, vendor/pi/packages/agent/src/types.ts
+// `AgentToolResult`): `content` goes to the model (short, cheap); `details` go to the UI only (full unified diffs,
+// shell output), so diffs reach the TUI without costing tokens (TA §25.2).
+import type { Sandbox } from "@agileforge/kernel";
+import type { z } from "zod";
+
+export interface ToolDetails {
+  unifiedDiff?: string;
+  path?: string;
+  added?: number;
+  removed?: number;
+  exitCode?: number | null;
+  handle?: string;
+  tests?: TestCaseResult[];
+  [k: string]: unknown;
+}
+
+export interface ToolResult {
+  content: string;
+  isError?: boolean;
+  details?: ToolDetails;
+}
+
+export interface TestCaseResult {
+  id: string;
+  status: "passed" | "failed" | "skipped";
+  durationMs?: number;
+  message?: string;
+}
+
+export interface ToolContext {
+  /** The agent's workspace (its git worktree). Relative paths resolve against it. */
+  root: string;
+  sandbox: Sandbox;
+  agentId: string;
+  taskId?: string;
+  signal?: AbortSignal;
+  /** Directory where oversized output is spilled. */
+  spillDir: string;
+  /** Streams partial output to the UI (tool.output events). */
+  onOutput?: (chunk: string, stream: "stdout" | "stderr") => void;
+  /** Extra write gate (leases, task scope); fs tools call it before writing. Return a reason to deny. */
+  checkWrite?: (absPath: string) => string | undefined;
+  /** Tags handed out by `read` (hashline), keyed by absolute path. */
+  seenTags?: Map<string, string>;
+}
+
+export interface Tool<A extends z.ZodTypeAny = z.ZodTypeAny> {
+  name: string;
+  description: string;
+  args: A;
+  /** Mutating tools are journaled as side effects and need write permission. */
+  mutates: boolean;
+  run(args: z.infer<A>, ctx: ToolContext): Promise<ToolResult>;
+}
+
+export const defineTool = <A extends z.ZodTypeAny>(t: Tool<A>): Tool<A> => t;
+
+export class ToolError extends Error {}
+
+/** Validates model-supplied args (applying defaults) and runs the tool. */
+export async function invoke(tool: Tool, args: unknown, ctx: ToolContext): Promise<ToolResult> {
+  const parsed = tool.args.safeParse(args ?? {});
+  if (!parsed.success) {
+    throw new ToolError(
+      `invalid arguments for ${tool.name}: ${parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ")}`,
+    );
+  }
+  return tool.run(parsed.data, ctx);
+}

@@ -1,2 +1,20 @@
+export { unifiedDiff } from "./diff.ts";
+export { applyHashline, fileTag, hashlineTool, numbered, parseHashline } from "./edit/hashline.ts";
+export { applyEdits, editTool, normalizeForFuzzyMatch } from "./edit/replace.ts";
+export { globTool, grepTool, guardWrite, listTool, readTool, writeTool } from "./fs.ts";
+export { commitMessage, git, gitCommitTool, gitDiffTool, gitStatusTool } from "./git.ts";
+export { rel, resolveIn } from "./paths.ts";
+export { builtinTools, type EditStrategy, ToolRegistry } from "./registry.ts";
+export { detectRunner, parseJUnit, runTests, runTestsTool } from "./run-tests.ts";
+export {
+  AUTO_BACKGROUND_MS,
+  killJobsOf,
+  runningJobs,
+  shellKillTool,
+  shellStatusTool,
+  shellTool,
+  until,
+} from "./shell.ts";
+export { capTail, MAX_BYTES, MAX_LINES, spill } from "./truncate.ts";
 export * from "./types.ts";
 export const PACKAGE_NAME = "@agileforge/tools";

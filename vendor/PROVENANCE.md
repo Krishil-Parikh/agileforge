@@ -40,3 +40,9 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/pi/packages/coding-agent/src/core/tools/path-utils.ts | earendil-works/pi | 780bf31fca | packages/coding-agent/src/core/tools/path-utils.ts | MIT | none |
 | vendor/pi/packages/coding-agent/src/core/tools/output-accumulator.ts | earendil-works/pi | 780bf31fca | packages/coding-agent/src/core/tools/output-accumulator.ts | MIT | none |
 | vendor/pi/packages/coding-agent/src/core/tools/file-mutation-queue.ts | earendil-works/pi | 780bf31fca | packages/coding-agent/src/core/tools/file-mutation-queue.ts | MIT | none |
+| vendor/oh-my-pi/crates/edit/prompts/hashline.md | can1357/oh-my-pi | 2843591798 | crates/edit/prompts/hashline.md | MIT | none |
+| vendor/oh-my-pi/crates/edit/src/modes/hashline/format.rs | can1357/oh-my-pi | 2843591798 | crates/edit/src/modes/hashline/format.rs | MIT | none |
+| vendor/oh-my-pi/crates/edit/src/modes/hashline/mismatch.rs | can1357/oh-my-pi | 2843591798 | crates/edit/src/modes/hashline/mismatch.rs | MIT | none |
+| vendor/oh-my-pi/crates/edit/src/modes/hashline/types.rs | can1357/oh-my-pi | 2843591798 | crates/edit/src/modes/hashline/types.rs | MIT | none |
+| vendor/oh-my-pi/crates/edit/src/modes/hashline/apply.rs | can1357/oh-my-pi | 2843591798 | crates/edit/src/modes/hashline/apply.rs | MIT | none |
+| vendor/oh-my-pi/crates/edit/src/store.rs | can1357/oh-my-pi | 2843591798 | crates/edit/src/store.rs | MIT | none |

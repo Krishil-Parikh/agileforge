@@ -1,0 +1,125 @@
+// Test runner used by the integrator/QA gate on candidate worktrees (TA §17.2, §19.1). Runner detection mirrors the
+// `run_tests` tool (packages/tools) — qa may not import tools (TA §6.3), so the small detection table is repeated here.
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+export interface TestCase {
+  id: string;
+  status: "passed" | "failed" | "skipped";
+  durationMs?: number;
+  message?: string;
+}
+
+export interface TestRun {
+  ok: boolean;
+  runner: string | null;
+  command: string | null;
+  tests: TestCase[];
+  passed: number;
+  failed: number;
+  exitCode: number | null;
+  output: string;
+  durationMs: number;
+}
+
+export function detectCommand(root: string, junit: string): { runner: string; command: string; junit: boolean } | null {
+  const has = (f: string) => existsSync(join(root, f));
+  const pkg = has("package.json")
+    ? (JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+        scripts?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      })
+    : null;
+  if (has("bun.lock") || has("bun.lockb") || pkg?.scripts?.test?.includes("bun test"))
+    return { runner: "bun", junit: true, command: `bun test --reporter=junit --reporter-outfile="${junit}"` };
+  if (pkg?.devDependencies?.vitest)
+    return { runner: "vitest", junit: true, command: `npx vitest run --reporter=junit --outputFile="${junit}"` };
+  if (pkg?.scripts?.test) return { runner: "npm", junit: false, command: "npm test --silent" };
+  if (has("pyproject.toml") || has("pytest.ini") || has("tests"))
+    return { runner: "pytest", junit: true, command: `python -m pytest -q --junitxml="${junit}"` };
+  if (has("go.mod")) return { runner: "go", junit: false, command: "go test ./..." };
+  if (has("Cargo.toml")) return { runner: "cargo", junit: false, command: "cargo test" };
+  return null;
+}
+
+export function parseJUnit(xml: string): TestCase[] {
+  const out: TestCase[] = [];
+  const re = /<testcase\b([^>]*?)(\/>|>([\s\S]*?)<\/testcase>)/g;
+  for (let m = re.exec(xml); m; m = re.exec(xml)) {
+    const attrs = m[1]!;
+    const attr = (k: string) => new RegExp(String.raw`(?:^|\s)${k}="([^"]*)"`).exec(attrs)?.[1];
+    const inner = m[3] ?? "";
+    const cls = attr("classname");
+    const name = attr("name") ?? "?";
+    const status: TestCase["status"] = /<(failure|error)\b/.test(inner)
+      ? "failed"
+      : /<skipped\b/.test(inner)
+        ? "skipped"
+        : "passed";
+    const msg = /<(?:failure|error)\b[^>]*message="([^"]*)"/.exec(inner)?.[1];
+    const t = Number(attr("time"));
+    out.push({
+      id: cls ? `${cls} > ${name}` : name,
+      status,
+      ...(Number.isFinite(t) ? { durationMs: Math.round(t * 1000) } : {}),
+      ...(msg ? { message: msg } : {}),
+    });
+  }
+  return out;
+}
+
+function shell(command: string): string[] {
+  if (process.platform === "win32") {
+    const bash = Bun.which("bash");
+    return bash ? [bash, "-lc", command] : ["cmd.exe", "/d", "/s", "/c", command];
+  }
+  return ["/bin/sh", "-c", command];
+}
+
+/** Runs the suite in `root`. `override` replaces the detected command (project config / task card). */
+export async function runSuite(
+  root: string,
+  opts: { override?: string; timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<TestRun> {
+  const junit = join(mkdtempSync(join(tmpdir(), "af-qa-")), "junit.xml");
+  const det = opts.override ? { runner: "custom", command: opts.override, junit: false } : detectCommand(root, junit);
+  const started = Date.now();
+  if (!det)
+    return {
+      ok: true,
+      runner: null,
+      command: null,
+      tests: [],
+      passed: 0,
+      failed: 0,
+      exitCode: 0,
+      output: "no test runner detected",
+      durationMs: 0,
+    };
+  const p = Bun.spawn(shell(det.command), {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, CI: "1" },
+    windowsHide: true,
+  });
+  const timer = setTimeout(() => p.kill("SIGKILL"), opts.timeoutMs ?? 20 * 60_000);
+  opts.signal?.addEventListener("abort", () => p.kill("SIGTERM"));
+  const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
+  const exitCode = await p.exited;
+  clearTimeout(timer);
+  const tests = det.junit && existsSync(junit) ? parseJUnit(readFileSync(junit, "utf8")) : [];
+  const failed = tests.filter((t) => t.status === "failed").length;
+  return {
+    ok: exitCode === 0 && failed === 0,
+    runner: det.runner,
+    command: det.command,
+    tests,
+    passed: tests.filter((t) => t.status === "passed").length,
+    failed,
+    exitCode,
+    output: `${out}\n${err}`.slice(-50_000),
+    durationMs: Date.now() - started,
+  };
+}

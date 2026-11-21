@@ -4,3 +4,6 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 
 | Local path | Source repo | Commit | Source path | Licence | Changes |
 |---|---|---|---|---|---|
+| vendor/dsh-superagent/src/app/effects.ts | deepseek-ai/dsh-superagent-prototype | 8c32a9dc5d | src/app/effects.ts | MIT | none |
+| vendor/dsh-superagent/src/app/outbox.ts | deepseek-ai/dsh-superagent-prototype | 8c32a9dc5d | src/app/outbox.ts | MIT | none |
+| vendor/opencode/packages/server/src/event-feed.ts | anomalyco/opencode | 7f513b15b7 | packages/server/src/event-feed.ts | MIT | none |

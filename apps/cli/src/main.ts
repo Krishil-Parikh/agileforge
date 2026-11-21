@@ -1,0 +1,86 @@
+#!/usr/bin/env bun
+// agileforge — CLI entry. With no arguments it starts the daemon if needed and opens the TUI (design §6.1).
+// Every TUI action is also available as a CLI command (design §12).
+import { discover, readService, stop } from "@agileforge/events";
+import { doctor } from "./commands/doctor.ts";
+import { connect, daemonCommand } from "./connect.ts";
+import { COMMANDS, type CommandContext } from "./registry.ts";
+import { dim, green, red } from "./table.ts";
+
+const HELP = `agileforge — an autonomous Agile software team
+
+usage:
+  agileforge                       open the TUI (starts the daemon if needed)
+  agileforge doctor [--json] [--fresh]   environment report
+  agileforge daemon start|stop|status|restart
+${Object.values(COMMANDS)
+  .map((c) => `  agileforge ${c.usage.padEnd(30)} ${c.summary}`)
+  .join("\n")}
+  agileforge help
+`;
+
+async function daemonCmd(sub: string | undefined): Promise<number> {
+  switch (sub) {
+    case "status": {
+      const ep = await discover();
+      const info = readService();
+      if (ep && info)
+        console.log(
+          `${green("● running")} pid ${info.pid} · ${info.url} · since ${new Date(info.startedAt).toLocaleString()}`,
+        );
+      else console.log(`${red("○ stopped")}${info ? dim(" (stale service.json)") : ""}`);
+      return ep ? 0 : 1;
+    }
+    case "start": {
+      await connect();
+      return daemonCmd("status");
+    }
+    case "stop": {
+      const ok = await stop();
+      console.log(ok ? "stopped" : "not running");
+      return 0;
+    }
+    case "restart":
+      await stop();
+      return daemonCmd("start");
+    case "run": {
+      // Foreground mode (for debugging): exec the daemon in this terminal.
+      const p = Bun.spawn(daemonCommand(), { stdio: ["inherit", "inherit", "inherit"] });
+      return await p.exited;
+    }
+    default:
+      console.error("usage: agileforge daemon start|stop|status|restart|run");
+      return 2;
+  }
+}
+
+export async function main(argv: string[]): Promise<number> {
+  const [cmd, ...rest] = argv;
+  if (!cmd) {
+    const { runTui } = await import("@agileforge/tui");
+    await runTui({ connect: () => connect({ quiet: true }) });
+    return 0;
+  }
+  if (cmd === "help" || cmd === "--help" || cmd === "-h") {
+    console.log(HELP);
+    return 0;
+  }
+  if (cmd === "daemon") return daemonCmd(rest[0]);
+  if (cmd === "doctor") return doctor(await connect(), rest);
+  const entry = COMMANDS[cmd];
+  if (!entry) {
+    console.error(`unknown command: ${cmd}\n\n${HELP}`);
+    return 2;
+  }
+  const ctx: CommandContext = { client: await connect(), args: rest, out: (s) => console.log(s) };
+  return entry.run(ctx);
+}
+
+if (import.meta.main) {
+  main(process.argv.slice(2))
+    .then((code) => process.exit(code))
+    .catch((e) => {
+      console.error(red(String(e instanceof Error ? e.message : e)));
+      process.exit(1);
+    });
+}

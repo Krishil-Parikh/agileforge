@@ -24,6 +24,8 @@ export interface SupervisorDeps {
   registerToken: (token: string, who: { projectId: string; agentId: string }) => void;
   revokeToken: (token: string) => void;
   autoApprove?: boolean;
+  /** Force a sandbox kind for every worker (tests use "none"). */
+  sandbox?: "srt" | "docker" | "none";
   maxRestarts?: number;
 }
 
@@ -75,6 +77,7 @@ export class WorkerSupervisor implements AgentHost {
         AF_AGENT_DIR: paths.root,
         AF_REPO: rt.project.repo_path,
         ...(this.d.autoApprove ? { AF_AUTO_APPROVE: "1" } : {}),
+        ...(this.d.sandbox ? { AF_SANDBOX: this.d.sandbox } : {}),
         // Keys never reach workers (TA §22.3).
         GEMINI_API_KEY: "",
         GOOGLE_API_KEY: "",

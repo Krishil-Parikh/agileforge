@@ -25,6 +25,8 @@ export interface StartOptions {
   llm?: (hub: ProjectHub) => DirectLLM;
   /** Auto-approve `ask` permissions in workers (tests / unattended evals). */
   autoApprove?: boolean;
+  /** Force a sandbox kind for all workers. */
+  sandbox?: "srt" | "docker" | "none";
 }
 
 export interface RunningDaemon {
@@ -60,6 +62,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     registerToken: (t, who) => workerTokens.set(t, who),
     revokeToken: (t) => workerTokens.delete(t),
     ...(opts.autoApprove ? { autoApprove: true } : {}),
+    ...(opts.sandbox ? { sandbox: opts.sandbox } : {}),
   });
   const ctx: DaemonContext = {
     supervisor,

@@ -11,6 +11,7 @@
     "@agileforge/events": "workspace:*",
     "@agileforge/llm": "workspace:*",
     "@agileforge/orchestrator": "workspace:*",
+    "@agileforge/policy": "workspace:*",
     "@agileforge/shared": "workspace:*",
     "@agileforge/store": "workspace:*",
     "yaml": "2.8.1",

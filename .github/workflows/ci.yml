@@ -16,6 +16,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.5 }
+      - name: sandbox deps (srt on Linux needs bubblewrap + socat)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap socat ripgrep
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run typecheck

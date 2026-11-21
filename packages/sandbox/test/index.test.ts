@@ -21,3 +21,73 @@ test("canWrite honours the writable policy and blocks escapes", () => {
   expect(sb.canWrite(join(root, "..", "evil.ts"))).toBe(false);
   expect(isInside(root, root)).toBe(true);
 });
+
+import { mkdtempSync as mk } from "node:fs";
+import {
+  agentPolicy,
+  chooseSandbox,
+  createSandbox,
+  dockerArgs,
+  dockerAvailable,
+  srtAvailability,
+  srtConfig,
+} from "../src/index.ts";
+
+test("agent policy: own worktree + private + tmp writable; secrets and other agents unreadable", () => {
+  const p = agentPolicy({
+    worktree: "/r/wt/dev-1",
+    privateDir: "/h/agents/dev-1/private",
+    otherPrivateDirs: ["/h/agents/dev-2/private"],
+  });
+  expect(p.writable.slice(0, 2)).toEqual(["/r/wt/dev-1", "/h/agents/dev-1/private"]);
+  expect(p.denyRead.some((d) => d.endsWith(".ssh"))).toBe(true);
+  expect(p.denyRead).toContain("/h/agents/dev-2/private");
+  const cfg = srtConfig(p);
+  expect(cfg.filesystem.allowWrite).toEqual(p.writable);
+  expect(cfg.network.allowedDomains).toContain("registry.npmjs.org");
+});
+
+test("docker args mount only writable paths and drop capabilities", () => {
+  const a = dockerArgs({ writable: ["/r/wt", "/tmp/x"], denyRead: [], network: "none" }, "/r/wt/src", "ls");
+  expect(a).toContain("--network");
+  expect(a).toContain("/r/wt:/workspace:rw");
+  expect(a[a.indexOf("-w") + 1]).toBe("/workspace/src");
+  expect(a).toContain("ALL");
+});
+
+test("selection falls back srt → docker → none and reports why", async () => {
+  const c = await chooseSandbox("srt");
+  expect(["srt", "docker", "none"]).toContain(c.kind);
+  if (c.kind === "none") {
+    expect(c.degraded).toBe(true);
+    expect(c.skipped.map((s) => s.kind)).toEqual(["srt", "docker"]);
+  }
+}, 60_000);
+
+const srtUp = (await srtAvailability()).available;
+const dockerUp = dockerAvailable().available;
+
+test.skipIf(!srtUp)(
+  "srt: writes outside the worktree are blocked by the OS sandbox",
+  async () => {
+    const root = mk(join(tmpdir(), "af-srt-"));
+    const outside = mk(join(tmpdir(), "af-srt-out-"));
+    const sb = createSandbox("srt", { writable: [root], denyRead: [], network: "none" });
+    const ok = await sb.run(`echo hi > "${join(root, "in.txt")}"`, { cwd: root });
+    expect(ok.exitCode).toBe(0);
+    const bad = await sb.run(`echo pwned > "${join(outside, "x.txt")}"`, { cwd: root });
+    expect(bad.exitCode).not.toBe(0);
+  },
+  120_000,
+);
+
+test.skipIf(!dockerUp)(
+  "docker: host paths outside the mounts are invisible",
+  async () => {
+    const root = mk(join(tmpdir(), "af-dk-"));
+    const sb = createSandbox("docker", { writable: [root], denyRead: [], network: "none" });
+    const r = await sb.run("ls /root/.ssh 2>&1 || echo nope", { cwd: root });
+    expect(r.stdout).toContain("nope");
+  },
+  300_000,
+);

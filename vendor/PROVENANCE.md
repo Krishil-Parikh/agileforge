@@ -47,3 +47,10 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/oh-my-pi/crates/edit/src/modes/hashline/apply.rs | can1357/oh-my-pi | 2843591798 | crates/edit/src/modes/hashline/apply.rs | MIT | none |
 | vendor/oh-my-pi/crates/edit/src/store.rs | can1357/oh-my-pi | 2843591798 | crates/edit/src/store.rs | MIT | none |
 | vendor/dsh-superagent/src/executor/background.ts | deepseek-ai/dsh-superagent-prototype | 8c32a9dc5d | src/executor/background.ts | MIT | none |
+| vendor/opencode/packages/core/src/config/plugin/compaction.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/config/plugin/compaction.ts | MIT | none |
+| vendor/opencode/packages/core/src/config/plugin/worktree.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/config/plugin/worktree.ts | MIT | none |
+| vendor/opencode/packages/core/src/plugin/agent.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/plugin/agent.ts | MIT | none |
+| vendor/opencode/packages/core/src/session/compaction.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/session/compaction.ts | MIT | none |
+| vendor/opencode/packages/core/src/worktree.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/worktree.ts | MIT | none |
+| vendor/opencode/packages/core/src/worktree/git.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/worktree/git.ts | MIT | none |
+| vendor/opencode/packages/core/src/worktree/directory.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/worktree/directory.ts | MIT | none |

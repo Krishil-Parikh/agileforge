@@ -90,7 +90,8 @@ test("preflight: a skipped missing tool becomes a degraded mode, never a failure
   await Bun.sleep(20);
   const card = rt.repos.pendingApprovals(rt.id)[0]!;
   expect(card.kind).toBe("env_install");
-  expect(JSON.parse(card.payload_json)).toMatchObject({ tool: "docker", reversible: true });
+  // reversibility is OS-specific (the Linux get.docker.com script has no undo), so only shape is asserted here.
+  expect(JSON.parse(card.payload_json)).toMatchObject({ tool: "docker", reversible: expect.any(Boolean) });
   resolveApproval(rt, card.id, { status: "skipped", response: { option: "skip" } });
   const r = await run;
   expect(r.degraded).toEqual(["no_docker"]);

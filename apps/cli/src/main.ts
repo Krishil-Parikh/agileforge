@@ -2,6 +2,7 @@
 // agileforge — CLI entry. With no arguments it starts the daemon if needed and opens the TUI (design §6.1).
 // Every TUI action is also available as a CLI command (design §12).
 import { discover, readService, stop } from "@agileforge/events";
+import "./commands/project.ts";
 import { doctor } from "./commands/doctor.ts";
 import { connect, daemonCommand } from "./connect.ts";
 import { COMMANDS, type CommandContext } from "./registry.ts";

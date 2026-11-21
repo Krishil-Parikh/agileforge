@@ -1,0 +1,10 @@
+id: T-001
+title: Add a sum function with tests
+req_ids: [REQ-001]
+lane: backend
+allowed_paths: ["src/**", "package.json"]
+acceptance:
+  - "src/sum.ts exports sum(a, b) returning a + b"
+  - "a bun test in src/sum.test.ts proves sum(2, 3) === 5"
+estimate: S
+test_command: bun test src

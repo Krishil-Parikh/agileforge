@@ -1,0 +1,133 @@
+// `agileforge new`, `agileforge task run`, `agileforge tail` — CLI mirrors of TUI actions (design §12).
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { AnyEvent, CreateProjectInput, ProjectSummary } from "@agileforge/events";
+import { register } from "../registry.ts";
+import { dim, green, red, yellow } from "../table.ts";
+
+export function flag(args: string[], name: string): string | undefined {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : undefined;
+}
+export const has = (args: string[], name: string) => args.includes(`--${name}`);
+
+/** One readable line per event, used by `tail --plain` and `task run`. */
+export function plainLine(ev: AnyEvent): string | null {
+  const t = new Date(ev.ts).toISOString().slice(11, 19);
+  const who = (ev.agentId ?? "daemon").padEnd(12);
+  const p = ev.payload as Record<string, unknown>;
+  switch (ev.type) {
+    case "agent.text_delta":
+    case "llm.stream_delta":
+    case "tool.output":
+    case "agent.thinking_summary":
+      return null;
+    case "tool.started":
+      return `${t} ${who} ◐ ${p.tool} ${p.argsSummary}`;
+    case "tool.completed":
+      return `${t} ${who} ${p.ok ? green("✓") : red("✕")} ${p.tool} ${p.summary} · ${p.durationMs}ms`;
+    case "tool.denied":
+      return `${t} ${who} ${red("⊘")} ${p.tool} denied: ${p.reason}`;
+    case "file.changed":
+      return `${t} ${who} edit ${p.path} ${green(`+${p.added}`)} ${red(`−${p.removed}`)}`;
+    case "task.stage_changed":
+      return `${t} ${who} ${ev.taskId} ${p.from} → ${p.to}${p.reason ? dim(` (${p.reason})`) : ""}`;
+    case "git.merged":
+      return `${t} ${who} ${green("merged")} ${ev.taskId} → integrated ${String(p.integratedSha).slice(0, 7)}`;
+    case "qa.run_completed":
+      return `${t} ${who} qa ${p.passed} passed · ${p.failed} failed`;
+    case "approval.requested":
+      return `${t} ${who} ${yellow("⚑")} ${p.title}`;
+    default:
+      return `${t} ${who} ${ev.type}`;
+  }
+}
+
+register("new", {
+  usage: 'new --name <n> --problem "<text>" [--dir <path> [--in-place] | --github <url>]',
+  summary: "create a project",
+  async run({ client, args, out }) {
+    const name = flag(args, "name");
+    const problemArg = flag(args, "problem");
+    const problemFile = flag(args, "problem-file");
+    const problem = problemFile ? readFileSync(problemFile, "utf8") : problemArg;
+    if (!name || !problem) {
+      out(
+        'usage: agileforge new --name <n> --problem "<text>" | --problem-file <f.md> [--dir <path> [--in-place] | --github <url>]',
+      );
+      return 2;
+    }
+    const dir = flag(args, "dir");
+    const gh = flag(args, "github");
+    const input: CreateProjectInput = {
+      name,
+      problemStatement: problem,
+      source: gh
+        ? { type: "github_url", url: gh }
+        : dir
+          ? { type: "local_dir", path: resolve(dir) }
+          : { type: "greenfield" },
+      workspaceMode: has(args, "in-place") ? "in_place" : "isolated",
+    };
+    const p = await client.post<ProjectSummary>("/projects", input);
+    out(`${green("created")} ${p.id} (${p.name})`);
+    return 0;
+  },
+});
+
+register("task", {
+  usage: "task run <card.yaml> --project <id> [--agent <id>]",
+  summary: "run one task card end to end (M1)",
+  async run({ client, args, out }) {
+    const [sub, file] = args;
+    const project = flag(args, "project");
+    if (sub !== "run" || !file || !project) {
+      out("usage: agileforge task run <card.yaml> --project <id> [--agent <id>]");
+      return 2;
+    }
+    const agent = flag(args, "agent");
+    const events = await client.events(project, 0, 1);
+    const after = (await client.events(project, 0, 50_000)).at(-1)?.seq ?? events.at(-1)?.seq ?? 0;
+    const started = await client.post<{ taskId: string }>(`/projects/${project}/tasks/run`, {
+      yaml: readFileSync(file, "utf8"),
+      ...(agent ? { agentId: agent } : {}),
+    });
+    out(`${dim("started")} ${started.taskId}`);
+    const ac = new AbortController();
+    let code = 1;
+    await client.follow(
+      project,
+      after,
+      (ev) => {
+        const line = plainLine(ev);
+        if (line) out(line);
+        if (ev.type === "task.stage_changed" && ev.taskId === started.taskId) {
+          const to = (ev.payload as { to: string }).to;
+          if (to === "done" || to === "blocked" || to === "canceled") {
+            code = to === "done" ? 0 : 1;
+            ac.abort();
+          }
+        }
+      },
+      { signal: ac.signal },
+    );
+    return code;
+  },
+});
+
+register("tail", {
+  usage: "tail <project> [--plain] [--after <seq>]",
+  summary: "stream a project's events as plain lines (screen-reader friendly)",
+  async run({ client, args, out }) {
+    const project = args[0];
+    if (!project) {
+      out("usage: agileforge tail <project> [--after <seq>]");
+      return 2;
+    }
+    await client.follow(project, Number(flag(args, "after") ?? 0), (ev) => {
+      const line = plainLine(ev);
+      if (line) out(line);
+    });
+    return 0;
+  },
+});

@@ -91,3 +91,9 @@ test.skipIf(!dockerUp)(
   },
   300_000,
 );
+
+test("srt availability is reported with a reason (diagnostic for CI logs)", async () => {
+  const a = await srtAvailability();
+  console.log(`[srt-availability] ${process.platform}: ${JSON.stringify(a)}`);
+  expect(typeof a.available).toBe("boolean");
+}, 60_000);

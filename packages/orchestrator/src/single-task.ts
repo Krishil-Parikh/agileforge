@@ -1,0 +1,192 @@
+// M1 runner: one developer agent takes one task card end to end (TA §28 M1):
+// worktree from integrated HEAD → dispatch over A2A → developer edits/tests/commits → integrator merges → done.
+// Sprint planning, the DAG and parallel lanes come in P9/P10 and reuse these steps.
+import { existsSync } from "node:fs";
+import { sendTask, type TaskOutcome } from "@agileforge/a2a";
+import { addWorktree, INTEGRATED, normaliseRepo, revParse, worktreeDir } from "@agileforge/gitops";
+import type { TaskStage } from "@agileforge/store";
+import type { ProjectRuntime } from "./hub.ts";
+import { requestMerge } from "./integrator.ts";
+import { agentPaths } from "./paths.ts";
+import { branchFor, type TaskCard, taskCardYaml } from "./task-card.ts";
+
+/** Spawns/locates the worker process for an agent; implemented by the daemon's supervisor. */
+export interface AgentHost {
+  ensureWorker(
+    rt: ProjectRuntime,
+    agentId: string,
+    opts: { profile: string; displayName: string },
+  ): Promise<{ url: string; token: string }>;
+}
+
+export function setStage(rt: ProjectRuntime, taskId: string, to: TaskStage, reason?: string): void {
+  rt.tx(() => {
+    const t = rt.repos.tasks.require(taskId);
+    if (t.stage === to) return;
+    rt.repos.tasks.update(taskId, { stage: to, updated_at: Date.now() });
+    rt.emit({ type: "task.stage_changed", taskId, payload: { from: t.stage, to, ...(reason ? { reason } : {}) } });
+  });
+}
+
+/** Ensures the project repo exists with an `integrated` branch (ingestion does this in P7; M1 may run first). */
+export function ensureRepo(rt: ProjectRuntime): string {
+  const p = rt.project;
+  if (!existsSync(p.repo_path) || !existsSync(`${p.repo_path}/.git`)) {
+    normaliseRepo(
+      p.source_type === "github_url"
+        ? { type: "github_url", url: p.source_uri! }
+        : p.source_type === "local_dir"
+          ? { type: "local_dir", path: p.source_uri!, mode: p.workspace_mode }
+          : { type: "greenfield" },
+      p.repo_path,
+    );
+  }
+  return p.repo_path;
+}
+
+export function ensureDeveloper(rt: ProjectRuntime, agentId = "dev-01", lane: string | null = null): void {
+  if (rt.repos.agents.get(agentId)) return;
+  const paths = agentPaths(rt.id, agentId);
+  rt.tx(() => {
+    rt.repos.agents.insert({
+      id: agentId,
+      project_id: rt.id,
+      role: "developer",
+      display_name: agentId === "dev-01" ? "Dev" : agentId,
+      lane,
+      skills_json: "[]",
+      model_profile: "dev",
+      mode: "development",
+      status: "idle",
+      a2a_endpoint: null,
+      worktree_path: worktreeDir(rt.project.repo_path, agentId),
+      session_file: paths.session,
+      session_leaf_id: null,
+      tokens_in: 0,
+      tokens_cached: 0,
+      tokens_out: 0,
+      cost_usd: 0,
+    });
+    rt.emit({ type: "agent.spawned", agentId, payload: { role: "developer", displayName: agentId } });
+  });
+}
+
+export interface SingleTaskResult {
+  taskId: string;
+  stage: TaskStage;
+  outcome?: TaskOutcome;
+  mergeSha?: string;
+  detail: string;
+}
+
+export async function runSingleTask(
+  rt: ProjectRuntime,
+  card: TaskCard,
+  host: AgentHost,
+  opts: { agentId?: string; maxAttempts?: number; signal?: AbortSignal } = {},
+): Promise<SingleTaskResult> {
+  const agentId = opts.agentId ?? "dev-01";
+  const repo = ensureRepo(rt);
+  ensureDeveloper(rt, agentId, card.lane);
+  const now = Date.now();
+  if (!rt.repos.tasks.get(card.id)) {
+    rt.tx(() => {
+      rt.repos.tasks.insert({
+        id: card.id,
+        project_id: rt.id,
+        sprint_id: null,
+        title: card.title,
+        spec_yaml: taskCardYaml(card),
+        lane: card.lane,
+        stage: "working_queued",
+        assigned_agent_id: agentId,
+        branch: branchFor(card),
+        merge_sha: null,
+        attempts: 0,
+        created_at: now,
+        updated_at: now,
+      });
+      for (const d of card.depends_on) if (rt.repos.tasks.get(d)) rt.repos.addDep(card.id, d);
+    });
+  }
+  const branch = branchFor(card);
+  const maxAttempts = opts.maxAttempts ?? 2;
+  let feedback = "";
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const base = revParse(repo, INTEGRATED);
+    const wt = worktreeDir(repo, agentId);
+    const info = addWorktree(repo, wt, branch, attempt === 1 ? base : revParse(repo, branch));
+    rt.tx(() => {
+      rt.repos.tasks.update(card.id, { attempts: attempt, updated_at: Date.now() });
+      rt.repos.agents.update(agentId, { worktree_path: info.path, status: "working" });
+      rt.emit({
+        type: "git.worktree_created",
+        agentId,
+        taskId: card.id,
+        payload: { path: info.path, branch, baseSha: base },
+      });
+    });
+    setStage(rt, card.id, "working");
+    const worker = await host.ensureWorker(rt, agentId, { profile: "developer", displayName: agentId });
+    const outcome = await sendTask({
+      url: worker.url,
+      token: worker.token,
+      contextId: `task-${card.id}`,
+      ...(opts.signal ? { signal: opts.signal } : {}),
+      message: {
+        kind: "task_assign",
+        from: "daemon",
+        to: agentId,
+        taskId: card.id,
+        body: `${card.id}: ${card.title}${feedback ? `\n\nPrevious attempt feedback:\n${feedback}` : ""}`,
+        data: {
+          taskId: card.id,
+          title: card.title,
+          specYaml:
+            taskCardYaml(card) +
+            (feedback ? `\n# QA feedback from the previous attempt:\n# ${feedback.split("\n").join("\n# ")}\n` : ""),
+          worktree: info.path,
+          branch,
+          allowedPaths: card.allowed_paths,
+          acceptance: card.acceptance,
+          reqIds: card.req_ids,
+        },
+      },
+    });
+    rt.tx(() => rt.repos.agents.update(agentId, { status: "idle" }));
+    if (outcome.state !== "completed") {
+      setStage(rt, card.id, "blocked", `agent stopped: ${outcome.text.slice(0, 200)}`);
+      return { taskId: card.id, stage: "blocked", outcome, detail: outcome.text };
+    }
+    if (revParse(repo, branch) === base) {
+      feedback = "You did not commit anything. Commit your changes with git_commit.";
+      continue;
+    }
+    setStage(rt, card.id, "merging");
+    setStage(rt, card.id, "qa_testing");
+    const merge = await requestMerge(rt, {
+      taskId: card.id,
+      branch,
+      agentId,
+      ...(card.test_command ? { testCommand: card.test_command } : {}),
+    });
+    if (merge.status === "merged") {
+      rt.tx(() => rt.repos.tasks.update(card.id, { merge_sha: merge.integratedSha, updated_at: Date.now() }));
+      setStage(rt, card.id, "done");
+      return { taskId: card.id, stage: "done", outcome, mergeSha: merge.integratedSha, detail: outcome.text };
+    }
+    feedback =
+      merge.status === "conflict"
+        ? `Your branch conflicts with integrated in: ${merge.files.join(", ")}. Rebase onto integrated and resolve.`
+        : `QA failed on the candidate (${merge.qa.failed} failing): ${
+            merge.qa.tests
+              .filter((t) => t.status === "failed")
+              .slice(0, 10)
+              .map((t) => `${t.id}${t.message ? `: ${t.message}` : ""}`)
+              .join("; ") || merge.qa.output.slice(-1500)
+          }`;
+    setStage(rt, card.id, "working", "reopened by QA");
+  }
+  setStage(rt, card.id, "blocked", feedback);
+  return { taskId: card.id, stage: "blocked", detail: feedback };
+}

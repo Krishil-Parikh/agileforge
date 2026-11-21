@@ -1,6 +1,8 @@
 // Screen registry (design §2 screen map). Screens whose data lands in later phases show an explanatory empty state.
 import type { JSX } from "solid-js";
 import type { App } from "../app.ts";
+import { AgentDetail, AgentInspector, Agents } from "./Agents.tsx";
+import { Diffs } from "./Diffs.tsx";
 import { Launcher } from "./Launcher.tsx";
 import { Placeholder } from "./Placeholder.tsx";
 
@@ -23,11 +25,24 @@ export const SCREENS: Record<string, ScreenDef> = {
     "No sprint yet — sprint planning starts after the documents are approved.",
     "5 Documents",
   ),
-  agents: later("Agents", "No agents yet — the team is formed after ingestion."),
+  agents: { title: "Agents", render: (app) => <Agents app={app} /> },
+  agent_detail: {
+    title: "Agent detail",
+    render: (app) => <AgentDetail app={app} />,
+    inspector: (app) => <AgentInspector app={app} />,
+  },
   meetings: later("Meetings", "No meetings yet — the kickoff debate starts after the roster is approved."),
   board: later("Sprint board", "No tasks yet — sprint planning starts after docs approval.", "5 Documents"),
   documents: later("Document studio", "No documents yet — they are written after the kickoff debate."),
-  diffs: later("Diffs", "No code changes yet."),
+  diffs: {
+    title: "Diffs",
+    render: (app) => <Diffs app={app} />,
+    hints: [
+      ["j/k", "file"],
+      ["n/N", "hunk"],
+      ["a", "by agent"],
+    ],
+  },
   git: later("Git & integration", "The integrated branch is created during ingestion."),
   qa: later("QA & verification", "QA runs start once the first task requests a merge."),
   memory: later("Memory", "Project memory is built during ingestion."),

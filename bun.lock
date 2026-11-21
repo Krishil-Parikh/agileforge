@@ -186,10 +186,13 @@
         "@agileforge/agile": "workspace:*",
         "@agileforge/checkpoints": "workspace:*",
         "@agileforge/env": "workspace:*",
+        "@agileforge/events": "workspace:*",
         "@agileforge/ingest": "workspace:*",
         "@agileforge/qa": "workspace:*",
         "@agileforge/shared": "workspace:*",
+        "@agileforge/store": "workspace:*",
         "@agileforge/telemetry": "workspace:*",
+        "yaml": "2.8.1",
       },
     },
     "packages/policy": {

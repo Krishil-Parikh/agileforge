@@ -7,13 +7,16 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@agileforge/a2a": "workspace:*",
     "@agileforge/agile": "workspace:*",
-    "@agileforge/qa": "workspace:*",
     "@agileforge/checkpoints": "workspace:*",
     "@agileforge/env": "workspace:*",
+    "@agileforge/events": "workspace:*",
     "@agileforge/ingest": "workspace:*",
-    "@agileforge/a2a": "workspace:*",
+    "@agileforge/qa": "workspace:*",
+    "@agileforge/shared": "workspace:*",
+    "@agileforge/store": "workspace:*",
     "@agileforge/telemetry": "workspace:*",
-    "@agileforge/shared": "workspace:*"
+    "yaml": "2.8.1"
   }
 }

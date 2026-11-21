@@ -110,6 +110,8 @@ export class SrtSandbox implements Sandbox {
   constructor(readonly policy: SandboxPolicy) {
     this.ready = (async () => {
       const m = await load();
+      // SandboxManager is a per-process singleton; a worker re-initialises it for each task's worktree.
+      await m.SandboxManager.reset().catch(() => undefined);
       await m.SandboxManager.initialize(srtConfig(policy, m.VENDORED_SRT_WIN_EXE));
     })();
   }

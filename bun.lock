@@ -57,7 +57,12 @@
       "dependencies": {
         "@agileforge/a2a": "workspace:*",
         "@agileforge/agents": "workspace:*",
+        "@agileforge/events": "workspace:*",
+        "@agileforge/harness": "workspace:*",
+        "@agileforge/llm": "workspace:*",
+        "@agileforge/sandbox": "workspace:*",
         "@agileforge/shared": "workspace:*",
+        "@agileforge/tools": "workspace:*",
       },
     },
     "packages/a2a": {

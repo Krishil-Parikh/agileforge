@@ -7,8 +7,13 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@agileforge/agents": "workspace:*",
     "@agileforge/a2a": "workspace:*",
-    "@agileforge/shared": "workspace:*"
+    "@agileforge/agents": "workspace:*",
+    "@agileforge/events": "workspace:*",
+    "@agileforge/harness": "workspace:*",
+    "@agileforge/llm": "workspace:*",
+    "@agileforge/sandbox": "workspace:*",
+    "@agileforge/shared": "workspace:*",
+    "@agileforge/tools": "workspace:*"
   }
 }

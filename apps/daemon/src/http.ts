@@ -14,6 +14,9 @@ export function errorResponse(e: unknown): Response {
   }
   if (e && typeof e === "object" && "issues" in e)
     return fail(400, "bad_request", "invalid request body", (e as { issues: unknown }).issues);
+  // Malformed client input (bad JSON / YAML in a request body) is the caller's error, not ours.
+  if (e instanceof SyntaxError || (e instanceof Error && /^YAML/.test(e.name)))
+    return fail(400, "bad_request", e.message);
   return fail(500, "internal", e instanceof Error ? e.message : String(e));
 }
 

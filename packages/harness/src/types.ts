@@ -1,2 +1,2 @@
-// Public types for @agileforge/harness.
+// Harness public types live next to their modules.
 export {};

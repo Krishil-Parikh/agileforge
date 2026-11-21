@@ -1,0 +1,80 @@
+// One worktree per agent (TA §17.1). Adapted from anomalyco/opencode@7f513b15b7:packages/core/src/worktree/git.ts
+// (create/remove/list strategy over `git worktree`) — Effect services replaced with direct git CLI calls; added
+// creation from an exact base SHA, porcelain parsing, and repair of missing/stale worktrees (TA §24.4).
+import { existsSync, mkdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { git, gitRaw, tryRevParse } from "./git.ts";
+
+export interface WorktreeInfo {
+  path: string;
+  branch: string | null;
+  head: string;
+  main: boolean;
+  prunable: boolean;
+}
+
+export const worktreeDir = (repo: string, agentId: string) => join(repo, ".agileforge", "worktrees", agentId);
+
+export function listWorktrees(repo: string): WorktreeInfo[] {
+  const out = git(repo, ["worktree", "list", "--porcelain"]);
+  const items: WorktreeInfo[] = [];
+  let cur: Partial<WorktreeInfo> | null = null;
+  for (const line of out.split("\n")) {
+    if (line.startsWith("worktree ")) {
+      if (cur?.path) items.push(cur as WorktreeInfo);
+      cur = { path: resolve(line.slice(9)), branch: null, head: "", main: items.length === 0, prunable: false };
+    } else if (cur && line.startsWith("HEAD ")) cur.head = line.slice(5);
+    else if (cur && line.startsWith("branch ")) cur.branch = line.slice(7).replace(/^refs\/heads\//, "");
+    else if (cur && line.startsWith("prunable")) cur.prunable = true;
+  }
+  if (cur?.path) items.push(cur as WorktreeInfo);
+  return items;
+}
+
+/** Creates (or resets) `branch` at `baseSha` and checks it out in a fresh worktree at `path`. */
+export function addWorktree(repo: string, path: string, branch: string, baseSha: string): WorktreeInfo {
+  const existing = listWorktrees(repo).find((w) => samePath(w.path, path));
+  if (existing && existsSync(path)) {
+    if (existing.branch !== branch) {
+      git(path, ["checkout", "-q", "-B", branch, baseSha]);
+    }
+    return { ...existing, branch, head: git(path, ["rev-parse", "HEAD"]) };
+  }
+  gitRaw(repo, ["worktree", "prune"]);
+  mkdirSync(dirname(path), { recursive: true });
+  git(repo, ["worktree", "add", "-q", "-B", branch, path, baseSha]);
+  return { path: resolve(path), branch, head: baseSha, main: false, prunable: false };
+}
+
+export function removeWorktree(repo: string, path: string, force = true): void {
+  gitRaw(repo, ["worktree", "remove", ...(force ? ["--force"] : []), path]);
+  gitRaw(repo, ["worktree", "prune"]);
+}
+
+/** Crash recovery: prune dead entries, recreate expected worktrees from their branch heads. */
+export function repairWorktrees(repo: string, expected: Array<{ path: string; branch: string }>): string[] {
+  gitRaw(repo, ["worktree", "prune"]);
+  const live = listWorktrees(repo);
+  const repaired: string[] = [];
+  for (const e of expected) {
+    if (live.some((w) => samePath(w.path, e.path)) && existsSync(e.path)) continue;
+    const sha = tryRevParse(repo, e.branch);
+    if (!sha) continue;
+    mkdirSync(dirname(e.path), { recursive: true });
+    git(repo, ["worktree", "add", "-q", e.path, e.branch]);
+    repaired.push(e.path);
+  }
+  return repaired;
+}
+
+export function isDirty(path: string): string[] {
+  return git(path, ["status", "--porcelain"])
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => l.slice(3));
+}
+
+function samePath(a: string, b: string): boolean {
+  const n = (p: string) => (process.platform === "win32" ? resolve(p).toLowerCase() : resolve(p));
+  return n(a) === n(b);
+}

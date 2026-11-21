@@ -13,6 +13,7 @@
     "@agileforge/orchestrator": "workspace:*",
     "@agileforge/shared": "workspace:*",
     "@agileforge/store": "workspace:*",
+    "yaml": "2.8.1",
     "zod": "3.25.76"
   },
   "bin": {

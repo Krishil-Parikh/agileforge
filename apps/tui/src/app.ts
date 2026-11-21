@@ -23,6 +23,7 @@ export function createApp(api: DaemonClient, quit: () => void) {
   const [toast, setToast] = createSignal<Toast | null>(null);
   const [env, setEnv] = createSignal<EnvReport | null>(null);
   const [eventsExpanded, setEventsExpanded] = createSignal(false);
+  const [selectedAgent, setSelectedAgent] = createSignal<string | null>(null);
   let follow: AbortController | null = null;
   let refetchTimer: ReturnType<typeof setTimeout> | null = null;
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -133,6 +134,8 @@ export function createApp(api: DaemonClient, quit: () => void) {
     refetchSnapshot,
     eventsExpanded,
     setEventsExpanded,
+    selectedAgent,
+    setSelectedAgent,
     commandContext,
     quit,
   };

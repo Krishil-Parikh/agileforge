@@ -46,3 +46,11 @@ test("responsive breakpoints follow design §11", () => {
   expect(layoutFor(90, 30).tooSmall).toBe(true);
   expect(AppShell).toBeDefined();
 });
+
+test("diff parsing keeps line numbers and hunk anchors", async () => {
+  const { parseUnified, hunkStarts } = await import("../src/components/DiffView.tsx");
+  const lines = parseUnified("--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n a\n-b\n+B\n");
+  expect(lines.map((l) => l.kind)).toEqual(["file", "file", "hunk", "ctx", "del", "add"]);
+  expect(lines[5]).toMatchObject({ newNo: 2 });
+  expect(hunkStarts(lines)).toEqual([2]);
+});

@@ -197,7 +197,9 @@ export class ProxyLLM implements LLMClient {
         headers: this.headers(),
         body: JSON.stringify(wire),
         ...(signal ? { signal } : {}),
-      });
+        // Local models can take longer than Bun's 5-minute fetch default; the caller's signal governs.
+        timeout: false,
+      } as RequestInit);
     } catch (e) {
       if (signal?.aborted) {
         yield { type: "done", stopReason: "aborted", model: req.model ?? { provider: "proxy", model: "?" } };

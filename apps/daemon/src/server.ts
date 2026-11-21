@@ -6,13 +6,16 @@ import { AppError } from "@agileforge/shared";
 import { z } from "zod";
 import { envReport } from "./env-report.ts";
 import { fail, HttpRouter, json, notImplemented } from "./http.ts";
+import { internalRoutes, type Who } from "./internal.ts";
+import type { WorkerSupervisor } from "./workers.ts";
 
 export interface DaemonContext {
   hub: ProjectHub;
   llm: DirectLLM;
   token: string;
-  /** Extra tokens accepted on /llm/* only (one per worker process). */
-  workerTokens: Set<string>;
+  /** Per-worker tokens: accepted on /llm/* and /internal/* only, scoped to one project + agent. */
+  workerTokens: Map<string, Who>;
+  supervisor: WorkerSupervisor;
   version: string;
   startedAt: number;
   shutdown: () => void;
@@ -95,6 +98,11 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     return sseResponse(rt.log, { projectId: rt.id, after, signal: req.signal, ...(types ? { types } : {}) });
   });
 
+  internalRoutes(r, {
+    hub: ctx.hub,
+    supervisor: ctx.supervisor,
+    who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
+  });
   ctx.extend?.(r);
 
   // Everything else in TA §26 is registered by later phases; until then it answers 501, not 404.
@@ -103,8 +111,6 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     "/projects/:id/resume",
     "/projects/:id/checkpoints",
     "/projects/:id/restart",
-    "/projects/:id/agents/:aid/message",
-    "/projects/:id/approvals/:apid",
     "/projects/:id/tasks/:tid/reassign",
     "/projects/:id/tasks/:tid/cancel",
     "/projects/:id/tasks/:tid/retry",
@@ -115,10 +121,7 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
   for (const path of [
     "/projects/:id/checkpoints",
     "/projects/:id/agents/:aid",
-    "/projects/:id/tasks",
-    "/projects/:id/tasks/:tid",
     "/projects/:id/documents/:kind",
-    "/projects/:id/approvals",
     "/projects/:id/git",
     "/projects/:id/memory/search",
     "/projects/:id/graph/query",
@@ -139,6 +142,10 @@ export function serve(ctx: DaemonContext, port = 0) {
       const auth = req.headers.get("authorization") ?? "";
       const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
       const path = new URL(req.url).pathname;
+      if (path.startsWith("/internal/")) {
+        if (!ctx.workerTokens.has(token)) return fail(401, "unauthorized", "bad worker token");
+        return (await router.handle(req)) ?? fail(404, "not_found", path);
+      }
       if (path.startsWith("/llm/")) {
         if (token !== ctx.token && !ctx.workerTokens.has(token)) return fail(401, "unauthorized", "bad token");
         return (await handleProxyRequest(ctx.llm, req)) ?? fail(404, "not_found", path);

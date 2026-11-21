@@ -12,6 +12,9 @@ export interface Toast {
   level: "info" | "warn" | "error";
 }
 
+/** Terminal bell for blocking approvals (design §7.1); disable with AGILEFORGE_BELL=0. */
+const BELL = String.fromCharCode(7);
+
 export function createApp(api: DaemonClient, quit: () => void) {
   const [theme, setTheme] = createSignal<Theme>(pickTheme());
   const [online, setOnline] = createSignal(true);
@@ -88,6 +91,11 @@ export function createApp(api: DaemonClient, quit: () => void) {
       snap.lastSeq,
       (ev) => {
         setState((s) => reduce(s, ev));
+        // Quiet by default (design §7.1): only blocking approvals toast and ring the bell.
+        if (ev.type === "approval.requested" && ev.payload.blocking) {
+          notify(`⚑ ${ev.payload.title}`, "warn");
+          if (process.env.AGILEFORGE_BELL !== "0") process.stdout.write(BELL);
+        }
         if (state().stale && !refetchTimer) {
           refetchTimer = setTimeout(() => {
             refetchTimer = null;

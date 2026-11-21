@@ -54,3 +54,22 @@ test("diff parsing keeps line numbers and hunk anchors", async () => {
   expect(lines[5]).toMatchObject({ newNo: 2 });
   expect(hunkStarts(lines)).toEqual([2]);
 });
+
+test("approvals sort pending first, newest first", async () => {
+  const { sortApprovals } = await import("../src/screens/Approvals.tsx");
+  const mk = (id: string, status: string, createdAt: number) => ({
+    id,
+    status,
+    createdAt,
+    kind: "x",
+    title: id,
+    agentId: null,
+    payload: {},
+    response: null,
+    resolvedAt: null,
+    blocking: false,
+  });
+  expect(
+    sortApprovals([mk("a", "approved", 3), mk("b", "pending", 1), mk("c", "pending", 2)]).map((x) => x.id),
+  ).toEqual(["c", "b", "a"]);
+});

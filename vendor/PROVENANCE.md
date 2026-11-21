@@ -15,3 +15,9 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/deepseek-harness/packages/llm/llm-deepseek/src/index.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/llm/llm-deepseek/src/index.ts | MIT | none |
 | vendor/deepseek-harness/packages/llm/deepseek-llm-api-extensions/src/index.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/llm/deepseek-llm-api-extensions/src/index.ts | MIT | none |
 | vendor/opencode/packages/core/src/credential.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/credential.ts | MIT | none |
+| vendor/opencode/packages/client/src/service.ts | anomalyco/opencode | 7f513b15b7 | packages/client/src/service.ts | MIT | none |
+| vendor/opencode/packages/client/src/service-probe.ts | anomalyco/opencode | 7f513b15b7 | packages/client/src/service-probe.ts | MIT | none |
+| vendor/opencode/packages/client/src/service-contender.ts | anomalyco/opencode | 7f513b15b7 | packages/client/src/service-contender.ts | MIT | none |
+| vendor/opencode/packages/client/src/service-timing.ts | anomalyco/opencode | 7f513b15b7 | packages/client/src/service-timing.ts | MIT | none |
+| vendor/opencode/packages/client/src/service-version.ts | anomalyco/opencode | 7f513b15b7 | packages/client/src/service-version.ts | MIT | none |
+| vendor/opencode/packages/client/src/promise/service.ts | anomalyco/opencode | 7f513b15b7 | packages/client/src/promise/service.ts | MIT | none |

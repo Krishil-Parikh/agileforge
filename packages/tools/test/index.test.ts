@@ -98,3 +98,26 @@ test("junit parsing", () => {
     { id: "bad", status: "failed", message: "boom" },
   ]);
 });
+
+test("greenfield repo without package.json still detects bun from *.test.ts files", async () => {
+  const c = ctx();
+  const t = builtinTools();
+  await invoke(
+    t.get("write")!,
+    { path: "src/m.ts", content: "export const m = (a: number, b: number) => a * b;\n" },
+    c,
+  );
+  await invoke(
+    t.get("write")!,
+    {
+      path: "src/m.test.ts",
+      content:
+        'import { expect, test } from "bun:test";\nimport { m } from "./m.ts";\ntest("m", () => expect(m(2, 3)).toBe(6));\n',
+    },
+    c,
+  );
+  const r = await invoke(t.get("run_tests")!, { filter: "src/m.test.ts" }, c);
+  expect(r.content).toContain("PASS (bun) · 1 passed");
+  const custom = await invoke(t.get("run_tests")!, { command: "bun test src" }, c);
+  expect(custom.details?.tests?.length).toBe(1);
+}, 60_000);

@@ -40,7 +40,26 @@ export function detectCommand(root: string, junit: string): { runner: string; co
     return { runner: "pytest", junit: true, command: `python -m pytest -q --junitxml="${junit}"` };
   if (has("go.mod")) return { runner: "go", junit: false, command: "go test ./..." };
   if (has("Cargo.toml")) return { runner: "cargo", junit: false, command: "cargo test" };
+  // No manifest (greenfield): fall back on test-file conventions (mirrors the run_tests tool).
+  if (hasFiles(root, "**/*.{test,spec}.{ts,tsx,js,mjs}") && Bun.which("bun"))
+    return { runner: "bun", junit: true, command: `bun test --reporter=junit --reporter-outfile="${junit}"` };
+  if (hasFiles(root, "**/{test_*,*_test}.py"))
+    return { runner: "pytest", junit: true, command: `python -m pytest -q --junitxml="${junit}"` };
   return null;
+}
+
+function hasFiles(root: string, pattern: string): boolean {
+  for (const f of new Bun.Glob(pattern).scanSync({ cwd: root, onlyFiles: true })) {
+    if (!/(^|[\\/])(node_modules|\.git|\.agileforge)[\\/]/.test(f)) return true;
+  }
+  return false;
+}
+
+/** A card/project `bun test …` override still gets JUnit output for per-test results. */
+export function withJUnit(command: string, junit: string): { command: string; junit: boolean } {
+  if (/^bun test\b/.test(command.trim()) && !command.includes("--reporter"))
+    return { command: `${command.trim()} --reporter=junit --reporter-outfile="${junit}"`, junit: true };
+  return { command, junit: false };
 }
 
 export function parseJUnit(xml: string): TestCase[] {
@@ -83,7 +102,7 @@ export async function runSuite(
   opts: { override?: string; timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<TestRun> {
   const junit = join(mkdtempSync(join(tmpdir(), "af-qa-")), "junit.xml");
-  const det = opts.override ? { runner: "custom", command: opts.override, junit: false } : detectCommand(root, junit);
+  const det = opts.override ? { runner: "custom", ...withJUnit(opts.override, junit) } : detectCommand(root, junit);
   const started = Date.now();
   if (!det)
     return {

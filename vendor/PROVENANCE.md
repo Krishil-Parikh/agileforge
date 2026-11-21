@@ -55,3 +55,7 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/opencode/packages/core/src/worktree/git.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/worktree/git.ts | MIT | none |
 | vendor/opencode/packages/core/src/worktree/directory.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/worktree/directory.ts | MIT | none |
 | vendor/sandbox-runtime/{src,README.md,package.json} | anthropics/sandbox-runtime | 0bbebed0aa | src/, README.md, package.json | Apache-2.0 | none (runtime uses the published npm package @anthropic-ai/sandbox-runtime for its prebuilt srt-win.exe / seccomp helpers) |
+| vendor/opencode/packages/core/src/permission.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/permission.ts | MIT | none |
+| vendor/opencode/packages/core/src/util/wildcard.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/util/wildcard.ts | MIT | none |
+| vendor/opencode/packages/core/src/v1/config/permission.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/v1/config/permission.ts | MIT | none |
+| vendor/opencode/packages/core/src/shell/permissions.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/shell/permissions.ts | MIT | none |

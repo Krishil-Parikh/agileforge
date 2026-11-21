@@ -14,3 +14,4 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/oh-my-pi/packages/coding-agent/src/config/model-roles.ts | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/config/model-roles.ts | MIT | none |
 | vendor/deepseek-harness/packages/llm/llm-deepseek/src/index.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/llm/llm-deepseek/src/index.ts | MIT | none |
 | vendor/deepseek-harness/packages/llm/deepseek-llm-api-extensions/src/index.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/llm/deepseek-llm-api-extensions/src/index.ts | MIT | none |
+| vendor/opencode/packages/core/src/credential.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/credential.ts | MIT | none |

@@ -36,15 +36,6 @@ export const TOOLS: ToolSpec[] = [
     },
   },
   { id: "gh", label: "GitHub CLI", bins: ["gh"], versionArgs: ["--version"], versionRe: v, core: false },
-  {
-    id: "graphify",
-    label: "graphify",
-    bins: ["graphify", "graphify-rs"],
-    versionArgs: ["--version"],
-    versionRe: v,
-    core: false,
-    degradedMode: "no_graphify",
-  },
   { id: "mmdc", label: "mermaid-cli", bins: ["mmdc"], versionArgs: ["--version"], versionRe: v, core: false },
   {
     id: "ts-lsp",

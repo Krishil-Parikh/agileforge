@@ -32,7 +32,7 @@ function fixture() {
   return { repo, docs: [join(docs, "schema.sql"), join(docs, "api.yaml")] };
 }
 
-test("full ingestion: stack, graph (tree-sitter fallback), dataset profile, docs, index, retrieval", async () => {
+test("full ingestion: stack, graph (built-in Graphify), dataset profile, docs, index, retrieval", async () => {
   const { repo, docs } = fixture();
   const memoryDb = join(repo, "..", "project_memory.sqlite");
   const stages: string[] = [];
@@ -42,13 +42,14 @@ test("full ingestion: stack, graph (tree-sitter fallback), dataset profile, docs
     problemStatement: "Let shop staff create orders",
     constraints: ["Do not touch billing"],
     documents: docs,
-    forceGraphFallback: true,
     onProgress: (s, pct) => pct === 100 && stages.push(s),
   });
   expect(r.errors).toEqual([]);
   expect(r.stack.tags).toEqual(expect.arrayContaining(["nextjs", "postgres", "vitest", "docker", "typescript"]));
-  expect(r.graph.producer).toBe("tree-sitter");
-  expect(r.degraded).toEqual(expect.arrayContaining(["no_graphify", "no_embeddings"]));
+  expect(r.graph.producer).toBe("agileforge-graphify");
+  expect(r.graph.communities).toBeGreaterThan(0);
+  expect(readFileSync(join(repo, ".team-memory", "graph", "GRAPH_REPORT.md"), "utf8")).toContain("## God Nodes");
+  expect(r.degraded).toEqual(["no_embeddings"]);
   expect(r.datasets[0]).toMatchObject({ name: "orders", rows: 3, columns: 3 });
   expect(readFileSync(join(repo, ".team-memory", "datasets", "orders.md"), "utf8")).toContain("| qty |");
   expect(r.documents.map((d) => d.kind).sort()).toEqual(["openapi", "sql"]);

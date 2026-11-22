@@ -1,6 +1,5 @@
 // Code graph queries over .team-memory/graph/graph.json (TA §12.4, plan P7-06). One model for both producers:
-// Graphify's networkx node-link JSON ({nodes, links|edges}) and AgileForge's tree-sitter fallback (no_graphify),
-// which writes the same shape. Queries: find, neighbours, shortest path, and symbol hints for retrieval.
+// node-link JSON from AgileForge's Graphify port (packages/graphify) or upstream Graphify ({nodes, links|edges}). Queries: find, neighbours, shortest path, and symbol hints for retrieval.
 import { existsSync, readFileSync } from "node:fs";
 import type { GraphHints } from "./retrieve.ts";
 
@@ -18,7 +17,7 @@ export interface GraphEdge {
   relation: string; // contains | calls | imports | inherits | references ...
 }
 export interface GraphJson {
-  producer: "graphify" | "tree-sitter";
+  producer: string;
   nodes: GraphNode[];
   links: GraphEdge[];
   [k: string]: unknown;
@@ -46,7 +45,7 @@ export function parseGraph(raw: unknown): GraphJson {
   const nodes = ((g.nodes as RawNode[] | undefined) ?? []).map(normaliseNode);
   const edges = ((g.links ?? g.edges) as RawNode[] | undefined) ?? [];
   return {
-    producer: g.producer === "tree-sitter" ? "tree-sitter" : "graphify",
+    producer: String((g.graph as { producer?: string } | undefined)?.producer ?? g.producer ?? "graphify"),
     nodes,
     links: edges.map((e) => ({
       source: String(e.source),
@@ -55,6 +54,10 @@ export function parseGraph(raw: unknown): GraphJson {
     })),
   };
 }
+
+/** Graphify labels functions `name()` and methods `.name()`; lookups ignore that decoration (Graphify _find_node). */
+export const bareName = (label: string) => label.replace(/^\./, "").replace(/\(\)$/, "");
+const bareLabel = (label: string) => bareName(label).toLowerCase();
 
 export class CodeGraph implements GraphHints {
   readonly nodes = new Map<string, GraphNode>();
@@ -65,7 +68,7 @@ export class CodeGraph implements GraphHints {
   constructor(readonly json: GraphJson) {
     for (const n of json.nodes) {
       this.nodes.set(n.id, n);
-      const k = n.label.toLowerCase();
+      const k = bareLabel(n.label);
       this.byLabel.set(k, [...(this.byLabel.get(k) ?? []), n.id]);
     }
     for (const e of json.links) {
@@ -92,7 +95,7 @@ export class CodeGraph implements GraphHints {
 
   /** Exact label (case-insensitive) first, then id, then substring on label or file path. */
   find(query: string, limit = 10): GraphNode[] {
-    const q = query.trim().toLowerCase();
+    const q = bareLabel(query.trim());
     if (!q) return [];
     const exact = (this.byLabel.get(q) ?? []).map((id) => this.nodes.get(id)!);
     if (exact.length) return exact.slice(0, limit);
@@ -172,8 +175,8 @@ export class CodeGraph implements GraphHints {
     const out = new Set<string>();
     for (const t of terms) {
       for (const n of this.find(t, 3)) {
-        if (n.kind !== "file") out.add(n.label);
-        for (const nb of this.neighbours(n.id, 1, 6)) if (nb.node.kind !== "file") out.add(nb.node.label);
+        if (n.kind !== "file") out.add(bareName(n.label));
+        for (const nb of this.neighbours(n.id, 1, 6)) if (nb.node.kind !== "file") out.add(bareName(nb.node.label));
         if (out.size >= limit) return [...out].slice(0, limit);
       }
     }

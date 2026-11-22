@@ -41,10 +41,10 @@ export const DEGRADED_MODES: DegradedMode[] = [
   {
     id: "no_graphify",
     label: "No code graph",
-    effect: "A plain tree-sitter symbol index replaces Graphify.",
-    fixedBy: ["graphify"],
+    effect: "The built-in Graphify build failed; graph tools return nothing until the next ingestion or merge refresh.",
+    fixedBy: [],
     blocks: [],
-    instruction: "The code graph is a reduced symbol index; prefer grep/read when graph queries return nothing.",
+    instruction: "The code graph is unavailable; use grep/glob/read for navigation.",
   },
   {
     id: "no_browser",

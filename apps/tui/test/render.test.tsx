@@ -73,3 +73,19 @@ test("approvals sort pending first, newest first", async () => {
     sortApprovals([mk("a", "approved", 3), mk("b", "pending", 1), mk("c", "pending", 2)]).map((x) => x.id),
   ).toEqual(["c", "b", "a"]);
 });
+
+test("timeline groups the current timeline apart from forks", async () => {
+  const { groupTimelines } = await import("../src/screens/Timeline.tsx");
+  const c = (id: string, tl: string, t: number) => ({
+    id,
+    timelineId: tl,
+    parentId: null,
+    kind: "manual",
+    label: id,
+    eventSeq: t,
+    integratedSha: "abc",
+    createdAt: t,
+  });
+  const g = groupTimelines([c("a", "tl1", 1), c("b", "tl1", 2), c("x", "tl2", 3)], "tl2");
+  expect(Object.keys(g.forks)).toEqual(["tl1"]);
+});

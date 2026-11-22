@@ -22,7 +22,18 @@ export function Launcher(props: { app: App }) {
       const p = ps[sel()];
       if (p) void app.openProject(p.id).catch((e) => app.notify(String(e), "error"));
     } else if (k === "n") app.navigate("wizard");
-    else if (k === "d") {
+    else if (k === "R" || k === "T" || k === "I") {
+      // Attention box (design §6.1): R resume safely · T restart from a checkpoint · I inspect what happened.
+      const p = recovery()[0];
+      if (!p) return false;
+      if (k === "R")
+        void app.api
+          .post(`/projects/${p.id}/resume`, {})
+          .then(() => app.refreshProjects())
+          .then(() => app.notify(`resumed ${p.name}`))
+          .catch((e) => app.notify(String(e), "error"));
+      else void app.openProject(p.id).then(() => app.navigate(k === "T" ? "timeline" : "mission"));
+    } else if (k === "d") {
       void app.refreshEnv(true);
       app.navigate("environment");
     } else if (k === "t") {

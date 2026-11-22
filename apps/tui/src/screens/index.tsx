@@ -7,6 +7,7 @@ import { Diffs } from "./Diffs.tsx";
 import { Environment } from "./Environment.tsx";
 import { Launcher } from "./Launcher.tsx";
 import { Placeholder } from "./Placeholder.tsx";
+import { Timeline } from "./Timeline.tsx";
 
 export interface ScreenDef {
   title: string;
@@ -49,7 +50,14 @@ export const SCREENS: Record<string, ScreenDef> = {
   qa: later("QA & verification", "QA runs start once the first task requests a merge."),
   memory: later("Memory", "Project memory is built during ingestion."),
   graph: later("Knowledge graph", "The code graph is built during ingestion."),
-  timeline: later("Timeline", "No checkpoints yet."),
+  timeline: {
+    title: "Timeline",
+    render: (app) => <Timeline app={app} />,
+    hints: [
+      ["R", "restart"],
+      ["m", "manual"],
+    ],
+  },
   approvals: {
     title: "Approvals",
     render: (app) => <Approvals app={app} />,

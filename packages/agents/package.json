@@ -10,6 +10,8 @@
     "@agileforge/harness": "workspace:*",
     "@agileforge/llm": "workspace:*",
     "@agileforge/memory": "workspace:*",
+    "@agileforge/policy": "workspace:*",
+    "@agileforge/sandbox": "workspace:*",
     "@agileforge/shared": "workspace:*",
     "@agileforge/tools": "workspace:*",
     "yaml": "2.8.1",

@@ -3,6 +3,7 @@
 // runs this in the `Ingesting` phase, then emits `ingest.completed` and takes the `post_ingestion` checkpoint.
 import { existsSync, statSync, writeFileSync } from "node:fs";
 import { extname, isAbsolute, join } from "node:path";
+import type { SemanticLLM } from "@agileforge/graphify";
 import {
   type Embedder,
   ensureVault,
@@ -34,13 +35,23 @@ export interface IngestOptions {
   scanRepoDatasets?: boolean;
   embedder?: Embedder;
   describe?: Describe;
-  forceGraphFallback?: boolean;
+  /** Optional Graphify semantic pass over documents (the `cheap` model; returns JSON graph fragments). */
+  graphLLM?: SemanticLLM;
   onProgress?: (stage: Stage, pct: number, detail?: string) => void;
 }
 
 export interface IngestReport {
   stack: StackReport;
-  graph: { producer: string; nodes: number; edges: number; files: number; communities: number; reason?: string };
+  graph: {
+    producer: string;
+    nodes: number;
+    edges: number;
+    files: number;
+    communities: number;
+    reason?: string;
+    cache?: { hits: number; misses: number };
+    tokens?: { input: number; output: number };
+  };
   datasets: Array<{ name: string; rows: number; columns: number; note: string }>;
   documents: Array<{ note: string; kind: string }>;
   memory: { notes: number; chunks: number; embedded: number; embedModel: string | null };
@@ -86,12 +97,18 @@ export async function runIngestion(o: IngestOptions): Promise<IngestReport> {
   p("stack", 100, stack.tags.join(", "));
 
   p("graph", 0);
-  const g = await buildGraph(o.repo, {
-    ...(o.forceGraphFallback ? { forceFallback: true } : {}),
-    onProgress: (d, t) => p("graph", Math.round((d / Math.max(1, t)) * 100), `${d}/${t} files`),
-  });
-  if (g.degraded) degraded.push("no_graphify");
-  p("graph", 100, `${g.graph.size.nodes} nodes`);
+  let g: Awaited<ReturnType<typeof buildGraph>> | null = null;
+  try {
+    g = await buildGraph(o.repo, {
+      ...(o.graphLLM ? { llm: o.graphLLM } : {}),
+      onProgress: (d, t) => p("graph", Math.round((d / Math.max(1, t)) * 100), `${d}/${t} files`),
+    });
+  } catch (e) {
+    // The built-in Graphify failed (e.g. a grammar failed to load): memory still works, graph tools say so.
+    degraded.push("no_graphify");
+    errors.push({ stage: "graph", item: o.repo, error: String(e instanceof Error ? e.message : e) });
+  }
+  p("graph", 100, g ? `${g.graph.size.nodes} nodes · ${g.communities} communities` : "failed");
 
   p("datasets", 0);
   const dsFiles = [
@@ -161,10 +178,10 @@ export async function runIngestion(o: IngestOptions): Promise<IngestReport> {
     p("lint", 0);
     const lint = lintVault(vault);
     p("lint", 100, `${lint.length} issues`);
-    const s = g.graph.size;
+    const s = g ? { ...g.graph.size, communities: g.communities } : { nodes: 0, edges: 0, files: 0, communities: 0 };
     return {
       stack,
-      graph: { producer: g.producer, ...s, ...(g.reason ? { reason: g.reason } : {}) },
+      graph: { producer: g?.producer ?? "none", ...s, ...(g ? { cache: g.cache, tokens: g.tokens } : {}) },
       datasets,
       documents,
       memory: { notes: idx.notes, chunks: idx.chunks, embedded, embedModel },
@@ -184,8 +201,9 @@ export async function refreshAfterMerge(o: {
   memoryDb: string;
   changedFiles: string[];
   embedder?: Embedder;
+  graphLLM?: SemanticLLM;
 }) {
-  const g = await buildGraph(o.repo, { changedFiles: o.changedFiles });
+  const g = await buildGraph(o.repo, { changedFiles: o.changedFiles, ...(o.graphLLM ? { llm: o.graphLLM } : {}) });
   const vault = join(o.repo, ".team-memory");
   writeGenerated(vault);
   const store = new MemoryStore(o.memoryDb);
@@ -195,5 +213,5 @@ export async function refreshAfterMerge(o: {
   } finally {
     store.close();
   }
-  return { producer: g.producer, ...g.graph.size, incremental: g.incremental };
+  return { producer: g.producer, ...g.graph.size, incremental: g.incremental, cache: g.cache };
 }

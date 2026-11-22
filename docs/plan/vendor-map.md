@@ -11,7 +11,7 @@ Everything below was checked on 2026-11-21 with `gh api`. All of these repos exi
 | `vendor/dsh-superagent/` | `deepseek-ai/dsh-superagent-prototype` | `main` | MIT (verified, so the TA's "check licence" is resolved) | P0 |
 | `vendor/deepagents/` | `langchain-ai/deepagentsjs` | `main` | MIT | P0 |
 | `vendor/sandbox-runtime/` | `anthropics/sandbox-runtime` | `main` | Apache-2.0 (keep NOTICE, mark changed files) | P0 |
-| *(external tool, not copied)* | `Graphify-Labs/graphify` | `v8` | Apache-2.0 | P7: installed with `uv tool install`, called as a CLI + MCP |
+| `packages/graphify/` (TypeScript **port**) | `Graphify-Labs/graphify` | `3671f31` | Apache-2.0 / MIT | P7: our own Graphify. `ids`, `detect`, `extractors/engine` + `extract`, `build` + resolution, `cluster`, `analyze`, `report`, `export.to_json`, `serve` (MCP), `cache` and `llm` were ported module by module (map in `packages/graphify/README.md`); it can't be copied verbatim because upstream is Python |
 | *(npm dependencies, not copied)* | `@a2a-js/sdk`, `@opentui/core`, `@opentui/solid`, `@duckdb/node-api`, `sqlite-vec`, `zod`, `@google/genai`, `ollama` | — | — | as needed |
 
 Claude Code / the Claude Agent SDK are **not** copied (proprietary). Only public formats and ideas are used: hooks, `SKILL.md`, ordered permission evaluation and output sanitising.

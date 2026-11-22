@@ -1,6 +1,6 @@
 // M4 exit criterion (TA §28): point AgileForge at a real repo — the graph is built, a memory pack is retrieved per
 // task within budgets, private memory is isolated. This drives the daemon API end to end (fake LLM, no network,
-// tree-sitter graph so the result doesn't depend on a local Graphify install).
+// AgileForge's own Graphify port builds the graph; the semantic doc pass is skipped).
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,7 +22,7 @@ const d = await startDaemon({
   register: false,
   sandbox: "none",
   preflightAuto: "skip",
-  forceGraphFallback: true,
+  codeOnlyGraph: true,
   llm: () =>
     createLLM({
       config: loadLLMConfig({ home: "/nonexistent" }),
@@ -70,11 +70,11 @@ test("M4: start → preflight → ingestion; graph, memory search, tree, lint, p
   expect(ing.report.datasets.map((x) => x.name)).toEqual(["orders"]);
 
   const sum = await api.get<{ available: boolean; producer: string; nodes: number }>(`/projects/${p.id}/graph/summary`);
-  expect(sum).toMatchObject({ available: true, producer: "tree-sitter" });
+  expect(sum).toMatchObject({ available: true, producer: "agileforge-graphify" });
   const nb = await api.get<{ neighbours: Array<{ node: { label: string }; via: string }> }>(
     `/projects/${p.id}/graph?id=createOrder`,
   );
-  expect(nb.neighbours.some((n) => n.via === "calls" && n.node.label === "insertOrder")).toBe(true);
+  expect(nb.neighbours.some((n) => n.via === "calls" && n.node.label === "insertOrder()")).toBe(true);
   const path = await api.get<{ path: unknown[] | null }>(`/projects/${p.id}/graph?from=orders.ts&to=insertOrder`);
   expect(path.path?.length).toBeGreaterThan(1);
 

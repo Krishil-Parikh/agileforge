@@ -32,7 +32,7 @@ test("driver: initializing → preflight → ingesting → team_forming with pos
   const driver = new LifecycleDriver().register(
     initializingRunner,
     preflightRunner({ auto: "skip", needs: [] }),
-    ingestingRunner({ forceGraphFallback: true }),
+    ingestingRunner(),
   );
   expect(await driver.advance(rt)).toBe("team_forming");
   const types = rt.log.after(rt.id, 0).map((e) => e.type);
@@ -42,7 +42,9 @@ test("driver: initializing → preflight → ingesting → team_forming with pos
   expect(ck.map((c) => c.kind)).toEqual(expect.arrayContaining(["project_start", "post_ingestion"]));
   const rep = ingestReport(rt)!;
   expect(rep.graph.nodes).toBeGreaterThan(1);
-  expect(JSON.parse(rt.project.degraded_modes_json)).toEqual(expect.arrayContaining(["no_graphify", "no_embeddings"]));
+  expect(JSON.parse(rt.project.degraded_modes_json)).toEqual(["no_embeddings"]);
+  expect(rep.graph.producer).toBe("agileforge-graphify");
+  expect(rep.graph.communities).toBeGreaterThan(0);
   // The vault is committed onto integrated, so every worktree sees the same project memory.
   expect(git(rt.project.repo_path, ["show", "integrated:.team-memory/constraints.md"])).toContain("keep it tiny");
   expect(git(rt.project.repo_path, ["ls-tree", "--name-only", "integrated:.team-memory/graph"])).toContain(

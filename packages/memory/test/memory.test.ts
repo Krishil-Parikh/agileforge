@@ -221,3 +221,35 @@ describe("promotion", () => {
     expect(old.superseded_by).toBe("dec-0004-mysql");
   });
 });
+
+describe("code graph", () => {
+  const { CodeGraph, parseGraph } = require("../src/graph.ts") as typeof import("../src/graph.ts");
+  // Graphify-style node-link JSON (edges under `links`, Graphify field names).
+  const g = new CodeGraph(
+    parseGraph({
+      nodes: [
+        { id: "f1", label: "orders.ts", file_type: "file", source_file: "src/orders.ts" },
+        { id: "s1", label: "createOrder", file_type: "function", source_file: "src/orders.ts", source_location: "L12" },
+        { id: "s2", label: "saveOrder", file_type: "function", source_file: "src/db.ts" },
+        { id: "s3", label: "Pool", file_type: "class", source_file: "src/db.ts" },
+      ],
+      links: [
+        { source: "f1", target: "s1", relation: "contains" },
+        { source: "s1", target: "s2", relation: "calls" },
+        { source: "s2", target: "s3", relation: "references" },
+      ],
+    }),
+  );
+  test("find / neighbours / path / hints", () => {
+    expect(g.find("createorder")[0]?.line).toBe(12);
+    expect(
+      g
+        .neighbours("s1")
+        .map((n) => n.node.label)
+        .sort(),
+    ).toEqual(["orders.ts", "saveOrder"]);
+    expect(g.path("f1", "s3")?.map((p) => p.node.label)).toEqual(["orders.ts", "createOrder", "saveOrder", "Pool"]);
+    expect(g.symbolsFor("change createOrder", 5)).toEqual(expect.arrayContaining(["createOrder", "saveOrder"]));
+    expect(g.contextFor(["createOrder"])).toContain("→ calls saveOrder");
+  });
+});

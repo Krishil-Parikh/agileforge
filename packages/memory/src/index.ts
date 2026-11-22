@@ -1,5 +1,6 @@
 export * from "./chunk.ts";
 export * from "./frontmatter.ts";
+export * from "./graph.ts";
 export * from "./pack.ts";
 export * from "./promote.ts";
 export * from "./reembed.ts";

@@ -32,7 +32,9 @@
       "dependencies": {
         "@agileforge/env": "workspace:*",
         "@agileforge/events": "workspace:*",
+        "@agileforge/ingest": "workspace:*",
         "@agileforge/llm": "workspace:*",
+        "@agileforge/memory": "workspace:*",
         "@agileforge/orchestrator": "workspace:*",
         "@agileforge/policy": "workspace:*",
         "@agileforge/shared": "workspace:*",
@@ -62,6 +64,7 @@
         "@agileforge/events": "workspace:*",
         "@agileforge/harness": "workspace:*",
         "@agileforge/llm": "workspace:*",
+        "@agileforge/memory": "workspace:*",
         "@agileforge/policy": "workspace:*",
         "@agileforge/sandbox": "workspace:*",
         "@agileforge/shared": "workspace:*",

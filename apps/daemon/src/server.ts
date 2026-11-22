@@ -1,6 +1,8 @@
 // Daemon HTTP API (TA §26). Binds 127.0.0.1 only; every request needs the bearer token from service.json.
 import { type CreateProjectInput, PROTOCOL_VERSION, sseResponse } from "@agileforge/events";
 import { type DirectLLM, handleProxyRequest } from "@agileforge/llm";
+import type { Embedder } from "@agileforge/memory";
+import type { LifecycleDriver } from "@agileforge/orchestrator";
 import { type ProjectHub, projectState, recoveryInfo, summary } from "@agileforge/orchestrator";
 import { AppError } from "@agileforge/shared";
 import { z } from "zod";
@@ -8,6 +10,7 @@ import { durabilityRoutes } from "./durability.ts";
 import { envReport } from "./env-report.ts";
 import { fail, HttpRouter, json, notImplemented } from "./http.ts";
 import { internalRoutes, type Who } from "./internal.ts";
+import { memoryRoutes } from "./memory.ts";
 import type { WorkerSupervisor } from "./workers.ts";
 
 export interface DaemonContext {
@@ -17,6 +20,10 @@ export interface DaemonContext {
   /** Per-worker tokens: accepted on /llm/* and /internal/* only, scoped to one project + agent. */
   workerTokens: Map<string, Who>;
   supervisor: WorkerSupervisor;
+  /** Runs lifecycle phases (initializing → preflight → ingesting → …) for started projects. */
+  driver: LifecycleDriver;
+  /** Embeddings for memory retrieval (null vectors under no_embeddings). */
+  embedder?: Embedder;
   version: string;
   startedAt: number;
   shutdown: () => void;
@@ -108,6 +115,29 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
   });
   durabilityRoutes(r, { hub: ctx.hub, supervisor: ctx.supervisor });
+  memoryRoutes(r, {
+    hub: ctx.hub,
+    driver: ctx.driver,
+    ...(ctx.embedder ? { embedder: ctx.embedder } : {}),
+    who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
+  });
+  // Wizard "Start": begin the lifecycle (preflight → ingestion → …). Idempotent; returns the phase reached so far.
+  r.post("/projects/:id/start", async (req, p) => {
+    const rt = ctx.hub.get(p.id!);
+    const body = (await req.json().catch(() => ({}))) as { wait?: boolean };
+    rt.tx(() => rt.store.run("INSERT OR REPLACE INTO project_inputs (key, value_json) VALUES ('started', 'true')"));
+    const run = ctx.driver.advance(rt).catch((e) => {
+      rt.tx(() =>
+        rt.emit({
+          type: "supervisor.alert",
+          payload: { detector: "lifecycle", severity: "critical", message: String(e) },
+        }),
+      );
+      return rt.project.phase;
+    });
+    if (body.wait) return json({ phase: await run });
+    return json({ started: true, phase: rt.project.phase }, 202);
+  });
   ctx.extend?.(r);
 
   // Everything else in TA §26 is registered by later phases; until then it answers 501, not 404.

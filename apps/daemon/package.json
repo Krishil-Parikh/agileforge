@@ -7,6 +7,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@agileforge/ingest": "workspace:*",
+    "@agileforge/memory": "workspace:*",
     "@agileforge/env": "workspace:*",
     "@agileforge/events": "workspace:*",
     "@agileforge/llm": "workspace:*",

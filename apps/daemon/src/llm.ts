@@ -1,13 +1,38 @@
 // The daemon owns the only direct-mode LLM client (keys never leave this process, TA §22.3).
 // Usage is attributed to agents and emitted as llm.* / cost.* events on the requesting project.
-import { createLLM, type DirectLLM, loadLLMConfig } from "@agileforge/llm";
+import {
+  createLLM,
+  type DirectLLM,
+  FakeProvider,
+  type LLMConfig,
+  loadLLMConfig,
+  loadRecording,
+  PROFILES,
+  ProviderRegistry,
+} from "@agileforge/llm";
 import type { ProjectHub } from "@agileforge/orchestrator";
 
+/**
+ * Test/eval hook: AGILEFORGE_FAKE_SCRIPT=<recording.jsonl> makes a real daemon process answer every profile from a
+ * scripted fake model (chaos tests, golden-project replays). Never set in normal use.
+ */
+function fakeOverride(config: LLMConfig): { registry: ProviderRegistry; config: LLMConfig } | undefined {
+  const script = process.env.AGILEFORGE_FAKE_SCRIPT;
+  if (!script) return undefined;
+  const fake = new FakeProvider({ turns: loadRecording(script), onExhausted: "say_ok" });
+  const ref = { provider: "fake", model: "fake-model" };
+  const profiles = Object.fromEntries(PROFILES.map((p) => [p, { primary: ref, fallbacks: [] }]));
+  return { registry: new ProviderRegistry().register(fake), config: { ...config, profiles } as LLMConfig };
+}
+
 export function createDaemonLLM(hub: ProjectHub): DirectLLM {
-  const config = loadLLMConfig();
+  const base = loadLLMConfig();
+  const override = fakeOverride(base);
+  const config = override?.config ?? base;
   const rt = (projectId: string) => (hub.has(projectId) ? hub.get(projectId) : undefined);
   const llm = createLLM({
     config,
+    ...(override ? { registry: override.registry } : {}),
     sink: {
       usage({ attribution, profile, model, usage }) {
         const p = rt(attribution.projectId);

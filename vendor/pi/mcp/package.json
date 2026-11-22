@@ -1,0 +1,36 @@
+{
+	"name": "@earendil-works/pi-mcp",
+	"version": "1.6.0",
+	"description": "Standalone Model Context Protocol client for pi and other applications",
+	"type": "module",
+	"main": "./src/index.ts",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"sideEffects": false,
+	"files": [
+		"dist",
+		"README.md",
+		"CHANGELOG.md",
+		"THIRD_PARTY_NOTICES"
+	],
+	"keywords": [
+		"mcp",
+		"model-context-protocol",
+		"client"
+	],
+	"author": "Earendil Works",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/earendil-works/pi.git",
+		"directory": "packages/mcp"
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"dependencies": {
+		"cross-spawn": "7.0.6"
+	},
+	"private": true
+}

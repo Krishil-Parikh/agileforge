@@ -62,3 +62,4 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/deepagents/libs/deepagents/src/backends/composite.ts | langchain-ai/deepagentsjs | cc136b0ef5 | libs/deepagents/src/backends/composite.ts | MIT | none |
 | vendor/deepagents/libs/deepagents/src/backends/filesystem.ts | langchain-ai/deepagentsjs | cc136b0ef5 | libs/deepagents/src/backends/filesystem.ts | MIT | none |
 | vendor/deepagents/libs/deepagents/src/backends/index.ts | langchain-ai/deepagentsjs | cc136b0ef5 | libs/deepagents/src/backends/index.ts | MIT | none |
+| vendor/pi/mcp/ | earendil-works/pi | 780bf31fca | packages/mcp (oauth/ and testing/ omitted) | MIT | exports → src (vendor-pi-workspace.ts) |

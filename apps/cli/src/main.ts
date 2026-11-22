@@ -4,6 +4,7 @@
 import { discover, readService, stop } from "@agileforge/events";
 import "./commands/project.ts";
 import "./commands/durability.ts";
+import "./commands/memory.ts";
 import { doctor } from "./commands/doctor.ts";
 import { connect, daemonCommand } from "./connect.ts";
 import { COMMANDS, type CommandContext } from "./registry.ts";

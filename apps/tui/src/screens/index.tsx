@@ -2,7 +2,9 @@
 import type { JSX } from "solid-js";
 import type { App } from "../app.ts";
 import { AgentDetail, AgentInspector, Agents } from "./Agents.tsx";
+import { Approvals } from "./Approvals.tsx";
 import { Diffs } from "./Diffs.tsx";
+import { Environment } from "./Environment.tsx";
 import { Launcher } from "./Launcher.tsx";
 import { Placeholder } from "./Placeholder.tsx";
 
@@ -48,8 +50,17 @@ export const SCREENS: Record<string, ScreenDef> = {
   memory: later("Memory", "Project memory is built during ingestion."),
   graph: later("Knowledge graph", "The code graph is built during ingestion."),
   timeline: later("Timeline", "No checkpoints yet."),
-  approvals: later("Approvals", "Nothing needs you right now."),
-  environment: later("Environment", "Run `agileforge doctor` for the full report.", "d doctor"),
+  approvals: {
+    title: "Approvals",
+    render: (app) => <Approvals app={app} />,
+    hints: [
+      ["a", "approve"],
+      ["r", "reject"],
+      ["s", "skip"],
+    ],
+  },
+  environment: { title: "Environment", render: (app) => <Environment app={app} /> },
+  preflight: { title: "Environment preflight", render: (app) => <Environment app={app} /> },
   advisor: later("Advisor & supervisor", "No consultations yet."),
   costs: later("Costs & telemetry", "No spend yet."),
   wizard: later("New project", "Use `agileforge new` until the wizard screen lands.", "esc back"),

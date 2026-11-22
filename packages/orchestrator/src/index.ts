@@ -1,6 +1,16 @@
+export { type Decision as ApprovalDecision, requestApproval, resolveApproval, waitForApproval } from "./approvals.ts";
 export { type NewProject, ProjectHub, ProjectRuntime } from "./hub.ts";
 export { type MergeOutcome, requestMerge } from "./integrator.ts";
 export { agentPaths, ensureProjectDirs, homeDir, type ProjectPaths, projectPaths, projectsDir } from "./paths.ts";
+export {
+  addDegradedMode,
+  clearDegradedMode,
+  degradedModes,
+  installCard,
+  type PreflightOptions,
+  type PreflightResult,
+  runPreflight,
+} from "./preflight.ts";
 export {
   type AgentHost,
   ensureDeveloper,

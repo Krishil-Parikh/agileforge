@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@agileforge/kernel": "workspace:*",
-    "@agileforge/shared": "workspace:*"
+    "@agileforge/shared": "workspace:*",
+    "@anthropic-ai/sandbox-runtime": "0.0.83"
   }
 }

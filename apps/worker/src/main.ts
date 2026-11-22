@@ -6,6 +6,7 @@ import { serveAgent } from "@agileforge/a2a";
 import { loadProfile, PROFILES_DIR } from "@agileforge/agents";
 import { userText } from "@agileforge/harness";
 import { createLLM } from "@agileforge/llm";
+import { chooseSandbox, type SandboxKind } from "@agileforge/sandbox";
 import { AgentRuntime, type TaskAssignment } from "./agent.ts";
 import { DaemonLink } from "./daemon-link.ts";
 
@@ -30,17 +31,21 @@ export async function startWorker() {
   };
   const link = new DaemonLink(cfg);
   const llm = createLLM({ mode: "proxy", endpoint: cfg.daemonUrl, token: cfg.token });
+  const profile = loadProfile(cfg.profilePath);
+  // srt → docker → none (explicit). AF_SANDBOX overrides the profile (tests, or a user who opted into `none`).
+  const sandbox = await chooseSandbox((process.env.AF_SANDBOX as SandboxKind | undefined) ?? profile.sandbox);
   const runtime = new AgentRuntime({
     projectId: cfg.projectId,
     projectName: cfg.projectName,
     agentId: cfg.agentId,
     displayName: cfg.displayName,
-    profile: loadProfile(cfg.profilePath),
+    profile,
     agentDir: cfg.agentDir,
     repo: cfg.repo,
     llm,
     link,
     autoApprove: cfg.autoApprove,
+    sandboxKind: sandbox.kind,
   });
   const unknown = runtime.reconcile();
   const server = serveAgent({
@@ -87,7 +92,11 @@ export async function startWorker() {
       return new Response("not found", { status: 404 });
     },
   });
-  await link.register(server.url, process.pid);
+  await link.register(server.url, process.pid, {
+    kind: sandbox.kind,
+    degraded: sandbox.degraded,
+    skipped: sandbox.skipped,
+  });
   await fetch(`${cfg.daemonUrl}/internal/workers/control`, {
     method: "POST",
     headers: { authorization: `Bearer ${cfg.token}`, "content-type": "application/json" },

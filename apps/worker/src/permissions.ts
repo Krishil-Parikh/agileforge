@@ -1,38 +1,48 @@
-// Minimal allow/ask/deny evaluation for profile permission maps (wildcards, most specific match wins; deny beats
-// all). P5 replaces this with @agileforge/policy (OpenCode rule format + ordered evaluation).
+// Tool-call permission hook over @agileforge/policy (OpenCode rule format, ordered evaluation, compound-shell
+// splitting). Policy decides whether to ask the human; the sandbox is the security boundary (TA §22).
 import type { HookDecision, ToolCallInfo } from "@agileforge/harness";
+import {
+  type ApprovalConfig,
+  autoApproved,
+  evaluate as evaluateRule,
+  evaluateShell,
+  kindForTool,
+  type PermissionConfig,
+  toRuleset,
+} from "@agileforge/policy";
 
-export type PermissionMap = Record<string, Record<string, "allow" | "ask" | "deny">>;
+export type PermissionMap = PermissionConfig;
 
-export function globToRegExp(glob: string): RegExp {
-  const esc = glob
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*/g, ".*")
-    .replace(/\?/g, ".");
-  return new RegExp(`^${esc}$`, "s");
-}
-
+/** Back-compat helper used by tests: evaluates one permission group for a subject. */
 export function evaluate(
   rules: Record<string, "allow" | "ask" | "deny"> | undefined,
   subject: string,
 ): "allow" | "ask" | "deny" {
   if (!rules) return "allow";
-  const hits = Object.entries(rules).filter(([pat]) => globToRegExp(pat).test(subject));
-  if (hits.some(([, v]) => v === "deny")) return "deny";
-  if (!hits.length) return "allow";
-  hits.sort((a, b) => b[0].replace(/\*/g, "").length - a[0].replace(/\*/g, "").length);
-  return hits[0]![1];
+  return evaluateRule("x", subject, toRuleset({ x: rules })).effect;
 }
 
-export function permissionHook(perms: PermissionMap, opts: { autoApprove?: boolean } = {}) {
+export function permissionHook(
+  perms: PermissionMap,
+  opts: { autoApprove?: boolean; approvals?: ApprovalConfig; mode?: () => string } = {},
+) {
+  const rules = toRuleset(perms);
   return (c: ToolCallInfo): HookDecision => {
     const args = (c.args ?? {}) as Record<string, unknown>;
+    const action = c.tool === "write" ? "edit" : c.tool;
     const subject = c.tool === "shell" ? String(args.command ?? "") : String(args.path ?? args.patch ?? "*");
-    const group =
-      c.tool === "shell" ? perms.shell : c.tool === "edit" || c.tool === "write" ? perms.edit : perms[c.tool];
-    const d = evaluate(group, subject);
-    if (d === "deny") return { action: "deny", reason: `${c.tool} "${subject.slice(0, 80)}" is denied by policy` };
-    if (d === "ask" && !opts.autoApprove) return { action: "ask", reason: `${c.tool}: ${subject.slice(0, 200)}` };
+    const mode = opts.mode?.();
+    const d =
+      c.tool === "shell"
+        ? evaluateShell(subject, rules, mode ? { mode } : {})
+        : evaluateRule(action, subject, rules, mode ? { mode } : {});
+    if (d.effect === "deny") return { action: "deny", reason: d.reason };
+    if (d.effect === "ask") {
+      if (opts.autoApprove) return { action: "allow" };
+      if (opts.approvals && autoApproved(opts.approvals, kindForTool(c.tool, args), action, subject))
+        return { action: "allow" };
+      return { action: "ask", reason: d.reason };
+    }
     return { action: "allow" };
   };
 }

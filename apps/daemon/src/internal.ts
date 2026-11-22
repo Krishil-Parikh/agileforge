@@ -1,9 +1,22 @@
-// Worker-facing routes (per-worker bearer tokens) and the task/agent control routes that drive them.
+// Worker-facing routes (per-worker bearer tokens) and the task/agent/approval control routes that drive them.
 import type { EventInput, EventType } from "@agileforge/events";
-import { type ProjectHub, parseTaskCard, runSingleTask, setStage, TaskCardSchema } from "@agileforge/orchestrator";
-import { newId } from "@agileforge/shared";
-import type { ToolExecState } from "@agileforge/store";
+import {
+  addDegradedMode,
+  approvalView,
+  type ProjectHub,
+  parseTaskCard,
+  requestApproval,
+  resolveApproval,
+  runPreflight,
+  runSingleTask,
+  setStage,
+  TaskCardSchema,
+  waitForApproval,
+} from "@agileforge/orchestrator";
+import { APPROVAL_KINDS, type ApprovalKind } from "@agileforge/policy";
+import type { ApprovalStatus, ToolExecState } from "@agileforge/store";
 import { parse as parseYaml } from "yaml";
+import { z } from "zod";
 import { fail, type HttpRouter, json } from "./http.ts";
 import type { WorkerSupervisor } from "./workers.ts";
 
@@ -19,18 +32,21 @@ interface LedgerRecord {
   diff?: string;
 }
 
+interface SandboxReport {
+  kind: "srt" | "docker" | "none";
+  degraded: boolean;
+  skipped: Array<{ kind: string; reason: string; needsInstall?: boolean }>;
+}
+
 export interface Who {
   projectId: string;
   agentId: string;
 }
 
-/** Approvals a worker is blocked on, resolved by POST /projects/:id/approvals/:apid. */
-const waiters = new Map<string, (status: string) => void>();
-
-export function resolveApprovalWaiter(id: string, status: string): void {
-  waiters.get(id)?.(status);
-  waiters.delete(id);
-}
+const Resolve = z.object({
+  decision: z.enum(["approved", "rejected", "answered", "skipped"]),
+  response: z.record(z.string(), z.unknown()).optional(),
+});
 
 export function internalRoutes(
   r: HttpRouter,
@@ -46,11 +62,35 @@ export function internalRoutes(
   r.post("/internal/workers/register", async (req) => {
     const w = guard(req);
     if (w instanceof Response) return w;
-    const { url } = (await req.json()) as { url: string };
+    const { url, sandbox } = (await req.json()) as { url: string; sandbox?: SandboxReport };
     const rt = ctx.hub.get(w.projectId);
     rt.tx(() => {
       if (rt.repos.agents.get(w.agentId)) rt.repos.agents.update(w.agentId, { a2a_endpoint: url });
     });
+    if (sandbox?.degraded) {
+      // No OS sandbox: record the degraded mode (shown red) and offer the fix as an approval (TA §21.2, §22.1).
+      addDegradedMode(rt, "no_sandbox", sandbox.skipped.map((s) => `${s.kind}: ${s.reason}`).join("; "));
+      if (sandbox.skipped.some((s) => s.kind === "srt" && s.needsInstall)) {
+        requestApproval(rt, {
+          kind: "env_install",
+          title: "Set up the Windows sandbox (srt-win)?",
+          dedupeKey: "env:srt-windows",
+          payload: {
+            why: "Agents currently run commands with no OS sandbox. sandbox-runtime's Windows backend needs a one-time elevated install.",
+            command: "npx @anthropic-ai/sandbox-runtime windows-install",
+            impact: "Creates the srt-sandbox local account and a WFP egress filter (one UAC prompt).",
+            reversible: true,
+            undo: "npx @anthropic-ai/sandbox-runtime windows-uninstall",
+            tool: "srt-windows",
+            options: [
+              { id: "install", label: "Install" },
+              { id: "manual", label: "I'll do it myself" },
+              { id: "skip", label: "Skip (stay on no_sandbox)" },
+            ],
+          },
+        });
+      }
+    }
     ctx.supervisor.registered(w.projectId, w.agentId, url);
     return json({ ok: true });
   });
@@ -106,42 +146,19 @@ export function internalRoutes(
   r.post("/internal/projects/:id/approvals/wait", async (req, p) => {
     const w = guard(req, p.id);
     if (w instanceof Response) return w;
-    const { kind, title, payload } = (await req.json()) as {
-      kind: string;
-      title: string;
-      payload: Record<string, unknown>;
-    };
+    const body = (await req.json()) as { kind: string; title: string; payload: Record<string, unknown> };
+    const kind = (APPROVAL_KINDS as readonly string[]).includes(body.kind)
+      ? (body.kind as ApprovalKind)
+      : "custom_guidance";
     const rt = ctx.hub.get(p.id!);
-    const id = newId("apr");
-    rt.tx(() => {
-      rt.repos.approvals.insert({
-        id,
-        project_id: p.id!,
-        agent_id: w.agentId,
-        kind,
-        title,
-        payload_json: JSON.stringify(payload),
-        status: "pending",
-        response_json: null,
-        created_at: Date.now(),
-        resolved_at: null,
-      });
-      rt.emit({
-        type: "approval.requested",
-        agentId: w.agentId,
-        payload: { approvalId: id, kind, title, blocking: false },
-      });
-      if (rt.repos.agents.get(w.agentId)) rt.repos.agents.update(w.agentId, { status: "waiting_input" });
-    });
-    const status = await new Promise<string>((resolve) => {
-      waiters.set(id, resolve);
-      req.signal.addEventListener("abort", () => resolve("rejected"));
-    });
+    const a = requestApproval(rt, { kind, title: body.title, payload: body.payload, agentId: w.agentId });
+    rt.tx(() => rt.repos.agents.get(w.agentId) && rt.repos.agents.update(w.agentId, { status: "waiting_input" }));
+    const d = await waitForApproval(rt, a.id, req.signal);
     rt.tx(() => rt.repos.agents.get(w.agentId) && rt.repos.agents.update(w.agentId, { status: "working" }));
-    return json({ id, status });
+    return json({ id: a.id, status: d.status, response: d.response });
   });
 
-  // ---- public control routes that use workers ----
+  // ---- public control routes ----
   r.post("/projects/:id/tasks/run", async (req, p) => {
     const rt = ctx.hub.get(p.id!);
     const body = (await req.json()) as { card?: unknown; yaml?: string; agentId?: string; wait?: boolean };
@@ -165,6 +182,19 @@ export function internalRoutes(
     return json({ taskId: card.id, started: true }, 202);
   });
 
+  r.post("/projects/:id/preflight", async (req, p) => {
+    const rt = ctx.hub.get(p.id!);
+    const body = (await req.json().catch(() => ({}))) as { auto?: "skip" | "install"; wait?: boolean };
+    const run = runPreflight(rt, body.auto ? { auto: body.auto } : {});
+    if (body.wait) return json(await run);
+    run.catch((e) =>
+      rt.tx(() =>
+        rt.emit({ type: "supervisor.alert", payload: { detector: "preflight", severity: "warn", message: String(e) } }),
+      ),
+    );
+    return json({ started: true }, 202);
+  });
+
   r.post("/projects/:id/agents/:aid/message", async (req, p) => {
     const { text, followUp } = (await req.json()) as { text: string; followUp?: boolean };
     const rt = ctx.hub.get(p.id!);
@@ -180,33 +210,22 @@ export function internalRoutes(
   });
 
   r.post("/projects/:id/approvals/:apid", async (req, p) => {
-    const { decision, response } = (await req.json()) as {
-      decision: "approved" | "rejected" | "answered" | "skipped";
-      response?: unknown;
-    };
+    const body = Resolve.parse(await req.json());
     const rt = ctx.hub.get(p.id!);
-    const a = rt.repos.approvals.require(p.apid!);
-    if (a.status !== "pending") return fail(409, "conflict", `approval already ${a.status}`);
-    rt.tx(() => {
-      rt.repos.approvals.update(p.apid!, {
-        status: decision,
-        response_json: response ? JSON.stringify(response) : null,
-        resolved_at: Date.now(),
-      });
-      rt.emit({ type: "approval.resolved", agentId: a.agent_id, payload: { approvalId: a.id, status: decision } });
+    const row = resolveApproval(rt, p.apid!, {
+      status: body.decision as Exclude<ApprovalStatus, "pending">,
+      response: body.response ?? null,
     });
-    resolveApprovalWaiter(a.id, decision);
-    return json({ ok: true });
+    return json(approvalView(row));
   });
 
   r.get("/projects/:id/approvals", (_q, p, url) => {
     const rt = ctx.hub.get(p.id!);
     const status = url.searchParams.get("status");
-    return json(
-      status
-        ? rt.repos.approvals.where({ project_id: p.id!, status: status as never }, "created_at")
-        : rt.repos.approvals.where({ project_id: p.id! }, "created_at DESC"),
-    );
+    const rows = status
+      ? rt.repos.approvals.where({ project_id: p.id!, status: status as ApprovalStatus }, "created_at")
+      : rt.repos.approvals.where({ project_id: p.id! }, "status = 'pending' DESC, created_at DESC");
+    return json(rows.map(approvalView));
   });
 
   r.get("/projects/:id/tasks", (_q, p) => json(ctx.hub.get(p.id!).repos.tasks.where({ project_id: p.id! }, "id")));

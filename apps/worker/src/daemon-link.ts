@@ -55,11 +55,11 @@ export class DaemonLink {
     }).catch(() => {});
   }
 
-  async register(a2aUrl: string, pid: number): Promise<void> {
+  async register(a2aUrl: string, pid: number, sandbox?: unknown): Promise<void> {
     const r = await fetch(`${this.env.daemonUrl}/internal/workers/register`, {
       method: "POST",
       headers: this.headers(),
-      body: JSON.stringify({ projectId: this.env.projectId, agentId: this.env.agentId, url: a2aUrl, pid }),
+      body: JSON.stringify({ projectId: this.env.projectId, agentId: this.env.agentId, url: a2aUrl, pid, sandbox }),
     });
     if (!r.ok) throw new Error(`worker registration failed: ${r.status}`);
   }

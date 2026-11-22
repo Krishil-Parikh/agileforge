@@ -63,6 +63,8 @@ export function normaliseRepo(source: RepoSource, target: string): RepoInfo {
   if (!tryRevParse(target, "HEAD")) baselineCommit(target, "chore: empty baseline");
   const def = defaultBranch(target);
   if (!tryRevParse(target, INTEGRATED)) git(target, ["branch", INTEGRATED, tryRevParse(target, def) ? def : "HEAD"]);
+  // Byte-exact working trees (checkpoint restore compares bytes): no CRLF conversion in managed repos.
+  git(target, ["config", "core.autocrlf", "false"]);
   writeSkeleton(target);
   return { path: target, defaultBranch: def, integratedSha: tryRevParse(target, INTEGRATED)!, created };
 }

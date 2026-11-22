@@ -12,6 +12,7 @@
     "@agileforge/events": "workspace:*",
     "@agileforge/harness": "workspace:*",
     "@agileforge/llm": "workspace:*",
+    "@agileforge/policy": "workspace:*",
     "@agileforge/sandbox": "workspace:*",
     "@agileforge/shared": "workspace:*",
     "@agileforge/tools": "workspace:*"

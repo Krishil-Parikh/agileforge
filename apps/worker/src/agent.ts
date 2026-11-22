@@ -1,7 +1,6 @@
 // Runs one agent: profile → tools + prompt middleware → harness loop, per assigned task (TA §9).
-import { mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdirSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { composeMiddleware, type Profile } from "@agileforge/agents";
 import {
   AgentLoop,
@@ -14,7 +13,7 @@ import {
   userText,
 } from "@agileforge/harness";
 import type { LLMClient, Profile as LLMProfile } from "@agileforge/llm";
-import { NoneSandbox } from "@agileforge/sandbox";
+import { agentPolicy, createSandbox, type SandboxKind } from "@agileforge/sandbox";
 import { builtinTools, killJobsOf } from "@agileforge/tools";
 import type { DaemonLink } from "./daemon-link.ts";
 import { permissionHook } from "./permissions.ts";
@@ -41,6 +40,21 @@ export interface AgentConfig {
   llm: LLMClient;
   link: DaemonLink;
   autoApprove?: boolean;
+  /** Chosen once at worker start (srt → docker → none). */
+  sandboxKind?: SandboxKind;
+}
+
+/** Other agents' private folders: never readable from this agent's sandbox (TA §13.2). */
+export function siblingPrivateDirs(agentDir: string): string[] {
+  const parent = dirname(agentDir);
+  try {
+    return readdirSync(parent)
+      .map((d) => join(parent, d))
+      .filter((d) => d !== agentDir)
+      .map((d) => join(d, "private"));
+  } catch {
+    return [];
+  }
 }
 
 export const taskCardText = (t: TaskAssignment) =>
@@ -114,7 +128,13 @@ export class AgentRuntime {
       chain,
       queue: this.queue,
       hooks: {
-        beforeTool: [allowList(allowed), permissionHook(p.permissions, { autoApprove: this.c.autoApprove ?? false })],
+        beforeTool: [
+          allowList(allowed),
+          permissionHook(p.permissions, {
+            autoApprove: this.c.autoApprove ?? false,
+            mode: () => this.session.currentMode(),
+          }),
+        ],
       },
       sink: (ev) => this.c.link.event(ev),
       ask: (reason, call) =>
@@ -125,11 +145,14 @@ export class AgentRuntime {
         }),
       toolContext: {
         root: t.worktree,
-        sandbox: new NoneSandbox({
-          writable: [t.worktree, join(this.c.agentDir, "private"), tmpdir()],
-          denyRead: [],
-          network: "all",
-        }),
+        sandbox: createSandbox(
+          this.c.sandboxKind ?? "none",
+          agentPolicy({
+            worktree: t.worktree,
+            privateDir: join(this.c.agentDir, "private"),
+            otherPrivateDirs: siblingPrivateDirs(this.c.agentDir),
+          }),
+        ),
         agentId: this.c.agentId,
         taskId: t.taskId,
         spillDir: join(this.c.agentDir, "spill"),

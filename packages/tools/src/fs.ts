@@ -135,13 +135,28 @@ export const grepTool = defineTool({
       for (let i = 0; i < lines.length; i++) {
         if (re.test(lines[i]!)) {
           hits.push(`${r}:${i + 1}:${lines[i]!.slice(0, 300)}`);
-          if (hits.length >= a.limit) return { content: `${hits.join("\n")}\n… (limit reached)` };
+          if (hits.length >= a.limit)
+            return { content: `${hits.join("\n")}\n… (limit reached)${leaseHint(ctx, hits)}` };
         }
       }
     }
-    return { content: hits.join("\n") || "(no matches)" };
+    return { content: (hits.join("\n") || "(no matches)") + leaseHint(ctx, hits) };
   },
 });
+
+/**
+ * TA §9.3: grep that lands outside the task's leased paths returns a hint to query the graph first, so agents
+ * reach for symbols and owners instead of reading code they may not edit.
+ */
+function leaseHint(ctx: ToolContext, hits: string[]): string {
+  const check = ctx.checkWrite;
+  if (!check || !hits.length) return "";
+  const files = [...new Set(hits.map((h) => h.slice(0, h.indexOf(":"))))];
+  const outside = files.filter((f) => check(join(ctx.root, f)));
+  if (!outside.length) return "";
+  const shown = outside.slice(0, 3).join(", ") + (outside.length > 3 ? ", …" : "");
+  return `\n\nNote: ${outside.length} matching file(s) are outside your allowed paths (${shown}). Query the graph first (graph_query / graph_neighbors) to find the symbol and its owner; do not edit those files.`;
+}
 
 export const writeTool = defineTool({
   name: "write",

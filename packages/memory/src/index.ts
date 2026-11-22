@@ -1,2 +1,11 @@
+export * from "./chunk.ts";
+export * from "./frontmatter.ts";
+export * from "./pack.ts";
+export * from "./promote.ts";
+export * from "./reembed.ts";
+export * from "./retrieve.ts";
+export * from "./router.ts";
+export * from "./store.ts";
 export * from "./types.ts";
+export * from "./vault.ts";
 export const PACKAGE_NAME = "@agileforge/memory";

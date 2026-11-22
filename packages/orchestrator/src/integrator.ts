@@ -3,6 +3,7 @@
 import { join } from "node:path";
 import {
   addWorktree,
+  changedFiles,
   createCandidate,
   deleteBranch,
   fastForward,
@@ -14,6 +15,9 @@ import {
 import { runSuite, type TestRun } from "@agileforge/qa";
 import { newId } from "@agileforge/shared";
 import type { ProjectRuntime } from "./hub.ts";
+
+/** Called after every merge into integrated (e.g. the post-merge memory/graph refresh, TA §12.4). */
+export const mergeListeners = new Set<(rt: ProjectRuntime, changedFiles: string[]) => unknown>();
 
 export type MergeOutcome =
   | { status: "merged"; integratedSha: string; qa: TestRun }
@@ -97,6 +101,8 @@ export function requestMerge(
         payload: { taskId: args.taskId, integratedSha: sha },
       }),
     );
+    const files = changedFiles(repo, base, sha);
+    for (const l of mergeListeners) Promise.resolve(l(rt, files)).catch(() => undefined);
     return { status: "merged", integratedSha: sha, qa };
   });
 }

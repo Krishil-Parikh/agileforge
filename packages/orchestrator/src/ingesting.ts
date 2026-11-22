@@ -4,6 +4,7 @@
 // (whose 📍 checkpoint is `post_ingestion`). Also: the post-merge refresh hook used by the integrator.
 import { join } from "node:path";
 import { commitPathsOnto, INTEGRATED } from "@agileforge/gitops";
+import type { SemanticLLM } from "@agileforge/graphify";
 import {
   type Describe,
   type IngestReport,
@@ -22,8 +23,8 @@ import { ensureRepo } from "./single-task.ts";
 export interface IngestDeps {
   embedder?: Embedder;
   describe?: Describe;
-  /** Tests: skip Graphify even if installed. */
-  forceGraphFallback?: boolean;
+  /** Graphify semantic pass over documents (the daemon passes its `cheap` model). */
+  graphLLM?: (projectId: string) => SemanticLLM;
 }
 
 interface WizardInputs {
@@ -62,7 +63,7 @@ export function ingestingRunner(deps: IngestDeps = {}): PhaseRunner {
         datasets: wiz.datasets ?? [],
         ...(deps.embedder ? { embedder: deps.embedder } : {}),
         ...(deps.describe ? { describe: deps.describe } : {}),
-        ...(deps.forceGraphFallback ? { forceGraphFallback: true } : {}),
+        ...(deps.graphLLM ? { graphLLM: deps.graphLLM(rt.id) } : {}),
         onProgress: (stage, pct, detail) => {
           const prev = last.get(stage) ?? -1;
           if (pct !== 100 && pct - prev < 10) return; // throttle: ~10 events per stage
@@ -80,7 +81,9 @@ export function ingestingRunner(deps: IngestDeps = {}): PhaseRunner {
           addDegradedMode(
             rt,
             m,
-            m === "no_graphify" ? (report.graph.reason ?? "graphify unavailable") : "no embedding model",
+            m === "no_graphify"
+              ? (report.errors.find((e) => e.stage === "graph")?.error ?? "graph build failed")
+              : "no embedding model",
           );
         else clearDegradedMode(rt, m);
       commitPathsOnto(repo, INTEGRATED, [".team-memory"], "chore(memory): ingestion — graph, profiles, sources, index");

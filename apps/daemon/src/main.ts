@@ -40,8 +40,8 @@ export interface StartOptions {
   sandbox?: "srt" | "docker" | "none";
   /** Resolve preflight install prompts without a human (tests/evals). */
   preflightAuto?: "skip" | "install";
-  /** Tests: build the code graph with tree-sitter even if Graphify is installed. */
-  forceGraphFallback?: boolean;
+  /** Skip Graphify's LLM semantic pass over documents (tests / offline runs). */
+  codeOnlyGraph?: boolean;
 }
 
 export interface RunningDaemon {
@@ -86,10 +86,21 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
       return { vectors: r.vectors, model: r.model };
     },
   };
+  // Graphify's semantic pass (docs → concepts/WHY) on the `cheap` profile, attributed to the project being ingested (costs and budgets).
+  const graphLLM = (projectId: string) => async (prompt: string) => {
+    const r = await llm.complete({
+      profile: "cheap",
+      messages: [{ role: "user", content: [{ type: "text", text: prompt }] }],
+      maxOutputTokens: 2000,
+      temperature: 0,
+      attribution: { projectId, agentId: "graphify", purpose: "graphify_semantic" },
+    });
+    return r.message.content.map((p) => (p.type === "text" ? p.text : "")).join("");
+  };
   const driver = new LifecycleDriver().register(
     initializingRunner,
     preflightRunner(opts.preflightAuto ? { auto: opts.preflightAuto } : {}),
-    ingestingRunner({ embedder, ...(opts.forceGraphFallback ? { forceGraphFallback: true } : {}) }),
+    ingestingRunner({ embedder, ...(opts.codeOnlyGraph ? {} : { graphLLM }) }),
   );
   const onMerged = (rt: Parameters<typeof refreshMemoryAfterMerge>[0], files: string[]) =>
     existsSync(join(rt.project.repo_path, ".team-memory", "graph", "graph.json"))

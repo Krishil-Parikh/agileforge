@@ -40,5 +40,11 @@
     "branch": "main",
     "sha": "0bbebed0aa9a8e628dc4df8bc30293550a1988eb",
     "license": "Apache-2.0"
+  },
+  "graphify": {
+    "repo": "Graphify-Labs/graphify",
+    "branch": "main",
+    "sha": "3671f31124fdb1de4ec4e485b1bcd7059726a5f3",
+    "license": "Apache-2.0 OR MIT"
   }
 }

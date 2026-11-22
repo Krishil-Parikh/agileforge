@@ -9,6 +9,7 @@ export const PROVENANCE = [
   "qa_verified",
   "external_web",
   "daemon",
+  "agent_claim", // an agent proposal without code/test evidence: always reviewed
 ] as const;
 export type Provenance = (typeof PROVENANCE)[number];
 

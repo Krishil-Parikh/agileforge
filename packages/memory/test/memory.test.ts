@@ -144,7 +144,7 @@ describe("pack", () => {
 });
 
 describe("router", () => {
-  const r = new MemoryRouter({ workspace: "/w", projectMemory: "/m", privateRoot: "/p" }, "dev-01", [
+  const r = new MemoryRouter({ workspace: "/w", projectMemory: "/m", privateDir: "/p/dev-01/private" }, "dev-01", [
     "dev-01",
     "dev-02",
   ]);
@@ -160,7 +160,7 @@ describe("router", () => {
     expect(r.resolve(String.raw`/workspace/a\..\..\x`, "read").ok).toBe(false);
     expect(r.resolve("/private/dev-02/notes.md", "read").ok).toBe(false);
     const own = r.resolve("/private/notes.md", "write");
-    expect(own.ok && own.realPath.replace(/\\/g, "/")).toContain("/p/dev-01/notes.md");
+    expect(own.ok && own.realPath.replace(/\\/g, "/")).toContain("/p/dev-01/private/notes.md");
   });
 });
 

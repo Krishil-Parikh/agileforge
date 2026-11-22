@@ -7,7 +7,7 @@
 //   /project-memory/...  → <repo>/.team-memory/              (read; writes become promotion proposals)
 //   /private/...         → the owner's private folder        (read/write, owner only)
 //   /private/<other>/... → denied (cross-agent private access)
-import { isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
+import { isAbsolute, normalize, relative, resolve, sep } from "node:path";
 
 export type Access = "read" | "write";
 export type Route = "workspace" | "project-memory" | "private";
@@ -15,8 +15,8 @@ export type Route = "workspace" | "project-memory" | "private";
 export interface RouterRoots {
   workspace: string;
   projectMemory: string;
-  /** Root holding every agent's private folder: <privateRoot>/<agentId>/. */
-  privateRoot: string;
+  /** The owner's private folder (worker layout: ~/.agileforge/projects/<id>/agents/<agentId>/private). */
+  privateDir: string;
 }
 
 export type Resolution =
@@ -61,7 +61,7 @@ export class MemoryRouter {
 
   /** The owner's private folder. */
   get privateDir(): string {
-    return join(this.roots.privateRoot, this.agentId);
+    return this.roots.privateDir;
   }
 
   resolve(virtualPath: string, access: Access): Resolution {
@@ -93,11 +93,19 @@ export class MemoryRouter {
 }
 
 /**
- * Policy rules for the real paths (TA §13.2: "packages/policy rejects any cross-agent /private/ access").
- * Returned in the OpenCode permission format used by packages/policy: deny every other agent's private folder,
- * allow the owner's. Callers merge these ahead of a profile's own rules (deny wins).
+ * Policy rules (TA §13.2: "packages/policy rejects any cross-agent /private/ access"). Shaped like policy's `Rule`
+ * so the worker can merge them into its ruleset (memory does not depend on policy). For every *other* agent, deny
+ * any action on its virtual `/private/<id>/...` path and on its real private folder. A matching deny always wins in
+ * policy evaluation, so profile rules cannot re-open them.
  */
-export function privateMemoryRules(privateRoot: string, ownerId: string): Record<string, "allow" | "deny"> {
-  const root = resolve(privateRoot).split(sep).join("/");
-  return { [`${root}/*`]: "deny", [`${root}/${ownerId}/*`]: "allow", [`${root}/${ownerId}`]: "allow" };
+export function privateMemoryRules(
+  others: Array<{ agentId: string; privateDir: string }>,
+): Array<{ action: string; resource: string; effect: "deny" }> {
+  const fwd = (d: string) => resolve(d).split(sep).join("/");
+  return others.flatMap((o) => [
+    { action: "*", resource: `/private/${o.agentId}`, effect: "deny" as const },
+    { action: "*", resource: `/private/${o.agentId}/*`, effect: "deny" as const },
+    { action: "*", resource: fwd(o.privateDir), effect: "deny" as const },
+    { action: "*", resource: `${fwd(o.privateDir)}/*`, effect: "deny" as const },
+  ]);
 }

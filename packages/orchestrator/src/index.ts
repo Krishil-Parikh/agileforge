@@ -1,6 +1,25 @@
 export { type Decision as ApprovalDecision, requestApproval, resolveApproval, waitForApproval } from "./approvals.ts";
+export {
+  agentCursors,
+  forkFromCheckpoint,
+  previewRestart,
+  sessionLeaf,
+  takeCheckpoint,
+  writeSessionLeaf,
+} from "./checkpoint-service.ts";
+export { isPaused, pauseProject, resumeProject, type WorkerControl } from "./control.ts";
 export { type NewProject, ProjectHub, ProjectRuntime } from "./hub.ts";
 export { type MergeOutcome, requestMerge } from "./integrator.ts";
+export {
+  CHECKPOINT_ON_ENTER,
+  canTransition,
+  type PhaseContext,
+  type PhaseOutcome,
+  type PhaseRunner,
+  TRANSITIONS,
+  TransitionError,
+  transition,
+} from "./lifecycle.ts";
 export { agentPaths, ensureProjectDirs, homeDir, type ProjectPaths, projectPaths, projectsDir } from "./paths.ts";
 export {
   addDegradedMode,
@@ -11,6 +30,7 @@ export {
   type PreflightResult,
   runPreflight,
 } from "./preflight.ts";
+export { clearRecovery, type RecoveryReport, recover, recoveryInfo } from "./recovery.ts";
 export {
   type AgentHost,
   ensureDeveloper,

@@ -125,6 +125,14 @@ export class ProjectHub {
     return rt;
   }
 
+  /** Closes and forgets one project's handles (before swapping its DB file on a checkpoint restore). */
+  detach(id: string): void {
+    const rt = this.open.get(id);
+    if (!rt) return;
+    rt.close();
+    this.open.delete(id);
+  }
+
   closeAll(): void {
     for (const rt of this.open.values()) rt.close();
     this.open.clear();

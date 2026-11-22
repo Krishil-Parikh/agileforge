@@ -6,7 +6,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { probe, readService, removeService, type ServiceInfo, serviceFile, writeService } from "@agileforge/events";
 import type { DirectLLM } from "@agileforge/llm";
-import { homeDir, ProjectHub } from "@agileforge/orchestrator";
+import { homeDir, ProjectHub, recover } from "@agileforge/orchestrator";
 import { newId, randomToken, redact } from "@agileforge/shared";
 import { createDaemonLLM } from "./llm.ts";
 import { type DaemonContext, serve } from "./server.ts";
@@ -86,7 +86,12 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     startedAt: ctx.startedAt,
   };
   urlRef.url = info.url;
-  for (const rt of hub.all()) rt.outbox.start();
+  // Crash recovery (TA §24.4) before anything resumes.
+  for (const rt of hub.all()) {
+    const r = recover(rt);
+    if (r) log(`recovery required for ${rt.id}: ${r.summary}`);
+    rt.outbox.start();
+  }
   if (opts.register !== false) writeService(info, file);
   log(`started pid=${process.pid} url=${info.url}`);
 

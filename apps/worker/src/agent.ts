@@ -16,6 +16,7 @@ import type { LLMClient, Profile as LLMProfile } from "@agileforge/llm";
 import { agentPolicy, createSandbox, type SandboxKind } from "@agileforge/sandbox";
 import { builtinTools, killJobsOf } from "@agileforge/tools";
 import type { DaemonLink } from "./daemon-link.ts";
+import { PauseGate } from "./pause.ts";
 import { permissionHook } from "./permissions.ts";
 
 export interface TaskAssignment {
@@ -72,6 +73,7 @@ export const taskCardText = (t: TaskAssignment) =>
 
 export class AgentRuntime {
   readonly queue = new MessageQueue();
+  readonly pause = new PauseGate();
   readonly session: Session;
   readonly ledger: Ledger;
   private current: AbortController | null = null;
@@ -165,6 +167,7 @@ export class AgentRuntime {
       profile: p.model_profile as LLMProfile,
       attribution: { projectId: this.c.projectId, agentId: this.c.agentId, taskId: t.taskId },
       maxTurns: p.max_turns_per_task,
+      gate: () => this.pause.wait(),
     });
     progress(`started ${t.taskId}`);
     try {

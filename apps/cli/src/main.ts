@@ -3,6 +3,7 @@
 // Every TUI action is also available as a CLI command (design §12).
 import { discover, readService, stop } from "@agileforge/events";
 import "./commands/project.ts";
+import "./commands/durability.ts";
 import { doctor } from "./commands/doctor.ts";
 import { connect, daemonCommand } from "./connect.ts";
 import { COMMANDS, type CommandContext } from "./registry.ts";

@@ -7,7 +7,8 @@
 | P2 llm | ✅ done (tag `p2`) | vendored pi-ai; Ollama + Gemini + fake; routing, budgets, structured, embedding fallback chain, proxy mode |
 | P3 Daemon/CLI/TUI shell | ✅ done (tag `m0`) | agileforged + service.json, `agileforge doctor`, OpenTUI launcher (Bun ≥ 1.4.5 required) |
 | P4 One agent E2E | ✅ done (tag `m1`, PR #1 merged by krishamaisheri) | harness, tools, gitops, a2a, worker, supervisor, integrator; live Ollama runs found and fixed 4 bugs (fetch timeout, session bleed between tasks, greenfield runner detection, 500 on bad YAML) |
-| P5 Safety & env | 🚧 PR pending on `phase/05-safety-env` | policy, sandbox (srt/docker/none), approvals queue, preflight, env recipes/degraded modes, Approvals + Environment screens |
-| P6–P14 | ⏳ not started | see phase files |
+| P5 Safety & env | ✅ done (tag `m2`, PR #2) | policy, sandbox (srt/docker/none + real probe), approvals, preflight, degraded modes, Approvals/Environment screens |
+| P6 Durability | ✅ code complete on `phase/06-durability` | checkpoints (byte-equal fork), lifecycle, pause/resume, crash recovery, timeline screen, chaos test |
+| P7–P14 | ⏳ not started | see phase files |
 
-Resume: after P5 merges, branch `phase/06-durability` from main and start at P6-01 (lifecycle state machine).
+Resume: after P6 merges, branch `phase/07-ingestion-memory` from main and start at P7-01.

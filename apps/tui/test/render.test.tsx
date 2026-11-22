@@ -89,3 +89,52 @@ test("timeline groups the current timeline apart from forks", async () => {
   const g = groupTimelines([c("a", "tl1", 1), c("b", "tl1", 2), c("x", "tl2", 3)], "tl2");
   expect(Object.keys(g.forks)).toEqual(["tl1"]);
 });
+
+test("wizard: source parsing, step validation, file split", async () => {
+  const { parseSource, stepError, splitFiles, emptyDraft } = await import("../src/screens/Wizard.tsx");
+  expect(parseSource("")).toEqual({ type: "greenfield" });
+  expect(parseSource("https://github.com/a/b")).toEqual({ type: "github_url", url: "https://github.com/a/b" });
+  expect(parseSource(".", true)).toMatchObject({ type: "local_dir", mode: "in_place" });
+  expect(stepError(0, emptyDraft())).toContain("name");
+  expect(stepError(2, { ...emptyDraft(), source: "/definitely/not/here" })).toContain("not a folder");
+  const f = splitFiles("package.json, x.csv, missing.pdf");
+  expect(f.documents.some((d) => d.endsWith("package.json"))).toBe(true);
+  expect(f.missing.some((m) => m.endsWith("missing.pdf"))).toBe(true);
+});
+
+test("ingestion: progress folds per stage; graph layout caps nodes; memory tree marks private folders", async () => {
+  const { stageProgress } = await import("../src/screens/Ingestion.tsx");
+  const ev = (step: string, done: number) =>
+    ({ type: "ingest.progress", payload: { step, done, total: 100 } }) as never;
+  expect(stageProgress([ev("graph", 10), ev("graph", 100), ev("stack", 50)])).toEqual({
+    graph: { pct: 100 },
+    stack: { pct: 50 },
+  });
+  const { layered } = await import("../src/components/GraphView.tsx");
+  const n = (i: number, dir: "in" | "out") => ({
+    node: { id: `n${i}`, label: `n${i}`, kind: "function" },
+    via: "calls",
+    dir,
+    depth: 1,
+  });
+  const l = layered([
+    ...Array.from({ length: 15 }, (_, i) => n(i, "in")),
+    ...Array.from({ length: 15 }, (_, i) => n(i + 15, "out")),
+  ]);
+  expect(l.left.length + l.right.length).toBe(19);
+  expect(l.hidden).toBe(11);
+  const { treeRows } = await import("../src/screens/Memory.tsx");
+  const rows = treeRows({
+    notes: [
+      { path: "decisions/d.md", type: "decision", status: "superseded", title: "D" },
+      { path: "hot.md", type: "hot", status: "active", title: "H" },
+    ],
+    private: [{ agentId: "dev-01", notes: 2 }],
+  });
+  expect(rows.map((r) => r.label)).toEqual([
+    "▾ decisions/",
+    "  d.md (superseded)",
+    "hot.md",
+    "🔒 private/dev-01/ (2 notes)",
+  ]);
+});

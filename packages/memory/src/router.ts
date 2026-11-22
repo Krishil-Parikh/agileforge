@@ -44,7 +44,7 @@ export function splitRoute(virtualPath: string): { route: Route; key: string } |
 }
 
 function inside(root: string, key: string): string | null {
-  if (key.split(/[/]/).includes("..")) return null;
+  if (key.split(/[\\/]/).includes("..")) return null;
   const real = resolve(root, `.${normalize(key).replace(/\\/g, "/")}`);
   const rel = relative(resolve(root), real);
   if (rel.startsWith("..") || isAbsolute(rel)) return null;

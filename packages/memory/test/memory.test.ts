@@ -154,6 +154,7 @@ describe("router", () => {
     const w = r.resolve("/project-memory/decisions/x.md", "write");
     expect(w.ok && w.mode).toBe("proposal");
     expect(r.resolve("/workspace/../etc/passwd", "read").ok).toBe(false);
+    expect(r.resolve(String.raw`/workspace/a\..\..\x`, "read").ok).toBe(false);
     expect(r.resolve("/private/agt_dev2/notes.md", "read").ok).toBe(false);
     const own = r.resolve("/private/notes.md", "write");
     expect(own.ok && own.realPath.replace(/\\/g, "/")).toContain("/p/agt_dev1/notes.md");

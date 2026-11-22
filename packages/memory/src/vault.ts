@@ -42,7 +42,7 @@ export function listNotes(dir: string): string[] {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const p = join(d, e.name);
       if (e.isDirectory()) {
-        if (e.name !== "versions" && !e.name.startsWith(".")) walk(p);
+        if (e.name !== "versions" && e.name !== "originals" && !e.name.startsWith(".")) walk(p);
       } else if (extname(e.name) === ".md") out.push(posix(relative(dir, p)));
     }
   };

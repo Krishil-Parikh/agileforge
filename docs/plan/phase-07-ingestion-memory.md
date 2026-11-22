@@ -8,8 +8,8 @@
 | P7-01 | `ingest/repo.ts`: GitHub clone / local in-place vs isolated / greenfield `git init`; `integrated` branch; `.agileforge/` + `.team-memory/` skeleton (TA §12.2) | B |
 | P7-02 | `ingest/stack.ts`: detect languages, frameworks, tests, CI, DB → `stack_tags` | B |
 | P7-03 | `vendor(pi)`: copy `packages/mcp` → `tools/mcp/` client (adapted) | A |
-| P7-04 | `ingest/graphify.ts`: run the Graphify CLI (`uv tool install`), store `graph.json` + `GRAPH_REPORT.md`, start its MCP server; incremental re-run after merges | B |
-| P7-05 | `no_graphify` fallback: tree-sitter symbol index (web-tree-sitter) | B |
+| P7-04 | **`packages/graphify`: our own Graphify**, a TypeScript port of Graphify-Labs/graphify: detect, tree-sitter extract (15 languages, rationale nodes, EXTRACTED/INFERRED/AMBIGUOUS), build/resolution, Louvain cluster + cohesion + hub labels, analyze (god nodes, surprises, questions, import cycles, diff), `GRAPH_REPORT.md`, node-link `graph.json`, query engine, MCP stdio server, per-file AST cache, optional semantic doc pass (`cheap` model) | A + B |
+| P7-05 | `ingest/graph.ts` builds with `@agileforge/graphify` into `.agileforge/cache/graphify` and publishes to `.team-memory/graph/`. Incremental after merges (AST cache). `no_graphify` only when the built-in build fails | B |
 | P7-06 | Tools `graph_query`, `graph_neighbors`, `graph_path` via MCP; grep-outside-lease hint (§9.3) | A |
 | P7-07 | `ingest/datasets.ts`: DuckDB `DESCRIBE`/`SUMMARIZE` → `.team-memory/datasets/<name>.md`; sampling for big files; tool `dataset_query` (read-only) | B |
 | P7-08 | `ingest/docs.ts`: PDF/MD/DOCX/TXT/images/SQL/OpenAPI → `sources/`, heading chunker (~800 tokens); docs semantic pass via `llm` `cheap` | B |

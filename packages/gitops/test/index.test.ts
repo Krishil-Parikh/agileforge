@@ -69,3 +69,22 @@ test("repairWorktrees recreates a deleted worktree from its branch", () => {
   expect(repairWorktrees(dir, [{ path: w, branch: "af/T-9" }])).toEqual([w]);
   expect(existsSync(w)).toBe(true);
 }, 60_000);
+
+test("commitPathsOnto commits vault files onto integrated without touching HEAD or the index", async () => {
+  const { mkdtempSync, writeFileSync, mkdirSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { commitPathsOnto, normaliseRepo, git, revParse } = await import("../src/index.ts");
+  const repo = join(mkdtempSync(join(tmpdir(), "af-onto-")), "r");
+  normaliseRepo({ type: "greenfield" }, repo);
+  const head = revParse(repo, "HEAD");
+  mkdirSync(join(repo, ".team-memory", "docs"), { recursive: true });
+  writeFileSync(join(repo, ".team-memory", "docs", "x.md"), "hello");
+  writeFileSync(join(repo, "unrelated.txt"), "not committed");
+  const r = commitPathsOnto(repo, "integrated", [".team-memory"], "chore(memory): ingestion");
+  expect(r.changed).toBe(true);
+  expect(git(repo, ["show", "integrated:.team-memory/docs/x.md"])).toBe("hello");
+  expect(git(repo, ["ls-tree", "-r", "--name-only", "integrated"])).not.toContain("unrelated.txt");
+  expect(revParse(repo, "HEAD")).toBe(head);
+  expect(commitPathsOnto(repo, "integrated", [".team-memory"], "again").changed).toBe(false);
+});

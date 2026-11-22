@@ -59,3 +59,7 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/opencode/packages/core/src/util/wildcard.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/util/wildcard.ts | MIT | none |
 | vendor/opencode/packages/core/src/v1/config/permission.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/v1/config/permission.ts | MIT | none |
 | vendor/opencode/packages/core/src/shell/permissions.ts | anomalyco/opencode | 7f513b15b7 | packages/core/src/shell/permissions.ts | MIT | none |
+| vendor/deepagents/libs/deepagents/src/backends/composite.ts | langchain-ai/deepagentsjs | cc136b0ef5 | libs/deepagents/src/backends/composite.ts | MIT | none |
+| vendor/deepagents/libs/deepagents/src/backends/filesystem.ts | langchain-ai/deepagentsjs | cc136b0ef5 | libs/deepagents/src/backends/filesystem.ts | MIT | none |
+| vendor/deepagents/libs/deepagents/src/backends/index.ts | langchain-ai/deepagentsjs | cc136b0ef5 | libs/deepagents/src/backends/index.ts | MIT | none |
+| vendor/pi/mcp/ | earendil-works/pi | 780bf31fca | packages/mcp (oauth/ and testing/ omitted) | MIT | exports → src (vendor-pi-workspace.ts) |

@@ -9,12 +9,17 @@ const KEEP = new Set([
   "partial-json",
   "@earendil-works/pi-schema",
   "@earendil-works/pi-telemetry",
+  "cross-spawn",
 ]);
-for (const p of ["ai", "schema", "telemetry"]) {
+for (const p of ["ai", "schema", "telemetry", "mcp"]) {
   const file = join(import.meta.dir, "..", "vendor", "pi", p, "package.json");
   const pkg = JSON.parse(readFileSync(file, "utf8"));
   const exp: Record<string, string> = {};
-  for (const [k, v] of Object.entries(pkg.exports as Record<string, { import: string; source?: string }>)) {
+  for (const [k, v] of Object.entries(pkg.exports as Record<string, string | { import: string; source?: string }>)) {
+    if (typeof v === "string") {
+      exp[k] = v;
+      continue;
+    }
     exp[k] = v.source ?? v.import.replace("./dist/", "./src/").replace(/\.js$/, ".ts");
   }
   pkg.exports = exp;

@@ -12,3 +12,4 @@ export {
   worktreeDir,
 } from "./worktrees.ts";
 export const PACKAGE_NAME = "@agileforge/gitops";
+export { commitPathsOnto } from "./commit-onto.ts";

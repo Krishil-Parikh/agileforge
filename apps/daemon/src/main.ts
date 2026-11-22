@@ -2,11 +2,22 @@
 // agileforged — the long-running daemon (TA §5). Single instance per machine; clients find it via service.json.
 // Adapted lifecycle from OpenCode's background service (vendor/opencode/packages/client/src/promise/service.ts):
 // write registration after the server listens, remove it on shutdown only if it is still ours.
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { probe, readService, removeService, type ServiceInfo, serviceFile, writeService } from "@agileforge/events";
 import type { DirectLLM } from "@agileforge/llm";
-import { homeDir, ProjectHub, recover } from "@agileforge/orchestrator";
+import {
+  homeDir,
+  ingestingRunner,
+  initializingRunner,
+  LifecycleDriver,
+  mergeListeners,
+  ProjectHub,
+  preflightRunner,
+  recover,
+  recoveryInfo,
+  refreshMemoryAfterMerge,
+} from "@agileforge/orchestrator";
 import { newId, randomToken, redact } from "@agileforge/shared";
 import { createDaemonLLM } from "./llm.ts";
 import { type DaemonContext, serve } from "./server.ts";
@@ -27,6 +38,10 @@ export interface StartOptions {
   autoApprove?: boolean;
   /** Force a sandbox kind for all workers. */
   sandbox?: "srt" | "docker" | "none";
+  /** Resolve preflight install prompts without a human (tests/evals). */
+  preflightAuto?: "skip" | "install";
+  /** Tests: build the code graph with tree-sitter even if Graphify is installed. */
+  forceGraphFallback?: boolean;
 }
 
 export interface RunningDaemon {
@@ -64,8 +79,27 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     ...(opts.autoApprove ? { autoApprove: true } : {}),
     ...(opts.sandbox ? { sandbox: opts.sandbox } : {}),
   });
+  // Embeddings through the daemon's LLM client; vectors are null when no embedder exists (no_embeddings).
+  const embedder = {
+    async embed(texts: string[]) {
+      const r = await llm.embed(texts);
+      return { vectors: r.vectors, model: r.model };
+    },
+  };
+  const driver = new LifecycleDriver().register(
+    initializingRunner,
+    preflightRunner(opts.preflightAuto ? { auto: opts.preflightAuto } : {}),
+    ingestingRunner({ embedder, ...(opts.forceGraphFallback ? { forceGraphFallback: true } : {}) }),
+  );
+  const onMerged = (rt: Parameters<typeof refreshMemoryAfterMerge>[0], files: string[]) =>
+    existsSync(join(rt.project.repo_path, ".team-memory", "graph", "graph.json"))
+      ? refreshMemoryAfterMerge(rt, files, embedder).catch((e) => log(`memory refresh failed for ${rt.id}: ${e}`))
+      : undefined;
+  mergeListeners.add(onMerged);
   const ctx: DaemonContext = {
     supervisor,
+    driver,
+    embedder,
     hub,
     llm,
     token: randomToken(),
@@ -92,6 +126,12 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     if (r) log(`recovery required for ${rt.id}: ${r.summary}`);
     rt.outbox.start();
   }
+  // Resume lifecycles of started projects that are neither paused nor waiting for recovery (runners are idempotent).
+  for (const rt of hub.all()) {
+    const started = rt.store.get<{ v: string }>("SELECT value_json AS v FROM project_inputs WHERE key='started'");
+    if (started && !rt.project.paused && !recoveryInfo(rt).needed)
+      void driver.advance(rt).catch((e) => log(`lifecycle ${rt.id}: ${e}`));
+  }
   if (opts.register !== false) writeService(info, file);
   log(`started pid=${process.pid} url=${info.url}`);
 
@@ -99,6 +139,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     if (stopping) return stopping;
     stopping = (async () => {
       log("stopping");
+      mergeListeners.delete(onMerged);
       await supervisor.stopAll();
       for (const rt of hub.all()) await rt.outbox.drain();
       server.stop(true);

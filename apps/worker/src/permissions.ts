@@ -8,6 +8,7 @@ import {
   evaluateShell,
   kindForTool,
   type PermissionConfig,
+  type Ruleset,
   toRuleset,
 } from "@agileforge/policy";
 
@@ -24,13 +25,20 @@ export function evaluate(
 
 export function permissionHook(
   perms: PermissionMap,
-  opts: { autoApprove?: boolean; approvals?: ApprovalConfig; mode?: () => string } = {},
+  opts: {
+    autoApprove?: boolean;
+    approvals?: ApprovalConfig;
+    mode?: () => string;
+    /** Rules evaluated with the profile's (e.g. private-memory denials, TA §13.2); a matching deny always wins. */
+    extraRules?: Ruleset;
+  } = {},
 ) {
-  const rules = toRuleset(perms);
+  const rules = [...(opts.extraRules ?? []), ...toRuleset(perms)];
   return (c: ToolCallInfo): HookDecision => {
     const args = (c.args ?? {}) as Record<string, unknown>;
     const action = c.tool === "write" ? "edit" : c.tool;
-    const subject = c.tool === "shell" ? String(args.command ?? "") : String(args.path ?? args.patch ?? "*");
+    const subject =
+      c.tool === "shell" ? String(args.command ?? "") : String(args.path ?? args.patch ?? args.from ?? "*");
     const mode = opts.mode?.();
     const d =
       c.tool === "shell"

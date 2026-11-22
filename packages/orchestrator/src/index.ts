@@ -43,3 +43,13 @@ export { branchFor, parseTaskCard, type TaskCard, TaskCardSchema, taskCardYaml }
 export * from "./types.ts";
 export { agentView, approvalView, badgeFor, projectState, type RecoveryInfo, summary, taskView } from "./views.ts";
 export const PACKAGE_NAME = "@agileforge/orchestrator";
+export { initializingRunner, LifecycleDriver, preflightRunner } from "./driver.ts";
+export {
+  type IngestDeps,
+  ingestingRunner,
+  ingestReport,
+  memoryDbPath,
+  refreshMemoryAfterMerge,
+  vaultDir,
+} from "./ingesting.ts";
+export { mergeListeners } from "./integrator.ts";

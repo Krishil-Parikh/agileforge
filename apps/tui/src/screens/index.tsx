@@ -5,9 +5,13 @@ import { AgentDetail, AgentInspector, Agents } from "./Agents.tsx";
 import { Approvals } from "./Approvals.tsx";
 import { Diffs } from "./Diffs.tsx";
 import { Environment } from "./Environment.tsx";
+import { Graph } from "./Graph.tsx";
+import { Ingestion } from "./Ingestion.tsx";
 import { Launcher } from "./Launcher.tsx";
+import { Memory } from "./Memory.tsx";
 import { Placeholder } from "./Placeholder.tsx";
 import { Timeline } from "./Timeline.tsx";
+import { Wizard } from "./Wizard.tsx";
 
 export interface ScreenDef {
   title: string;
@@ -48,8 +52,9 @@ export const SCREENS: Record<string, ScreenDef> = {
   },
   git: later("Git & integration", "The integrated branch is created during ingestion."),
   qa: later("QA & verification", "QA runs start once the first task requests a merge."),
-  memory: later("Memory", "Project memory is built during ingestion."),
-  graph: later("Knowledge graph", "The code graph is built during ingestion."),
+  memory: { title: "Memory", render: (app) => <Memory app={app} /> },
+  graph: { title: "Knowledge graph", render: (app) => <Graph app={app} /> },
+  ingestion: { title: "Ingestion", render: (app) => <Ingestion app={app} /> },
   timeline: {
     title: "Timeline",
     render: (app) => <Timeline app={app} />,
@@ -71,5 +76,5 @@ export const SCREENS: Record<string, ScreenDef> = {
   preflight: { title: "Environment preflight", render: (app) => <Environment app={app} /> },
   advisor: later("Advisor & supervisor", "No consultations yet."),
   costs: later("Costs & telemetry", "No spend yet."),
-  wizard: later("New project", "Use `agileforge new` until the wizard screen lands.", "esc back"),
+  wizard: { title: "New project", render: (app) => <Wizard app={app} /> },
 };

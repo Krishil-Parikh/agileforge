@@ -18,3 +18,4 @@ export {
 export { capTail, MAX_BYTES, MAX_LINES, spill } from "./truncate.ts";
 export * from "./types.ts";
 export const PACKAGE_NAME = "@agileforge/tools";
+export { McpConnection, type McpServerSpec } from "./mcp.ts";

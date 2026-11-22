@@ -144,7 +144,10 @@ describe("pack", () => {
 });
 
 describe("router", () => {
-  const r = new MemoryRouter({ workspace: "/w", projectMemory: "/m", privateRoot: "/p" }, "agt_dev1");
+  const r = new MemoryRouter({ workspace: "/w", projectMemory: "/m", privateRoot: "/p" }, "dev-01", [
+    "dev-01",
+    "dev-02",
+  ]);
   test("CompositeBackend prefix semantics", () => {
     expect(splitRoute("/project-memory/decisions/x.md")).toEqual({ route: "project-memory", key: "/decisions/x.md" });
     expect(splitRoute("/workspacex/a")).toBeNull();
@@ -155,9 +158,9 @@ describe("router", () => {
     expect(w.ok && w.mode).toBe("proposal");
     expect(r.resolve("/workspace/../etc/passwd", "read").ok).toBe(false);
     expect(r.resolve(String.raw`/workspace/a\..\..\x`, "read").ok).toBe(false);
-    expect(r.resolve("/private/agt_dev2/notes.md", "read").ok).toBe(false);
+    expect(r.resolve("/private/dev-02/notes.md", "read").ok).toBe(false);
     const own = r.resolve("/private/notes.md", "write");
-    expect(own.ok && own.realPath.replace(/\\/g, "/")).toContain("/p/agt_dev1/notes.md");
+    expect(own.ok && own.realPath.replace(/\\/g, "/")).toContain("/p/dev-01/notes.md");
   });
 });
 

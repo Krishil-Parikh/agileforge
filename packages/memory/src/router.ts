@@ -55,6 +55,8 @@ export class MemoryRouter {
   constructor(
     private readonly roots: RouterRoots,
     private readonly agentId: string,
+    /** Every agent id in the project, so /private/<other>/... is denied explicitly (not just confined). */
+    private readonly knownAgents: readonly string[] = [],
   ) {}
 
   /** The owner's private folder. */
@@ -74,7 +76,7 @@ export class MemoryRouter {
       // `/private/x` is the caller's own folder; `/private/<agentId>/x` is accepted only for the owner's id.
       const parts = s.key.split("/").filter(Boolean);
       let key = s.key;
-      if (parts[0] && parts[0] !== this.agentId && /^(agt|agent)[-_]/i.test(parts[0]))
+      if (parts[0] && parts[0] !== this.agentId && this.knownAgents.includes(parts[0]))
         return { ok: false, route: "private", reason: `private memory of ${parts[0]} is owner-only` };
       if (parts[0] === this.agentId) key = `/${parts.slice(1).join("/")}`;
       const real = inside(this.privateDir, key);

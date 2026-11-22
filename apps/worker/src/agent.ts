@@ -1,7 +1,7 @@
 // Runs one agent: profile → tools + prompt middleware → harness loop, per assigned task (TA §9).
 import { mkdirSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { composeMiddleware, type Profile } from "@agileforge/agents";
+import { composeMiddleware, MemoryReader, memoryPackProvider, memoryTools, type Profile } from "@agileforge/agents";
 import {
   AgentLoop,
   allowList,
@@ -13,6 +13,8 @@ import {
   userText,
 } from "@agileforge/harness";
 import type { LLMClient, Profile as LLMProfile } from "@agileforge/llm";
+import { MemoryRouter, privateMemoryRules } from "@agileforge/memory";
+import { mergeRulesets, toRuleset } from "@agileforge/policy";
 import { agentPolicy, createSandbox, type SandboxKind } from "@agileforge/sandbox";
 import { builtinTools, killJobsOf } from "@agileforge/tools";
 import type { DaemonLink } from "./daemon-link.ts";
@@ -77,6 +79,8 @@ export class AgentRuntime {
   readonly session: Session;
   readonly ledger: Ledger;
   private current: AbortController | null = null;
+  private memory: MemoryReader | null = null;
+  private currentTask: TaskAssignment | null = null;
 
   constructor(private readonly c: AgentConfig) {
     mkdirSync(join(c.agentDir, "private"), { recursive: true });
@@ -92,6 +96,41 @@ export class AgentRuntime {
     return unknown.length;
   }
 
+  /** Other agents' ids and private folders (for router denials, policy rules and the sandbox). */
+  private siblings(): Array<{ agentId: string; privateDir: string }> {
+    const parent = dirname(this.c.agentDir);
+    try {
+      return readdirSync(parent)
+        .filter((d) => d !== this.c.agentId)
+        .map((d) => ({ agentId: d, privateDir: join(parent, d, "private") }));
+    } catch {
+      return [];
+    }
+  }
+
+  private privateRules() {
+    return privateMemoryRules(this.siblings());
+  }
+
+  private memoryFor(worktree: string): MemoryReader {
+    this.memory?.close();
+    const vault = join(this.c.repo, ".team-memory");
+    this.memory = new MemoryReader({
+      router: new MemoryRouter(
+        { workspace: worktree, projectMemory: vault, privateDir: join(this.c.agentDir, "private") },
+        this.c.agentId,
+        [this.c.agentId, ...this.siblings().map((s) => s.agentId)],
+      ),
+      vaultDir: vault,
+      memoryDb: join(this.c.agentDir, "..", "..", "project_memory.sqlite"),
+      graphFile: join(vault, "graph", "graph.json"),
+      embedder: { embed: async (texts) => this.c.llm.embed(texts) },
+      propose: (prop) => this.c.link.propose(prop),
+      datasetQuery: (d, sql) => this.c.link.datasetQuery(d, sql),
+    });
+    return this.memory;
+  }
+
   abort(): void {
     this.current?.abort();
   }
@@ -101,7 +140,12 @@ export class AgentRuntime {
     this.current = ac;
     outer?.addEventListener("abort", () => ac.abort());
     const p = this.c.profile;
-    const tools = builtinTools(p.edit_strategy).pick(p.tools);
+    this.currentTask = t;
+    const memory = this.memoryFor(t.worktree);
+    const tools = [
+      ...builtinTools(p.edit_strategy).pick(p.tools),
+      ...memoryTools(memory).filter((x) => p.tools.includes(x.name)),
+    ];
     const allowed = new Set(tools.map((x) => x.name));
     const chain = new MiddlewareChain().use(patchToolCalls);
     for (const m of composeMiddleware({
@@ -113,6 +157,18 @@ export class AgentRuntime {
         "project.name": this.c.projectName,
       },
       taskCard: () => taskCardText(t),
+      memoryPack: memoryPackProvider(memory, () =>
+        this.currentTask
+          ? {
+              taskId: this.currentTask.taskId,
+              taskCard: taskCardText(this.currentTask),
+              targets: [
+                ...this.currentTask.allowedPaths.map((g) => g.replace(/\/?\*+.*$/, "")).filter(Boolean),
+                this.currentTask.title,
+              ],
+            }
+          : null,
+      ),
     }))
       chain.use(m);
     const globs = t.allowedPaths.map((g) => new Bun.Glob(g));
@@ -133,6 +189,7 @@ export class AgentRuntime {
         beforeTool: [
           allowList(allowed),
           permissionHook(p.permissions, {
+            extraRules: this.privateRules(),
             autoApprove: this.c.autoApprove ?? false,
             mode: () => this.session.currentMode(),
           }),

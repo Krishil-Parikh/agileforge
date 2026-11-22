@@ -2,6 +2,7 @@
 // events and ledger mirror rows over loopback HTTP, batched, with a per-worker token.
 import type { EventInput, EventType } from "@agileforge/events";
 import type { LedgerRecord } from "@agileforge/harness";
+import type { PromotionOutcome, Proposal } from "@agileforge/memory";
 
 export interface WorkerEnv {
   daemonUrl: string;
@@ -62,6 +63,23 @@ export class DaemonLink {
       body: JSON.stringify({ projectId: this.env.projectId, agentId: this.env.agentId, url: a2aUrl, pid, sandbox }),
     });
     if (!r.ok) throw new Error(`worker registration failed: ${r.status}`);
+  }
+
+  private async post<T>(path: string, body: unknown): Promise<T> {
+    const r = await fetch(this.url(path), { method: "POST", headers: this.headers(), body: JSON.stringify(body) });
+    const j = (await r.json().catch(() => ({}))) as { data?: T; error?: { message?: string } };
+    if (!r.ok) throw new Error(j.error?.message ?? `${path} failed: ${r.status}`);
+    return j.data as T;
+  }
+
+  /** Promotion request (TA §13.4); the daemon dedupes, checks conflicts and accepts or routes for review. */
+  propose(p: Proposal): Promise<PromotionOutcome> {
+    return this.post("/memory/propose", p);
+  }
+
+  /** Read-only DuckDB query, executed by the daemon. */
+  datasetQuery(dataset: string, sql: string): Promise<{ rows: Record<string, unknown>[]; truncated: boolean }> {
+    return this.post("/datasets/query", { dataset, sql });
   }
 
   /** Raises an approval and waits for the human's answer (TA §9.2 step 4.2: only this agent pauses). */

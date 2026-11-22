@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@earendil-works/pi-mcp": "workspace:*",
     "@agileforge/kernel": "workspace:*",
     "@agileforge/policy": "workspace:*",
     "@agileforge/sandbox": "workspace:*",

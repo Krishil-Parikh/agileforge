@@ -158,6 +158,18 @@
         "@agileforge/shared": "workspace:*",
       },
     },
+    "packages/graphify": {
+      "name": "@agileforge/graphify",
+      "version": "0.0.0",
+      "bin": {
+        "af-graphify": "./src/cli.ts",
+      },
+      "dependencies": {
+        "@agileforge/shared": "workspace:*",
+        "tree-sitter-wasms": "0.1.13",
+        "web-tree-sitter": "0.25.10",
+      },
+    },
     "packages/harness": {
       "name": "@agileforge/harness",
       "version": "0.0.0",
@@ -353,6 +365,8 @@
     "@agileforge/events": ["@agileforge/events@workspace:packages/events"],
 
     "@agileforge/gitops": ["@agileforge/gitops@workspace:packages/gitops"],
+
+    "@agileforge/graphify": ["@agileforge/graphify@workspace:packages/graphify"],
 
     "@agileforge/harness": ["@agileforge/harness@workspace:packages/harness"],
 

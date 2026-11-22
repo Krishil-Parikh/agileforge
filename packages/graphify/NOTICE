@@ -1,0 +1,6 @@
+@agileforge/graphify is a TypeScript port of Graphify (https://github.com/Graphify-Labs/graphify),
+Copyright 2026 Safi Shamsi and the Graphify contributors, licensed under the Apache License 2.0 / MIT.
+Ported from upstream commit 3671f31 (see vendor/upstream.lock.json and vendor/PROVENANCE.md).
+Module-by-module correspondence is listed in packages/graphify/README.md. Changes: re-implemented in
+TypeScript on web-tree-sitter; Leiden (graspologic) is not available, so clustering uses the Louvain
+fallback Graphify itself uses (a port of networkx.louvain_communities, seed 42, threshold 1e-4).

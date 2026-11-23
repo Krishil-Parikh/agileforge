@@ -54,3 +54,4 @@ export {
   vaultDir,
 } from "./ingesting.ts";
 export { mergeListeners } from "./integrator.ts";
+export * from "./roster.ts";

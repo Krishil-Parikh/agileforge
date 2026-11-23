@@ -29,6 +29,8 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/pi/packages/coding-agent/src/core/session-manager.ts | earendil-works/pi | 780bf31fca | packages/coding-agent/src/core/session-manager.ts | MIT | none |
 | vendor/pi/packages/coding-agent/src/core/bash-executor.ts | earendil-works/pi | 780bf31fca | packages/coding-agent/src/core/bash-executor.ts | MIT | none |
 | vendor/pi/packages/coding-agent/src/core/skills.ts | earendil-works/pi | 780bf31fca | packages/coding-agent/src/core/skills.ts | MIT | none |
+| vendor/pi/packages/coding-agent/src/core/resource-loader.ts | earendil-works/pi | 780bf31fca | packages/coding-agent/src/core/resource-loader.ts | MIT | none (AGENTS.md / CLAUDE.md context-file loader: loadContextFileFromDir, loadProjectContextFiles) |
+| vendor/pi/packages/coding-agent/src/utils/frontmatter.ts | earendil-works/pi | 780bf31fca | packages/coding-agent/src/utils/frontmatter.ts | MIT | none |
 | vendor/pi/packages/coding-agent/src/core/tools/edit.ts | earendil-works/pi | 780bf31fca | packages/coding-agent/src/core/tools/edit.ts | MIT | none |
 | vendor/pi/packages/coding-agent/src/core/tools/edit-diff.ts | earendil-works/pi | 780bf31fca | packages/coding-agent/src/core/tools/edit-diff.ts | MIT | none |
 | vendor/pi/packages/coding-agent/src/core/tools/truncate.ts | earendil-works/pi | 780bf31fca | packages/coding-agent/src/core/tools/truncate.ts | MIT | none |

@@ -42,3 +42,28 @@ test("composition: stable prefix first (cached), mode + task volatile after", as
   expect(r.volatile[0]).toContain("Mode: debugging");
   expect(r.volatile).toContain("Task T-1: do it");
 });
+
+test("all role profiles load (P8-06): roles, model profiles, read-only governance", () => {
+  const ps = loadProfiles([PROFILES_DIR]);
+  const want: Record<string, [string, string]> = {
+    "scrum-master": ["scrum_master", "cheap"],
+    architect: ["architect", "architect"],
+    judge: ["judge", "judge"],
+    qa: ["qa", "dev"],
+    verifier: ["verifier", "judge"],
+    advisor: ["advisor", "advisor"],
+    developer: ["developer", "dev"],
+  };
+  for (const [id, [role, mp]] of Object.entries(want)) {
+    const p = ps.get(id)!;
+    expect(p.role).toBe(role as never);
+    expect(p.model_profile).toBe(mp as never);
+    expect(p.body).toContain("{{agent.display_name}}");
+  }
+  for (const id of ["scrum-master", "architect", "judge", "advisor"]) {
+    expect(ps.get(id)!.permissions.edit?.["*"]).toBe("deny");
+    expect(ps.get(id)!.tools).not.toContain("write");
+  }
+  expect(ps.get("qa")!.permissions.edit?.["tests/**"]).toBe("allow");
+  expect(ps.get("qa")!.permissions.edit?.["*"]).toBe("deny");
+});

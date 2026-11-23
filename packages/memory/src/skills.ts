@@ -1,4 +1,6 @@
-// Skills with progressive disclosure (TA §10.3, plan P8-01).
+// Skills catalog (TA §10.3, plan P8-01): discovery, index, lock file, tag matching. Lives in `memory` so both
+// `agents` (skill_load, prompt index) and `orchestrator` (the Scrum Master's lane/skill assignment, §14.3) can use it
+// without crossing the §6.3 boundaries. Skills are progressive-disclosure knowledge, like the rest of memory.
 // Adapted from earendil-works/pi@780bf31fca:packages/coding-agent/src/core/skills.ts — kept: discovery rules (a dir
 // with SKILL.md is a skill root, no recursion below it; skip dot-dirs and node_modules), name/description
 // validation per the Agent Skills spec, frontmatter name falling back to the directory name, the
@@ -7,8 +9,17 @@
 // call `skill_load(name)` instead of reading a path; per-project pinning in `.agileforge/skills.lock` (git blob SHA).
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { parse as parseYaml } from "yaml";
+
+/** Built-in skills shipped with AgileForge (`<repo-root>/skills`). */
+export const SKILLS_DIR = new URL("../../../skills", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+
+/** Override order: built-in < ~/.agileforge/skills < <repo>/.agileforge/skills. */
+export function skillRoots(repo?: string, home = process.env.AGILEFORGE_HOME ?? join(homedir(), ".agileforge")) {
+  return [SKILLS_DIR, join(home, "skills"), ...(repo ? [join(repo, ".agileforge", "skills")] : [])];
+}
 
 const MAX_NAME_LENGTH = 64;
 const MAX_DESCRIPTION_LENGTH = 1024;

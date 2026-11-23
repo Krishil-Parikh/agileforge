@@ -1,4 +1,4 @@
-// Skills loader, lock file and AGENTS.md loader (plan P8-01, P8-02).
+// Skills catalog (memory), skill_load (agents), lock file and AGENTS.md loader (plan P8-01..P8-03).
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,19 +6,15 @@ import { join } from "node:path";
 import {
   formatSkillsForPrompt,
   gitBlobSha,
-  loadProjectContextFiles,
   loadSkills,
   lockDrift,
   matchSkills,
-  mountSkills,
-  projectInstructions,
   readSkillBody,
   SKILLS_DIR,
-  skillsIndex,
-  skillTools,
   validateName,
   writeSkillsLock,
-} from "../src/index.ts";
+} from "@agileforge/memory";
+import { loadProjectContextFiles, mountSkills, projectInstructions, skillsIndex, skillTools } from "../src/index.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "af-skills-"));
 

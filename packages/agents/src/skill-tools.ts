@@ -1,18 +1,18 @@
 // `skill_load(name)` and the skills index for an agent's mounted skills (TA §10.3, plan P8-03). The index sits in the
 // cache-stable prefix (identity → role body → project instructions → skills index, slot 3); bodies load on demand,
 // so twelve unused skills cost twelve lines, not twelve files.
-import { homedir } from "node:os";
-import { join } from "node:path";
+
+import {
+  formatSkillsForPrompt,
+  loadSkills,
+  lockDrift,
+  readSkillBody,
+  readSkillsLock,
+  type Skill,
+  skillRoots,
+} from "@agileforge/memory";
 import { defineTool, type Tool, ToolError } from "@agileforge/tools";
 import { z } from "zod";
-import { formatSkillsForPrompt, loadSkills, lockDrift, readSkillBody, readSkillsLock, type Skill } from "./skills.ts";
-
-export const SKILLS_DIR = new URL("../../../skills", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
-
-/** Override order: built-in < ~/.agileforge/skills < <repo>/.agileforge/skills. */
-export function skillRoots(repo?: string, home = process.env.AGILEFORGE_HOME ?? join(homedir(), ".agileforge")) {
-  return [SKILLS_DIR, join(home, "skills"), ...(repo ? [join(repo, ".agileforge", "skills")] : [])];
-}
 
 export interface MountedSkills {
   skills: Skill[];

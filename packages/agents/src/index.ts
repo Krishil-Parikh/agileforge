@@ -18,7 +18,6 @@ export {
   renderTemplate,
 } from "./profile-loader.ts";
 export * from "./skill-tools.ts";
-export * from "./skills.ts";
 export * from "./types.ts";
 export const PROFILES_DIR = new URL("../../../profiles", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 export const PACKAGE_NAME = "@agileforge/agents";

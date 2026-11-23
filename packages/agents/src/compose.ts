@@ -18,6 +18,13 @@ export function readPrompt(rel: string, dir = PROMPTS_DIR): string {
 export const modeFragment = (mode: string, dir = PROMPTS_DIR) =>
   readPrompt(join("modes", `${mode.replace(/_/g, "-")}.md`), dir);
 
+/** Ceremony / document template (`prompts/ceremonies/<name>.md`) rendered with `{{var}}` placeholders. */
+export function ceremony(name: string, vars: Record<string, string>, dir = PROMPTS_DIR): string {
+  const t = readPrompt(join("ceremonies", `${name}.md`), dir);
+  if (!t) throw new Error(`missing ceremony template prompts/ceremonies/${name}.md`);
+  return renderTemplate(t, vars);
+}
+
 export interface ComposeInput {
   profile: Profile;
   vars: Record<string, string>;

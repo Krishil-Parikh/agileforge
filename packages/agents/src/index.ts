@@ -1,11 +1,13 @@
 export {
   type ComposeInput,
+  ceremony,
   composeMiddleware,
   modeFragment,
   PROMPTS_DIR,
   readPrompt,
 } from "./compose.ts";
 export * from "./instructions.ts";
+export * from "./modes.ts";
 export {
   loadProfile,
   loadProfiles,

@@ -12,6 +12,7 @@ import {
   matchSkills,
   projectInstructions,
   readSkillBody,
+  SKILLS_DIR,
   validateName,
   writeSkillsLock,
 } from "../src/index.ts";
@@ -82,4 +83,26 @@ test("AGENTS.md loader: global first, ancestors outermost-first, stops at root",
   writeFileSync(join(repo, "AGENTS.override.md"), "override");
   expect(projectInstructions(repo)).toBe("Project instructions (AGENTS.override.md):\noverride");
   expect(projectInstructions(tmp())).toBe("");
+});
+
+test("starter set: 13 skills from TA §10.3 load without diagnostics", () => {
+  const r = loadSkills([SKILLS_DIR]);
+  expect(r.diagnostics).toEqual([]);
+  expect(r.skills.map((s) => s.name)).toEqual([
+    "backend-fastapi",
+    "backend-node-hono",
+    "data-duckdb",
+    "db-postgres-migrations",
+    "db-sqlite",
+    "devops-docker-compose",
+    "devops-github-actions",
+    "docs-mermaid",
+    "frontend-nextjs",
+    "frontend-react",
+    "ml-pytorch-training",
+    "testing-playwright",
+    "testing-pytest",
+  ]);
+  for (const s of r.skills) expect(s.stackTags.length).toBeGreaterThan(0);
+  expect(matchSkills(r.skills, ["fastapi"]).map((s) => s.name)).toEqual(["backend-fastapi"]);
 });

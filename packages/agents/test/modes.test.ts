@@ -51,3 +51,23 @@ test("exit_plan_mode: only in planning, needs a # heading, review decides", asyn
   expect(ok.content).toContain("approved");
   expect(m.current).toBe("development");
 });
+
+test("cache-stable prefix is byte-identical across mode changes; only the suffix moves (TA §10.4)", async () => {
+  const { MiddlewareChain } = await import("@agileforge/harness");
+  const { composeMiddleware, loadProfiles, PROFILES_DIR } = await import("../src/index.ts");
+  const dev = loadProfiles([PROFILES_DIR]).get("developer")!;
+  const chain = new MiddlewareChain();
+  for (const m of composeMiddleware({
+    profile: dev,
+    vars: { "agent.display_name": "Dev", "agent.id": "dev-01", "project.name": "p" },
+    repo: join(import.meta.dir, "..", "..", ".."),
+    skillsIndex: () => "<available_skills>x</available_skills>",
+  }))
+    chain.use(m);
+  const run = (mode: string) => chain.run({ stable: [], volatile: [], messages: [], turn: 0, agentId: "dev-01", mode });
+  const a = await run("development");
+  const b = await run("meeting");
+  expect(b.stable).toEqual(a.stable);
+  expect(a.stable.at(-1)).toContain("available_skills");
+  expect(a.volatile[0]).not.toEqual(b.volatile[0]);
+});

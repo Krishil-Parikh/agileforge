@@ -4,10 +4,13 @@ import { dirname, join } from "node:path";
 import {
   composeMiddleware,
   MemoryReader,
+  type Mode,
+  ModeController,
   memoryPackProvider,
   memoryTools,
   mountSkills,
   type Profile,
+  planModeTools,
   skillsIndex,
   skillTools,
 } from "@agileforge/agents";
@@ -39,6 +42,8 @@ export interface TaskAssignment {
   allowedPaths: string[];
   acceptance: string[];
   reqIds: string[];
+  /** Starting mode (TA §10.4): `planning` for tasks that must be planned first (plan mode). */
+  mode?: Mode;
 }
 
 export interface AgentConfig {
@@ -154,10 +159,15 @@ export class AgentRuntime {
     this.currentTask = t;
     const memory = this.memoryFor(t.worktree);
     const skills = mountSkills(this.c.skills ?? [], { repo: this.c.repo });
+    // Same session, new mode: a `mode` entry plus agent.mode_changed, never a new session (TA §10.4).
+    const modes = new ModeController(this.session, (e) =>
+      this.c.link.event({ type: "agent.mode_changed", agentId: this.c.agentId, taskId: t.taskId, payload: e }),
+    );
     const tools = [
       ...builtinTools(p.edit_strategy).pick(p.tools),
       ...memoryTools(memory).filter((x) => p.tools.includes(x.name)),
       ...skillTools(skills),
+      ...(t.mode === "planning" || p.tools.includes("exit_plan_mode") ? planModeTools(modes) : []),
     ];
     const allowed = new Set(tools.map((x) => x.name));
     const chain = new MiddlewareChain().use(patchToolCalls);
@@ -192,6 +202,7 @@ export class AgentRuntime {
     // the file; identity, private memory and the ledger are unchanged (TA §10.4).
     this.session.setLeaf(null);
     this.session.addMarker("task_start", { taskId: t.taskId });
+    modes.set(t.mode ?? (p.mode as Mode), `task ${t.taskId}`);
     const loop = new AgentLoop({
       llm: this.c.llm,
       session: this.session,

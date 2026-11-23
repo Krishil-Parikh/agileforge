@@ -3,6 +3,11 @@
 import { join } from "node:path";
 import { type AgentHost, agentPaths, type ProjectRuntime } from "@agileforge/orchestrator";
 import { randomToken } from "@agileforge/shared";
+import { parseJson } from "@agileforge/store";
+
+/** Skills mounted for an agent (roster, TA §14.3); the worker loads only these. */
+const skillsOf = (rt: ProjectRuntime, agentId: string): string[] =>
+  parseJson<string[]>(rt.repos.agents.get(agentId)?.skills_json, []);
 
 export const WORKER_ENTRY = join(import.meta.dir, "..", "..", "worker", "src", "main.ts");
 
@@ -76,6 +81,7 @@ export class WorkerSupervisor implements AgentHost {
         AF_PROFILE: profilePath,
         AF_AGENT_DIR: paths.root,
         AF_REPO: rt.project.repo_path,
+        AF_SKILLS: skillsOf(rt, agentId).join(","),
         ...(this.d.autoApprove ? { AF_AUTO_APPROVE: "1" } : {}),
         ...(this.d.sandbox ? { AF_SANDBOX: this.d.sandbox } : {}),
         // Keys never reach workers (TA §22.3).

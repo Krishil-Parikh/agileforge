@@ -10,9 +10,12 @@ import {
   loadSkills,
   lockDrift,
   matchSkills,
+  mountSkills,
   projectInstructions,
   readSkillBody,
   SKILLS_DIR,
+  skillsIndex,
+  skillTools,
   validateName,
   writeSkillsLock,
 } from "../src/index.ts";
@@ -105,4 +108,26 @@ test("starter set: 13 skills from TA §10.3 load without diagnostics", () => {
   ]);
   for (const s of r.skills) expect(s.stackTags.length).toBeGreaterThan(0);
   expect(matchSkills(r.skills, ["fastapi"]).map((s) => s.name)).toEqual(["backend-fastapi"]);
+});
+
+test("skill_load tool: mounted skills only, drift note, unknown names rejected (P8-03)", async () => {
+  const root = tmp();
+  const repo = tmp();
+  skill(root, "db-sqlite", "description: SQLite\nstack_tags: [sqlite]", "Use WAL.");
+  skill(root, "frontend-react", "description: React\nstack_tags: [react]");
+  const m = mountSkills(["db-sqlite", "nope"], { roots: [root], repo });
+  expect(m.skills.map((s) => s.name)).toEqual(["db-sqlite"]);
+  expect(m.missing).toEqual(["nope"]);
+  const [tool] = skillTools(m);
+  expect(tool!.name).toBe("skill_load");
+  const ok = await tool!.run({ name: "db-sqlite" }, {} as never);
+  expect(ok.content).toContain("Use WAL.");
+  await expect(tool!.run({ name: "frontend-react" }, {} as never)).rejects.toThrow(/unknown skill/);
+  expect(skillsIndex(m)).not.toContain("frontend-react");
+  writeSkillsLock(repo, m.skills);
+  skill(root, "db-sqlite", "description: SQLite v2\nstack_tags: [sqlite]");
+  expect(skillsIndex(mountSkills(["db-sqlite"], { roots: [root], repo }))).toContain(
+    "changed since the project pinned",
+  );
+  expect(skillTools(mountSkills([], { roots: [root] }))).toEqual([]);
 });

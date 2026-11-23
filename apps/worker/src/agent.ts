@@ -1,7 +1,16 @@
 // Runs one agent: profile → tools + prompt middleware → harness loop, per assigned task (TA §9).
 import { mkdirSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { composeMiddleware, MemoryReader, memoryPackProvider, memoryTools, type Profile } from "@agileforge/agents";
+import {
+  composeMiddleware,
+  MemoryReader,
+  memoryPackProvider,
+  memoryTools,
+  mountSkills,
+  type Profile,
+  skillsIndex,
+  skillTools,
+} from "@agileforge/agents";
 import {
   AgentLoop,
   allowList,
@@ -43,6 +52,8 @@ export interface AgentConfig {
   llm: LLMClient;
   link: DaemonLink;
   autoApprove?: boolean;
+  /** Skill names mounted for this agent (TA §10.3); resolved against the skill roots + skills.lock. */
+  skills?: string[];
   /** Chosen once at worker start (srt → docker → none). */
   sandboxKind?: SandboxKind;
 }
@@ -142,9 +153,11 @@ export class AgentRuntime {
     const p = this.c.profile;
     this.currentTask = t;
     const memory = this.memoryFor(t.worktree);
+    const skills = mountSkills(this.c.skills ?? [], { repo: this.c.repo });
     const tools = [
       ...builtinTools(p.edit_strategy).pick(p.tools),
       ...memoryTools(memory).filter((x) => p.tools.includes(x.name)),
+      ...skillTools(skills),
     ];
     const allowed = new Set(tools.map((x) => x.name));
     const chain = new MiddlewareChain().use(patchToolCalls);
@@ -156,6 +169,7 @@ export class AgentRuntime {
         "agent.id": this.c.agentId,
         "project.name": this.c.projectName,
       },
+      skillsIndex: () => skillsIndex(skills),
       taskCard: () => taskCardText(t),
       memoryPack: memoryPackProvider(memory, () =>
         this.currentTask

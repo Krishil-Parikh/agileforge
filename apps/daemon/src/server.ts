@@ -20,6 +20,7 @@ import { fail, HttpRouter, json, notImplemented } from "./http.ts";
 import { internalRoutes, type Who } from "./internal.ts";
 import { meetingRoutes } from "./meetings.ts";
 import { memoryRoutes } from "./memory.ts";
+import { taskControlRoutes } from "./task-control.ts";
 import { teamRoutes } from "./team-api.ts";
 import type { WorkerSupervisor } from "./workers.ts";
 
@@ -132,6 +133,11 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
   });
   durabilityRoutes(r, { hub: ctx.hub, supervisor: ctx.supervisor });
   meetingRoutes(r, { getRt: (id) => ctx.hub.get(id) });
+  taskControlRoutes(r, {
+    hub: ctx.hub,
+    supervisor: ctx.supervisor,
+    nudge: (rt) => void ctx.driver.advance(rt).catch(() => undefined),
+  });
   teamRoutes(r, { getRt: (id) => ctx.hub.get(id), nudge: (rt) => void ctx.driver.advance(rt).catch(() => undefined) });
   documentsRoutes(r, {
     getRt: (id) => ctx.hub.get(id),
@@ -166,19 +172,7 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
   ctx.extend?.(r);
 
   // Everything else in TA §26 is registered by later phases; until then it answers 501, not 404.
-  for (const path of [
-    "/projects/:id/tasks/:tid/reassign",
-    "/projects/:id/tasks/:tid/cancel",
-    "/projects/:id/tasks/:tid/retry",
-  ]) {
-    r.post(path, () => notImplemented(path));
-  }
-  for (const path of [
-    "/projects/:id/git",
-    "/projects/:id/memory/search",
-    "/projects/:id/graph/query",
-    "/projects/:id/costs",
-  ]) {
+  for (const path of ["/projects/:id/memory/search", "/projects/:id/graph/query", "/projects/:id/costs"]) {
     r.get(path, () => notImplemented(path));
   }
   return r;

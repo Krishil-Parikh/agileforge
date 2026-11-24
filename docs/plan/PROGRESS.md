@@ -10,7 +10,7 @@
 | P5 Safety & env | ✅ done (tag `m2`, PR #2) | policy, sandbox (srt/docker/none + real probe), approvals, preflight, degraded modes, Approvals/Environment screens |
 | P6 Durability | ✅ done (tag `m3`, PR #3) | checkpoints (byte-equal fork), lifecycle, pause/resume, crash recovery, timeline screen, chaos test |
 | P7 Ingestion & memory | ✅ done (tag `m4`, PRs #4 + #5 own Graphify) | ingest pipeline (stack, **our own Graphify port** `packages/graphify`, DuckDB datasets, docs), dual memory (FTS5+vectors, RRF, budgeted pack, promotion, router), isolation tests, lifecycle driver, wizard/ingestion/memory/graph screens |
-| P8 Team, kickoff, docs | ✅ done (tag `m5`, PR pending merge) | skills/profiles, complexity+roster gate, **meeting engine + kickoff debate + judge + deadlock approvals + ADRs** (`packages/agile`), **PRD/TA/DESIGN generation + mermaid + consistency + versions/review** (`packages/docs`), team/meetings/documents APIs (`apps/daemon`), TeamForming/Kickoff/DocsDraft/SMEReview runners (`orchestrator`), TUI screens 05/06/07, recorded M5 golden run |
-| P9–P14 | ⏳ not started | see phase files |
+| P8 Team, kickoff, docs | ✅ done (tag `m5`, PR #6 merged by krishamaisheri) | skills/profiles, complexity+roster gate, **meeting engine + kickoff debate + judge + deadlock approvals + ADRs** (`packages/agile`), **PRD/TA/DESIGN generation + mermaid + consistency + versions/review** (`packages/docs`), team/meetings/documents APIs (`apps/daemon`), TeamForming/Kickoff/DocsDraft/SMEReview runners (`orchestrator`), TUI screens 05/06/07, recorded M5 golden run |
+| P9 Sprints, QA, merge queue | 🚧 in progress | branch `phase/09-sprints-qa-merge`; P9-01 backlog |
 
 Resume: P8 merged → branch `phase/09-sprints-qa-merge` from main, start at P9-01. Live M5 run still needs GEMINI_API_KEY + Ollama (skipped in CI by design).

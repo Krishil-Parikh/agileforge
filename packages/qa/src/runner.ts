@@ -88,7 +88,7 @@ export function parseJUnit(xml: string): TestCase[] {
   return out;
 }
 
-function shell(command: string): string[] {
+export function shell(command: string): string[] {
   if (process.platform === "win32") {
     const bash = Bun.which("bash");
     return bash ? [bash, "-lc", command] : ["cmd.exe", "/d", "/s", "/c", command];

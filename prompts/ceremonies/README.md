@@ -11,6 +11,7 @@ Templates for structured meetings and document generation (TA §15). Rendered wi
 | `kickoff-critique.md` | Rounds 2–3: position on one question, with evidence |
 | `kickoff-judge.md` | Judge decision per question + confidence + dissent |
 | `backlog.md` | Scrum Master: PRD → epics → stories → task cards (P9) |
+| `standup.md` | Sprint standups: done/doing/blockers per agent (P9) |
 | `doc-prd.md`, `doc-ta.md`, `doc-design.md` | Document authors (§15.2) |
 | `doc-revise.md` | Revise only commented sections (§15.3) |
 | `doc-mermaid-fix.md` | Fix a diagram the parser rejected |

@@ -13,7 +13,13 @@ import {
   removeWorktree,
   revParse,
 } from "@agileforge/gitops";
-import { runSuite, type TestRun } from "@agileforge/qa";
+import {
+  type AcceptanceCheck,
+  type CandidateReport,
+  type ContractCheck,
+  runCandidateQa,
+  type TestRun,
+} from "@agileforge/qa";
 import { newId } from "@agileforge/shared";
 import { takeCheckpoint } from "./checkpoint-service.ts";
 import type { ProjectRuntime } from "./hub.ts";
@@ -49,7 +55,14 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
 
 export function requestMerge(
   rt: ProjectRuntime,
-  args: { taskId: string; branch: string; agentId: string; testCommand?: string },
+  args: {
+    taskId: string;
+    branch: string;
+    agentId: string;
+    testCommand?: string;
+    acceptance?: AcceptanceCheck[];
+    contracts?: ContractCheck[];
+  },
 ): Promise<MergeOutcome> {
   const q = mergeQueue(rt.id);
   q.enqueue({ taskId: args.taskId, branch: args.branch, agentId: args.agentId, queuedAt: Date.now() });
@@ -84,12 +97,18 @@ export function requestMerge(
     addWorktree(repo, wt, candidate, sha);
     const runId = newId("qa");
     rt.tx(() => rt.emit({ type: "qa.run_started", taskId: args.taskId, payload: { runId, target: candidate } }));
-    let qa: TestRun;
+    // P9-07: the full suite plus acceptance (REQ→test) and contract checks run on the candidate.
+    let report: CandidateReport;
     try {
-      qa = await runSuite(wt, args.testCommand ? { override: args.testCommand } : {});
+      report = await runCandidateQa(wt, {
+        ...(args.testCommand ? { override: args.testCommand } : {}),
+        ...(args.acceptance?.length ? { acceptance: args.acceptance } : {}),
+        ...(args.contracts?.length ? { contracts: args.contracts } : {}),
+      });
     } finally {
       removeWorktree(repo, wt);
     }
+    const qa = report.run;
     rt.tx(() => {
       for (const t of qa.tests.slice(0, 500)) {
         rt.emit({
@@ -98,13 +117,31 @@ export function requestMerge(
           payload: { runId, testId: t.id, status: t.status, ...(t.message ? { message: t.message } : {}) },
         });
       }
+      for (const r of report.results)
+        if (r.kind !== "suite")
+          rt.emit({
+            type: "qa.test_result",
+            taskId: args.taskId,
+            payload: {
+              runId,
+              testId: `${r.kind}:${r.name}`,
+              status: r.ok ? "passed" : "failed",
+              ...(r.detail ? { message: r.detail } : {}),
+            },
+          });
       rt.emit({
         type: "qa.run_completed",
         taskId: args.taskId,
-        payload: { runId, target: candidate, passed: qa.passed, failed: qa.failed, durationMs: qa.durationMs },
+        payload: {
+          runId,
+          target: candidate,
+          passed: qa.passed,
+          failed: qa.failed + report.results.filter((r) => !r.ok && r.kind !== "suite").length,
+          durationMs: qa.durationMs,
+        },
       });
     });
-    if (!qa.ok) {
+    if (!report.ok) {
       deleteBranch(repo, candidate);
       q.finish(true); // reopen: the task returns to the back of the queue after a debugging pass
       return { status: "qa_failed", qa };

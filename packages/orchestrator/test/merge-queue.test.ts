@@ -141,3 +141,23 @@ test("queueMerge drives git_merge through the outbox → merged, task_merged che
   expect(rt.outbox.rows().some((r) => r.kind === "graph_refresh" && r.status === "done")).toBe(true);
   expect(rt.repos.tasks.require("T-9").stage).toBe("done");
 }, 60_000);
+
+test("acceptance check failure on the candidate blocks the merge (P9-07 wiring)", async () => {
+  const { rt, repo } = project();
+  commitOn(repo, "af/T-7", "seven.txt", INTEGRATED);
+  const before = revParse(repo, INTEGRATED);
+  const r = await requestMerge(rt, {
+    taskId: "T-7",
+    branch: "af/T-7",
+    agentId: "dev-07",
+    testCommand: "exit 0",
+    acceptance: [{ reqId: "REQ-042", testId: "covers_42" }],
+  });
+  expect(r.status).toBe("qa_failed");
+  expect(revParse(repo, INTEGRATED)).toBe(before); // integrated stayed green
+  const done = rt.log
+    .after(rt.id, 0)
+    .filter((e) => e.type === "qa.test_result")
+    .map((e) => e.payload.testId);
+  expect(done).toContain("acceptance:REQ-042 → covers_42");
+}, 120_000);

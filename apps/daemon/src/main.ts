@@ -105,7 +105,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     initializingRunner,
     preflightRunner(opts.preflightAuto ? { auto: opts.preflightAuto } : {}),
     ingestingRunner({ embedder, ...(opts.codeOnlyGraph ? {} : { graphLLM }) }),
-    teamFormingRunner({ llm }),
+    teamFormingRunner({ llm, ...(opts.autoApprove ? { autoApprove: true } : {}) }),
     kickoffRunner({ llm }),
     docsDraftRunner({ llm }),
     smeReviewRunner(),

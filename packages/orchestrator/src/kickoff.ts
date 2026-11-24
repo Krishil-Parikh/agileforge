@@ -28,7 +28,7 @@ import type { ProjectRuntime } from "./hub.ts";
 import { ingestReport, vaultDir } from "./ingesting.ts";
 import type { PhaseOutcome, PhaseRunner } from "./lifecycle.ts";
 import type { Roster } from "./roster.ts";
-import { readProjectInput, writeProjectInput } from "./team.ts";
+import { applyEdits, readProjectInput, type TeamProposal, writeProjectInput } from "./team.ts";
 
 export interface KickoffOptions {
   llm: LLMClient;
@@ -191,7 +191,8 @@ export function kickoffRunner(opts: KickoffOptions): PhaseRunner {
   return {
     phase: "kickoff",
     async run({ rt, signal }): Promise<PhaseOutcome> {
-      const roster = readProjectInput<Roster | null>(rt, "roster", null);
+      const proposal = readProjectInput<TeamProposal | null>(rt, "team_proposal", null);
+      const roster: Roster | null = proposal ? applyEdits(proposal.roster, proposal.edits) : null;
       if (!roster) return { detail: "no roster yet (team_forming did not complete)" };
       const wiz = readProjectInput<{ constraints?: string }>(rt, "wizard", {});
       const report = ingestReport(rt);

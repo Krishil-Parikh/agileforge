@@ -59,9 +59,8 @@ test("M4: start → preflight → ingestion; graph, memory search, tree, lint, p
     constraints: "- never touch billing",
   });
   const started = await api.post<{ phase: string }>(`/projects/${p.id}/start`, { wait: true });
-  // Since P8-18 the driver continues into the kickoff runner, which needs a real model (the cluster answer is
-  // structured JSON); with this ingestion-only script it parks at "kickoff".
-  expect(started.phase).toBe("kickoff");
+  // P8-19: team_forming proposes a roster and waits for SME approval on the Team screen before kickoff runs.
+  expect(started.phase).toBe("team_forming");
   const st = await api.get<ProjectState>(`/projects/${p.id}/state`);
   expect(st.checkpoints.map((c) => c.kind)).toEqual(expect.arrayContaining(["project_start", "post_ingestion"]));
 

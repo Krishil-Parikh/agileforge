@@ -12,11 +12,23 @@ import {
   ensureRepo,
   kickoffRunner,
   ProjectHub,
+  type Roster,
+  readProjectInput,
   resolveApproval,
   smeReviewRunner,
   teamFormingRunner,
   writeProjectInput,
 } from "../src/index.ts";
+
+/** Seed an approved team proposal (as teamForming + SME approval would leave it). */
+function seedTeam(rt: ReturnType<typeof project>["rt"], seats: Roster["seats"]): void {
+  writeProjectInput(rt, "team_proposal", {
+    complexity: { score: 5, parts: {}, signals: {} },
+    roster: { score: 5, developers: 1, maxParallel: 1, couplingNote: null, lanes: {}, seats },
+    approved: true,
+    edits: [],
+  });
+}
 
 function project() {
   const home = mkdtempSync(join(tmpdir(), "af-ph-"));
@@ -69,17 +81,28 @@ const PRD_OK = `# PRD\n${HEAD(["Problem", "Users", "Goals", "Requirements", "Non
 const TA_OK = `# TA\n${HEAD(["Architecture", "Components", "Database schema", "APIs", "Data flows", "Infrastructure", "Risks", "Requirement mapping"])}\nREQ-001 | api\nCREATE TABLE orders\nGET /orders`;
 const DESIGN_OK = `# DESIGN\n${HEAD(["ER diagram", "Flows", "Sequences", "Screens", "Requirement mapping"])}\nREQ-001 | Home\norders\nGET /orders`;
 
-test("teamFormingRunner: scores, proposes, persists roster, upserts seat agents", async () => {
+test("teamFormingRunner: proposes once, waits for approval, then advances (DESIGN §6.5)", async () => {
   const { rt } = project();
   const llm = stubLLM({ complexity_score: () => ({ layers: ["ui", "api", "db"], integrations: ["stripe"] }) });
-  const out = await teamFormingRunner({ llm }).run({ rt, signal: new AbortController().signal });
-  expect(out.next).toBe("kickoff");
-  const roster = JSON.parse(
-    rt.store.get<{ value_json: string }>("SELECT value_json FROM project_inputs WHERE key='roster'")!.value_json,
-  );
-  expect(roster.seats.map((s: { role: string }) => s.role)).toContain("scrum_master");
-  expect(rt.repos.agents.get(roster.seats[0]!.id)).toBeTruthy();
-  expect(rt.repos.agents.require(roster.seats[0]!.id).display_name).toBe(roster.seats[0]!.displayName);
+  const runner = teamFormingRunner({ llm });
+  const out = await runner.run({ rt, signal: new AbortController().signal });
+  expect(out.next).toBeUndefined();
+  expect(out.detail).toContain("awaiting SME approval");
+  const stored = readProjectInput<{
+    roster: { seats: { id: string; role: string; displayName: string }[] };
+    approved: boolean;
+  }>(rt, "team_proposal", { roster: { seats: [] }, approved: false });
+  expect(stored.approved).toBe(false);
+  expect(stored.roster.seats.map((s) => s.role)).toContain("scrum_master");
+  expect(rt.repos.agents.get(stored.roster.seats[0]!.id)).toBeTruthy();
+  expect(rt.repos.agents.require(stored.roster.seats[0]!.id).display_name).toBe(stored.roster.seats[0]!.displayName);
+  // Same run again must not re-propose or move.
+  const again = await runner.run({ rt, signal: new AbortController().signal });
+  expect(again.next).toBeUndefined();
+  // Approve → advance to kickoff.
+  writeProjectInput(rt, "team_proposal", { ...stored, approved: true });
+  const next = await runner.run({ rt, signal: new AbortController().signal });
+  expect(next.next).toBe("kickoff");
 });
 
 test("kickoffRunner: full debate → ruling → ADR files + events + kickoff_ruling input", async () => {
@@ -98,34 +121,27 @@ test("kickoffRunner: full debate → ruling → ADR files + events + kickoff_rul
     }),
     docs_PRD: () => PRD_OK,
   });
-  // Seed a roster so the kickoff runner has participants (as teamForming would).
-  writeProjectInput(rt, "roster", {
-    score: 5,
-    developers: 2,
-    maxParallel: 2,
-    couplingNote: null,
-    lanes: {},
-    seats: [
-      {
-        id: "sm-01",
-        role: "scrum_master",
-        profile: "cheap",
-        displayName: "SM",
-        modelProfile: "cheap",
-        lane: null,
-        skills: [],
-      },
-      {
-        id: "arch-01",
-        role: "architect",
-        profile: "architect",
-        displayName: "Arch",
-        modelProfile: "architect",
-        lane: "backend",
-        skills: [],
-      },
-    ],
-  });
+  // Seed an approved roster so the kickoff runner has participants (as teamForming + approval would).
+  seedTeam(rt, [
+    {
+      id: "sm-01",
+      role: "scrum_master",
+      profile: "cheap",
+      displayName: "SM",
+      modelProfile: "cheap",
+      lane: null,
+      skills: [],
+    },
+    {
+      id: "arch-01",
+      role: "architect",
+      profile: "architect",
+      displayName: "Arch",
+      modelProfile: "architect",
+      lane: "backend",
+      skills: [],
+    },
+  ]);
   const ac = new AbortController();
   const out = await kickoffRunner({ llm }).run({ rt, signal: ac.signal });
   expect(out.next).toBe("docs_draft");
@@ -165,33 +181,26 @@ test("kickoffRunner: low-confidence ruling waits on a debate_deadlock approval",
       summary: "s",
     }),
   });
-  writeProjectInput(rt, "roster", {
-    score: 3,
-    developers: 1,
-    maxParallel: 1,
-    couplingNote: null,
-    lanes: {},
-    seats: [
-      {
-        id: "sm-01",
-        role: "scrum_master",
-        profile: "cheap",
-        displayName: "SM",
-        modelProfile: "cheap",
-        lane: null,
-        skills: [],
-      },
-      {
-        id: "dev-01",
-        role: "developer",
-        profile: "dev",
-        displayName: "Dev",
-        modelProfile: "dev",
-        lane: "backend",
-        skills: [],
-      },
-    ],
-  });
+  seedTeam(rt, [
+    {
+      id: "sm-01",
+      role: "scrum_master",
+      profile: "cheap",
+      displayName: "SM",
+      modelProfile: "cheap",
+      lane: null,
+      skills: [],
+    },
+    {
+      id: "dev-01",
+      role: "developer",
+      profile: "dev",
+      displayName: "Dev",
+      modelProfile: "dev",
+      lane: "backend",
+      skills: [],
+    },
+  ]);
   const ac = new AbortController();
   const run = kickoffRunner({ llm }).run({ rt, signal: ac.signal });
   // The runner is now parked on the deadlock approval; answer it.

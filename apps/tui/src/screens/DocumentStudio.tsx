@@ -1,16 +1,18 @@
 // Screen 07 Document studio (design §6.7): tabs for PRD / TA / DESIGN, markdown with REQ ids highlighted and
 // inline comments under their section, mermaid ticks + preview (mmdc/Kitty/iTerm/Sixel when present, otherwise a
 // clear "no renderer" note — fail soft), version compare (diffLines from the documents API), `c` comment,
-// `r` request-changes, `a` approve, `e` edit-myself note (the $EDITOR re-ingest lands via the same API from the
-// CLI), and the read-only badge once approved.
+// `r` request-changes, `a` approve, `E` edit-myself in $EDITOR (re-validated and re-checked on save via the
+// documents API), and the read-only badge once approved.
 
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { AnyEvent } from "@agileforge/events";
-import { useTerminalDimensions } from "@opentui/solid";
+import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import type { App } from "../app.ts";
 import { Badge, KeyHints, Panel, Table } from "../components/Panel.tsx";
 import { registerScreenKeys } from "../screen-keys.ts";
-import { formatTokens } from "../util/format.ts";
 
 export const DOC_TABS = ["PRD", "TECHNICAL_APPROACH", "DESIGN"] as const;
 export type DocTab = (typeof DOC_TABS)[number];
@@ -93,6 +95,7 @@ export const EMPTY_VIEW: DocView = {
 export function DocumentStudio(props: { app: App }) {
   const app = props.app;
   const t = () => app.theme();
+  const renderer = useRenderer();
   const dims = useTerminalDimensions();
   const [tab, setTab] = createSignal(0);
   const [view, setView] = createSignal<DocView | null>(null);
@@ -152,6 +155,46 @@ export function DocumentStudio(props: { app: App }) {
       .catch(() => app.notify("diff failed", "warn"));
   };
 
+  /** `E` edit-myself: $EDITOR on the current content; on save the doc is re-ingested, re-validated and re-checked. */
+  const editSelf = async () => {
+    const doc = view();
+    const id = app.projectId();
+    if (!doc || !id) return;
+    if (doc.approved) {
+      app.notify("Approved docs are read-only — request changes first", "warn");
+      return;
+    }
+    const f = join(mkdtempSync(join(tmpdir(), "af-edit-")), `${DOC_TABS[tab()]}.md`);
+    writeFileSync(f, doc.content, "utf8");
+    const editor = process.env.VISUAL || process.env.EDITOR || (process.platform === "win32" ? "notepad" : "vi");
+    await renderer.suspend();
+    try {
+      Bun.spawnSync([...editor.split(" "), f], { stdio: ["inherit", "inherit", "inherit"] });
+    } finally {
+      await renderer.resume();
+    }
+    const content = readFileSync(f, "utf8");
+    void app.api
+      .post<{ sections: string[]; mermaid: unknown[]; consistency: unknown[] }>(
+        `/projects/${id}/documents/${kind()}/review`,
+        {
+          action: "edit",
+          content,
+        },
+      )
+      .then((r) => {
+        const issues = r.sections.length + r.mermaid.length + r.consistency.length;
+        app.notify(
+          issues
+            ? `re-check: ${r.sections.length} section, ${r.mermaid.length} diagram, ${r.consistency.length} consistency issues`
+            : "edit saved, re-checks clean",
+          issues ? "warn" : "info",
+        );
+        load();
+      })
+      .catch((e) => app.notify(String(e), "warn"));
+  };
+
   registerScreenKeys("documents", (k) => {
     if (capture()) {
       if (k === "escape") setCapture(null);
@@ -178,7 +221,8 @@ export function DocumentStudio(props: { app: App }) {
           : "no mermaid renderer installed — ticks show validity instead",
         "info",
       );
-    } else return false;
+    } else if (k === "E") void editSelf();
+    else return false;
     return true;
   });
 
@@ -260,11 +304,12 @@ export function DocumentStudio(props: { app: App }) {
             ["r", capture() === "changes" ? `→ ${draft()}` : "request changes"],
             ["v", "diff"],
             ["p", "preview"],
+            ["E", "$EDITOR"],
             ["a", "approve"],
           ]}
         />
       </Panel>
-      <text fg={t().muted}>{`${rows().length} lines · CLI: agileforge docs edit ${file().toLowerCase()}`}</text>
+      <text fg={t().muted}>{`${rows().length} lines · E edits in $EDITOR, re-validated on save`}</text>
     </box>
   );
 }

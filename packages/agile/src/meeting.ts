@@ -13,6 +13,8 @@ export interface Participant {
   id: string;
   role: string;
   displayName: string;
+  /** Lane from the roster assignment (TA §14.3); woven into proposal prompts. */
+  lane?: string;
   /** LLM profile the host routes this participant to (dev, architect, judge, cheap…). */
   modelProfile: string;
   /** Role body + meeting mode fragment (cache-stable per participant). */

@@ -1,3 +1,4 @@
+export { applyFlakyPolicy, type FlakyOutcome, type FlakyReport, rerunCommand } from "./flaky.ts";
 export {
   type AcceptanceCheck,
   type CandidateReport,

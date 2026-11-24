@@ -18,7 +18,11 @@ import {
   recover,
   recoveryInfo,
   registerMergeEffects,
+  retroRunner,
   smeReviewRunner,
+  sprintActiveRunner,
+  sprintPlanningRunner,
+  sprintReviewRunner,
   teamFormingRunner,
 } from "@agileforge/orchestrator";
 import { newId, randomToken, redact } from "@agileforge/shared";
@@ -31,6 +35,8 @@ export const VERSION = "0.1.0";
 export interface StartOptions {
   home?: string;
   port?: number;
+  /** Sprint timebox in days (TA §16.7 review trigger); default 3. */
+  sprintDays?: number;
   /** Register in service.json (false for in-process tests). */
   register?: boolean;
   extend?: DaemonContext["extend"];
@@ -100,6 +106,8 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     });
     return r.message.content.map((p) => (p.type === "text" ? p.text : "")).join("");
   };
+  const nudge = (rt: Parameters<LifecycleDriver["advance"]>[0]) =>
+    void queueMicrotask(() => driver.advance(rt).catch(() => undefined));
   const driver = new LifecycleDriver().register(
     initializingRunner,
     preflightRunner(opts.preflightAuto ? { auto: opts.preflightAuto } : {}),
@@ -108,6 +116,15 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     kickoffRunner({ llm }),
     docsDraftRunner({ llm }),
     smeReviewRunner(),
+    sprintPlanningRunner({ llm, host: supervisor, onSettled: nudge }),
+    sprintActiveRunner({
+      llm,
+      host: supervisor,
+      ...(opts.sprintDays ? { sprintDays: opts.sprintDays } : {}),
+      onSettled: nudge,
+    }),
+    sprintReviewRunner({ llm, host: supervisor, onSettled: nudge }),
+    retroRunner({ llm, host: supervisor, onSettled: nudge }),
   );
   // Post-merge effects run through the outbox (P9-06): git_merge / graph_refresh / notify handlers registered
   // per project before the outbox starts; the listener hook stays for tests and extra subscribers.

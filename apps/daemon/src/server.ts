@@ -123,6 +123,12 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     hub: ctx.hub,
     supervisor: ctx.supervisor,
     who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
+    // Approvals resume waiting lifecycle phases — but only for projects that were ever started (a plain
+    // /tasks/run project must not get its lifecycle advanced by an unrelated approval card).
+    nudge: (rt) => {
+      const started = rt.store.get<{ value_json: string }>("SELECT value_json FROM project_inputs WHERE key='started'");
+      if (started) void ctx.driver.advance(rt).catch(() => undefined);
+    },
   });
   durabilityRoutes(r, { hub: ctx.hub, supervisor: ctx.supervisor });
   meetingRoutes(r, { getRt: (id) => ctx.hub.get(id) });

@@ -1,5 +1,5 @@
 // Runs one agent: profile → tools + prompt middleware → harness loop, per assigned task (TA §9).
-import { mkdirSync, readdirSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   composeMiddleware,
@@ -9,6 +9,7 @@ import {
   memoryPackProvider,
   memoryTools,
   mountSkills,
+  oracleGuard,
   type Profile,
   planModeTools,
   skillsIndex,
@@ -26,7 +27,7 @@ import {
 } from "@agileforge/harness";
 import type { LLMClient, Profile as LLMProfile } from "@agileforge/llm";
 import { MemoryRouter, privateMemoryRules } from "@agileforge/memory";
-import { mergeRulesets, toRuleset } from "@agileforge/policy";
+import { kindForTool, mergeRulesets, toRuleset } from "@agileforge/policy";
 import { agentPolicy, createSandbox, type SandboxKind } from "@agileforge/sandbox";
 import { builtinTools, killJobsOf } from "@agileforge/tools";
 import type { DaemonLink } from "./daemon-link.ts";
@@ -213,6 +214,19 @@ export class AgentRuntime {
       hooks: {
         beforeTool: [
           allowList(allowed),
+          // QA oracle protection (P9-08): dropping/altering existing assertions asks the human, and
+          // autoApprove must not silence it — the guard sits before permissionHook on purpose.
+          ...(p.role === "qa"
+            ? [
+                oracleGuard((rel) => {
+                  try {
+                    return readFileSync(join(t.worktree, rel), "utf8");
+                  } catch {
+                    return null;
+                  }
+                }),
+              ]
+            : []),
           permissionHook(p.permissions, {
             extraRules: this.privateRules(),
             autoApprove: this.c.autoApprove ?? false,
@@ -222,11 +236,15 @@ export class AgentRuntime {
       },
       sink: (ev) => this.c.link.event(ev),
       ask: (reason, call) =>
-        this.c.link.ask("privileged_shell", `${this.c.agentId} wants to run: ${reason}`, {
-          tool: call.tool,
-          args: call.args as Record<string, unknown>,
-          taskId: t.taskId,
-        }),
+        this.c.link.ask(
+          kindForTool(call.tool, (call.args ?? {}) as Record<string, unknown>),
+          `${this.c.agentId} wants to run: ${reason}`,
+          {
+            tool: call.tool,
+            args: call.args as Record<string, unknown>,
+            taskId: t.taskId,
+          },
+        ),
       toolContext: {
         root: t.worktree,
         sandbox: createSandbox(

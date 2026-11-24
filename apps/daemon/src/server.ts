@@ -2,10 +2,18 @@
 import { type CreateProjectInput, PROTOCOL_VERSION, sseResponse } from "@agileforge/events";
 import { type DirectLLM, handleProxyRequest } from "@agileforge/llm";
 import type { Embedder } from "@agileforge/memory";
-import type { LifecycleDriver } from "@agileforge/orchestrator";
-import { type ProjectHub, projectState, recoveryInfo, summary } from "@agileforge/orchestrator";
+import {
+  type LifecycleDriver,
+  type ProjectHub,
+  projectState,
+  recoveryInfo,
+  requestApproval,
+  summary,
+  takeCheckpoint,
+} from "@agileforge/orchestrator";
 import { AppError } from "@agileforge/shared";
 import { z } from "zod";
+import { documentsRoutes } from "./documents.ts";
 import { durabilityRoutes } from "./durability.ts";
 import { envReport } from "./env-report.ts";
 import { fail, HttpRouter, json, notImplemented } from "./http.ts";
@@ -115,6 +123,12 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
   });
   durabilityRoutes(r, { hub: ctx.hub, supervisor: ctx.supervisor });
+  documentsRoutes(r, {
+    getRt: (id) => ctx.hub.get(id),
+    approval: (rt, kind, title, payload) =>
+      requestApproval(rt, { kind: kind as never, title, payload: payload as never }).id,
+    checkpoint: async (rt, kind, label) => (await takeCheckpoint(rt, kind, label)).id,
+  });
   memoryRoutes(r, {
     hub: ctx.hub,
     driver: ctx.driver,
@@ -145,12 +159,10 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     "/projects/:id/tasks/:tid/reassign",
     "/projects/:id/tasks/:tid/cancel",
     "/projects/:id/tasks/:tid/retry",
-    "/projects/:id/documents/:kind/review",
   ]) {
     r.post(path, () => notImplemented(path));
   }
   for (const path of [
-    "/projects/:id/documents/:kind",
     "/projects/:id/git",
     "/projects/:id/memory/search",
     "/projects/:id/graph/query",

@@ -126,6 +126,17 @@ export class DocReview {
     if (!c) throw new Error(`no such comment: ${id}`);
     c.resolved = true;
   }
+
+  /** Rebuild a review from persisted JSON (the daemon stores comments next to the docs). */
+  static restore(saved: SectionComment[]): DocReview {
+    const rv = new DocReview();
+    for (const c of saved) {
+      rv.comments.push({ ...c });
+      const n = Number(/^rc-(\d+)$/.exec(c.id)?.[1]);
+      if (Number.isFinite(n) && n > rv.n) rv.n = n;
+    }
+    return rv;
+  }
 }
 
 // ── diff (version compare) ────────────────────────────────────────────────────────

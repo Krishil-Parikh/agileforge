@@ -75,6 +75,17 @@ test("DocReview: comments are change requests until resolved", () => {
   expect(() => rv.resolve("rc-9")).toThrow("no such comment: rc-9");
 });
 
+test("DocReview round-trips through JSON restore", () => {
+  const rv = new DocReview();
+  rv.comment("PRD.md", "Goals", "first");
+  rv.resolve("rc-1");
+  const rest = DocReview.restore(JSON.parse(JSON.stringify(rv.comments)));
+  expect(rest.openRequests()).toEqual([]);
+  const next = rest.comment("PRD.md", "Users", "second");
+  expect(next.id).toBe("rc-2");
+  expect(rest.openRequests("PRD.md").map((c) => c.id)).toEqual(["rc-2"]);
+});
+
 test("diffLines: empty for identical, hunks with context for changes", () => {
   expect(diffLines(DOC, DOC)).toEqual([]);
   const d = diffLines("a\nb\nc\nd\ne\nf\ng\nh", "a\nb\nc\nX\ne\nf\ng\nh");

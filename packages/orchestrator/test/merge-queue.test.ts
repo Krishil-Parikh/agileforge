@@ -1,10 +1,18 @@
-// Merge queue + parallel-agent heads-up through the real integrator (P9-05, TA §17.2–17.3).
+﻿// Merge queue + parallel-agent heads-up through the real integrator (P9-05, TA Â§17.2â€“17.3).
 import { expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { git, INTEGRATED, revParse } from "@agileforge/gitops";
-import { ensureDeveloper, ensureRepo, mergeQueue, ProjectHub, requestMerge } from "../src/index.ts";
+import {
+  ensureDeveloper,
+  ensureRepo,
+  mergeQueue,
+  ProjectHub,
+  queueMerge,
+  registerMergeEffects,
+  requestMerge,
+} from "../src/index.ts";
 
 function project() {
   const home = mkdtempSync(join(tmpdir(), "af-mq-"));
@@ -56,10 +64,23 @@ test("requestMerge tracks the queue and emits an agent heads-up when integrated 
 
   const q = mergeQueue(rt.id);
   expect(q.size).toBe(0);
+  registerMergeEffects(rt);
+  rt.outbox.start();
   const result = await requestMerge(rt, { taskId: "T-1", branch: "af/T-1", agentId: "dev-01", testCommand: "exit 0" });
+  await rt.outbox.idle();
   expect(result.status).toBe("merged");
   if (result.status !== "merged") return;
-  expect(revParse(repo, INTEGRATED)).toBe(result.integratedSha);
+  // The outbox graph_refresh may add a chore commit on top; the merged sha must be an ancestor of integrated.
+  const anc = Bun.spawnSync([
+    "git",
+    "-C",
+    repo,
+    "merge-base",
+    "--is-ancestor",
+    result.integratedSha,
+    INTEGRATED,
+  ]).exitCode;
+  expect(anc).toBe(0);
   expect(q.size).toBe(0); // claimed and released
   expect(q.view().current).toBeNull();
 
@@ -86,4 +107,37 @@ test("qa failure reopens the queue item for a debugging pass", async () => {
   // T-3 went to the back of the line behind T-4 (requestMerge also enqueued, dedup keeps one).
   expect(v.queue.map((x) => x.taskId)).toEqual(["T-4", "T-3"]);
   expect(q.position("T-3")).toBe(2);
+}, 60_000);
+
+test("queueMerge drives git_merge through the outbox → merged, task_merged checkpoint, graph_refresh queued", async () => {
+  const { rt, repo } = project();
+  ensureDeveloper(rt, "dev-09");
+  rt.tx(() =>
+    rt.repos.tasks.insert({
+      id: "T-9",
+      project_id: rt.id,
+      sprint_id: null,
+      title: "queued merge",
+      spec_yaml: "id: T-9\ntitle: queued merge\n",
+      lane: "backend",
+      stage: "working",
+      assigned_agent_id: "dev-09",
+      branch: "af/T-9",
+      merge_sha: null,
+      attempts: 1,
+      created_at: Date.now(),
+      updated_at: Date.now(),
+    }),
+  );
+  commitOn(repo, "af/T-9", "z.txt", INTEGRATED);
+  registerMergeEffects(rt);
+  rt.outbox.start();
+  queueMerge(rt, { taskId: "T-9", branch: "af/T-9", agentId: "dev-09", testCommand: "exit 0" });
+  await rt.outbox.idle();
+  const t = rt.repos.tasks.require("T-9");
+  expect(t.stage).toBe("done");
+  expect(t.merge_sha).toBeTruthy();
+  expect(rt.repos.checkpointsFor(rt.id).map((c) => c.kind)).toContain("task_merged");
+  expect(rt.outbox.rows().some((r) => r.kind === "graph_refresh" && r.status === "done")).toBe(true);
+  expect(rt.repos.tasks.require("T-9").stage).toBe("done");
 }, 60_000);

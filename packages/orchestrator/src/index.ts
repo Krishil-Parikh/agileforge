@@ -64,5 +64,6 @@ export {
 } from "./ingesting.ts";
 export { mergeListeners } from "./integrator.ts";
 export { type KickoffOptions, kickoffRunner, RuntimeMeetingHost, seatParticipant } from "./kickoff.ts";
+export { checkpointTaskMerged, type MergeEffectsDeps, queueMerge, registerMergeEffects } from "./merge-effects.ts";
 export * from "./roster.ts";
 export * from "./team.ts";

@@ -2,7 +2,7 @@
 // agileforged — the long-running daemon (TA §5). Single instance per machine; clients find it via service.json.
 // Adapted lifecycle from OpenCode's background service (vendor/opencode/packages/client/src/promise/service.ts):
 // write registration after the server listens, remove it on shutdown only if it is still ours.
-import { appendFileSync, existsSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { probe, readService, removeService, type ServiceInfo, serviceFile, writeService } from "@agileforge/events";
 import type { DirectLLM } from "@agileforge/llm";
@@ -13,12 +13,11 @@ import {
   initializingRunner,
   kickoffRunner,
   LifecycleDriver,
-  mergeListeners,
   ProjectHub,
   preflightRunner,
   recover,
   recoveryInfo,
-  refreshMemoryAfterMerge,
+  registerMergeEffects,
   smeReviewRunner,
   teamFormingRunner,
 } from "@agileforge/orchestrator";
@@ -110,11 +109,23 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     docsDraftRunner({ llm }),
     smeReviewRunner(),
   );
-  const onMerged = (rt: Parameters<typeof refreshMemoryAfterMerge>[0], files: string[]) =>
-    existsSync(join(rt.project.repo_path, ".team-memory", "graph", "graph.json"))
-      ? refreshMemoryAfterMerge(rt, files, embedder).catch((e) => log(`memory refresh failed for ${rt.id}: ${e}`))
-      : undefined;
-  mergeListeners.add(onMerged);
+  // Post-merge effects run through the outbox (P9-06): git_merge / graph_refresh / notify handlers registered
+  // per project before the outbox starts; the listener hook stays for tests and extra subscribers.
+  const attachEffects = (rt: Parameters<typeof registerMergeEffects>[0]) => {
+    try {
+      registerMergeEffects(rt, { embedder });
+    } catch {
+      /* already registered (resume of an attached project) */
+    }
+  };
+  for (const rt of hub.all()) attachEffects(rt);
+  const prevCreated = opts.onProjectCreated;
+  const onProjectCreated = (id: string) => {
+    attachEffects(hub.get(id));
+    prevCreated?.(id);
+  };
+  // graph_refresh + notify now run through the outbox (registerMergeEffects); mergeListeners stay available
+  // for extra subscribers but the daemon no longer double-refreshes here.
   const ctx: DaemonContext = {
     supervisor,
     driver,
@@ -127,7 +138,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     startedAt: Date.now(),
     shutdown: () => void stopAll(),
     ...(opts.extend ? { extend: opts.extend } : {}),
-    ...(opts.onProjectCreated ? { onProjectCreated: opts.onProjectCreated } : {}),
+    onProjectCreated,
   };
   const server = serve(ctx, opts.port ?? 0);
   const info: ServiceInfo = {
@@ -158,7 +169,6 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     if (stopping) return stopping;
     stopping = (async () => {
       log("stopping");
-      mergeListeners.delete(onMerged);
       await supervisor.stopAll();
       for (const rt of hub.all()) await rt.outbox.drain();
       server.stop(true);

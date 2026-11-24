@@ -1,4 +1,4 @@
-// The integrator (TA §17.2): a daemon service, not an LLM. One merge at a time. QA tests the candidate before
+﻿// The integrator (TA Â§17.2): a daemon service, not an LLM. One merge at a time. QA tests the candidate before
 // `integrated` moves, so `integrated` is always green.
 import { join } from "node:path";
 import {
@@ -15,9 +15,10 @@ import {
 } from "@agileforge/gitops";
 import { runSuite, type TestRun } from "@agileforge/qa";
 import { newId } from "@agileforge/shared";
+import { takeCheckpoint } from "./checkpoint-service.ts";
 import type { ProjectRuntime } from "./hub.ts";
 
-/** Called after every merge into integrated (e.g. the post-merge memory/graph refresh, TA §12.4). */
+/** Called after every merge into integrated (e.g. the post-merge memory/graph refresh, TA Â§12.4). */
 export const mergeListeners = new Set<(rt: ProjectRuntime, changedFiles: string[]) => unknown>();
 
 export type MergeOutcome =
@@ -44,31 +45,6 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   const next = chain.then(fn, fn);
   chain = next.catch(() => undefined);
   return next;
-}
-
-/** Heads-up to still-running parallel agents that `integrated` moved, so they rebase before requesting merge (§16.3). */
-function notifyParallelAgents(rt: ProjectRuntime, mergedTaskId: string, integratedSha: string): void {
-  const racing = rt.repos.tasks
-    .where({ project_id: rt.id })
-    .filter((t) => t.stage === "working" && t.id !== mergedTaskId && t.assigned_agent_id);
-  if (!racing.length) return;
-  const body = `integrated moved to ${integratedSha.slice(0, 7)} (after ${mergedTaskId} merged). Rebase before requesting merge if your branch overlaps.`;
-  rt.tx(() => {
-    for (const t of racing) {
-      rt.emit({
-        type: "agent.message",
-        taskId: t.id,
-        agentId: t.assigned_agent_id,
-        payload: {
-          from: "integrator",
-          to: t.assigned_agent_id!,
-          body,
-          kind: "integrated_moved",
-          contextId: `task-${t.id}`,
-        },
-      });
-    }
-  });
 }
 
 export function requestMerge(
@@ -145,7 +121,22 @@ export function requestMerge(
       }),
     );
     const files = changedFiles(repo, base, sha);
-    notifyParallelAgents(rt, args.taskId, sha);
+    // Durable after-commit effects via the outbox (P9-06): incremental Graphify refresh, parallel-agent
+    // heads-ups, and the task_merged checkpoint. Handlers are registered by registerMergeEffects.
+    const racing = rt.repos.tasks
+      .where({ project_id: rt.id })
+      .filter((x) => x.stage === "working" && x.id !== args.taskId && x.assigned_agent_id)
+      .map((x) => x.assigned_agent_id!);
+    rt.tx(() => {
+      rt.outbox.enqueue("graph_refresh", `graph-${args.taskId}-${sha}`, { files });
+      if (racing.length)
+        rt.outbox.enqueue("notify", `moved-${args.taskId}-${sha}`, {
+          body: `integrated moved to ${sha.slice(0, 7)} (after ${args.taskId} merged). Rebase before requesting merge if your branch overlaps.`,
+          agentIds: [...new Set(racing)],
+          taskId: args.taskId,
+        });
+    });
+    await takeCheckpoint(rt, "task_merged", `Task ${args.taskId} merged`).catch(() => undefined);
     for (const l of mergeListeners) Promise.resolve(l(rt, files)).catch(() => undefined);
     return { status: "merged", integratedSha: sha, qa };
   });

@@ -3,6 +3,7 @@ import type { DaemonClient } from "@agileforge/events";
 import { testRender } from "@opentui/solid";
 import { createApp } from "../src/app.ts";
 import { AppShell, layoutFor } from "../src/layout/AppShell.tsx";
+import { DocumentStudio } from "../src/screens/DocumentStudio.tsx";
 import { Launcher } from "../src/screens/Launcher.tsx";
 import { MeetingRoom } from "../src/screens/MeetingRoom.tsx";
 import { Roster } from "../src/screens/Roster.tsx";
@@ -319,4 +320,65 @@ test("meeting room renders turns, agenda and participants from the API + stream"
   expect(frame).toContain("Which DB?");
   expect(frame).toContain("dev-1");
   expect(frame).toContain("LIVE");
+});
+
+test("document studio: rows, section targeting, ticks, and the frame", async () => {
+  const { renderRows, sectionAt, mermaidTicks } = await import("../src/screens/DocumentStudio.tsx");
+  const view = {
+    kind: "PRD" as const,
+    content: "# PRD\n## Goals\ngrow\n### REQ-001 exists\n```mermaid\nflowchart LR\nA-->B\n```\n",
+    version: 2,
+    approved: false,
+    sections: ["Goals"],
+    comments: [{ id: "rc-1", section: "goals", text: "quantify", resolved: false }],
+    consistency: [{ detail: "REQ-002 missing" }],
+    mermaid: { standard: "structural", problems: [] },
+  };
+  const rows = renderRows(view);
+  expect(rows.filter((r) => r.req).map((r) => r.req)).toEqual(["REQ-001"]);
+  expect(rows.some((r) => r.kind === "comment" && r.text.includes("quantify"))).toBe(true);
+  expect(rows.at(-1)!.text).toContain("REQ-002 missing");
+  expect(sectionAt(rows, 2)).toBe("Goals");
+  expect(mermaidTicks(view)).toBe("1/1 ✓");
+
+  const studioApi = {
+    endpoint: { url: "http://127.0.0.1:1", token: "t" },
+    get: async (path: string) => {
+      if (path.includes("/documents/"))
+        return {
+          kind: "PRD",
+          content:
+            "# PRD\n## Requirements\n### REQ-001: Place order\nacceptance: ok\n```mermaid\nflowchart LR\nUser-->App\n```\n",
+          version: 3,
+          approved: true,
+          sections: ["Requirements"],
+          comments: [],
+          consistency: [],
+          mermaid: { standard: "structural", problems: [] },
+        };
+      if (path.endsWith("/state"))
+        return {
+          project: { id: "p1", name: "demo", phase: "sme_review", complexityScore: 4 },
+          agents: [],
+          tasks: [],
+          approvals: [],
+          checkpoints: [],
+          lastSeq: 0,
+        };
+      return {};
+    },
+    post: async () => ({}),
+    follow: () => Promise.resolve(),
+  } as unknown as DaemonClient;
+  const app = createApp(studioApi, () => {});
+  await app.openProject("p1");
+  const t = await testRender(() => <DocumentStudio app={app} />, { width: 150, height: 30 });
+  await Bun.sleep(30);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).toContain("Place order");
+  expect(frame).toContain("v3");
+  expect(frame).toContain("APPROVED");
+  expect(frame).toContain("1/1 ✓");
 });

@@ -4,6 +4,7 @@ import type { App } from "../app.ts";
 import { AgentDetail, AgentInspector, Agents } from "./Agents.tsx";
 import { Approvals } from "./Approvals.tsx";
 import { Diffs } from "./Diffs.tsx";
+import { DocumentStudio } from "./DocumentStudio.tsx";
 import { Environment } from "./Environment.tsx";
 import { Graph } from "./Graph.tsx";
 import { Ingestion } from "./Ingestion.tsx";
@@ -61,7 +62,15 @@ export const SCREENS: Record<string, ScreenDef> = {
     ],
   },
   board: later("Sprint board", "No tasks yet — sprint planning starts after docs approval.", "5 Documents"),
-  documents: later("Document studio", "No documents yet — they are written after the kickoff debate."),
+  documents: {
+    title: "Document studio",
+    render: (app) => <DocumentStudio app={app} />,
+    hints: [
+      ["tab", "doc"],
+      ["c", "comment"],
+      ["a", "approve"],
+    ],
+  },
   diffs: {
     title: "Diffs",
     render: (app) => <Diffs app={app} />,

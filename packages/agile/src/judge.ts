@@ -30,6 +30,8 @@ export interface JudgedDecision {
   rationale: string;
   confidence: number;
   dissent: { who: string; argument: string }[];
+  /** Who actually made the call when the judge could not. */
+  by?: "judge" | "sme";
 }
 
 export interface JudgeOutcome {
@@ -132,6 +134,7 @@ export function applyDeadlockPicks(m: Meeting, picks: Record<string, string>, de
       rationale: "SME resolved the deadlock.",
       confidence: 1,
       dissent: [],
+      by: "sme",
     };
     const already = m.turns.some((t) => t.key.endsWith(`/sme-decision/${questionId}`));
     if (!already) {

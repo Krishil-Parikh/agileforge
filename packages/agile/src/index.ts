@@ -1,4 +1,6 @@
-export * from "./backlog.ts";
+﻿export * from "./backlog.ts";
+export * from "./ceremonies/retro.ts";
+export * from "./ceremonies/review.ts";
 export * from "./ceremonies/standup.ts";
 export * from "./debate.ts";
 export * from "./decisions.ts";

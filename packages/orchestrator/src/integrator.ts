@@ -8,6 +8,7 @@ import {
   deleteBranch,
   fastForward,
   INTEGRATED,
+  MergeQueue,
   probeMerge,
   removeWorktree,
   revParse,
@@ -27,6 +28,17 @@ export type MergeOutcome =
 let candidateCounter = 0;
 let chain: Promise<unknown> = Promise.resolve();
 
+// One queue per project so the Git screen (P9-17) can show the live merge order; the serial() lock runs it.
+const queues = new Map<string, MergeQueue>();
+export const mergeQueue = (projectId: string): MergeQueue => {
+  let q = queues.get(projectId);
+  if (!q) {
+    q = new MergeQueue();
+    queues.set(projectId, q);
+  }
+  return q;
+};
+
 /** Serialises merges across the daemon (single merge queue). */
 function serial<T>(fn: () => Promise<T>): Promise<T> {
   const next = chain.then(fn, fn);
@@ -34,11 +46,39 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** Heads-up to still-running parallel agents that `integrated` moved, so they rebase before requesting merge (§16.3). */
+function notifyParallelAgents(rt: ProjectRuntime, mergedTaskId: string, integratedSha: string): void {
+  const racing = rt.repos.tasks
+    .where({ project_id: rt.id })
+    .filter((t) => t.stage === "working" && t.id !== mergedTaskId && t.assigned_agent_id);
+  if (!racing.length) return;
+  const body = `integrated moved to ${integratedSha.slice(0, 7)} (after ${mergedTaskId} merged). Rebase before requesting merge if your branch overlaps.`;
+  rt.tx(() => {
+    for (const t of racing) {
+      rt.emit({
+        type: "agent.message",
+        taskId: t.id,
+        agentId: t.assigned_agent_id,
+        payload: {
+          from: "integrator",
+          to: t.assigned_agent_id!,
+          body,
+          kind: "integrated_moved",
+          contextId: `task-${t.id}`,
+        },
+      });
+    }
+  });
+}
+
 export function requestMerge(
   rt: ProjectRuntime,
   args: { taskId: string; branch: string; agentId: string; testCommand?: string },
 ): Promise<MergeOutcome> {
+  const q = mergeQueue(rt.id);
+  q.enqueue({ taskId: args.taskId, branch: args.branch, agentId: args.agentId, queuedAt: Date.now() });
   return serial(async () => {
+    q.begin();
     const repo = rt.project.repo_path;
     const head = revParse(repo, args.branch);
     rt.tx(() =>
@@ -51,6 +91,7 @@ export function requestMerge(
     );
     const probe = probeMerge(repo, INTEGRATED, args.branch);
     if (!probe.clean) {
+      q.finish(true); // reopen: back of the queue for a rebase/debugging pass
       rt.tx(() =>
         rt.emit({
           type: "git.conflict",
@@ -89,10 +130,12 @@ export function requestMerge(
     });
     if (!qa.ok) {
       deleteBranch(repo, candidate);
+      q.finish(true); // reopen: the task returns to the back of the queue after a debugging pass
       return { status: "qa_failed", qa };
     }
     fastForward(repo, INTEGRATED, sha, base);
     deleteBranch(repo, candidate);
+    q.finish(false); // merged: drop from the queue
     rt.tx(() =>
       rt.emit({
         type: "git.merged",
@@ -102,6 +145,7 @@ export function requestMerge(
       }),
     );
     const files = changedFiles(repo, base, sha);
+    notifyParallelAgents(rt, args.taskId, sha);
     for (const l of mergeListeners) Promise.resolve(l(rt, files)).catch(() => undefined);
     return { status: "merged", integratedSha: sha, qa };
   });

@@ -9,7 +9,7 @@ export {
 } from "./checkpoint-service.ts";
 export { isPaused, pauseProject, resumeProject, type WorkerControl } from "./control.ts";
 export { type NewProject, ProjectHub, ProjectRuntime } from "./hub.ts";
-export { type MergeOutcome, requestMerge } from "./integrator.ts";
+export { type MergeOutcome, mergeQueue, requestMerge } from "./integrator.ts";
 export {
   CHECKPOINT_ON_ENTER,
   canTransition,

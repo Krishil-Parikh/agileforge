@@ -1,3 +1,4 @@
+export * from "./consistency.ts";
 export * from "./generate.ts";
 export * from "./mermaid.ts";
 export * from "./sections.ts";

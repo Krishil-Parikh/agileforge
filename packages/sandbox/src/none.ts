@@ -1,5 +1,6 @@
 // `none` adapter: runs commands directly on the host. Explicit opt-in, shown in red in the TUI (TA §22.1).
 // Still enforces the writable-path policy for fs tools via canWrite(); shell commands are NOT confined.
+import { existsSync } from "node:fs";
 import type { Sandbox, SandboxPolicy, ShellProcess, ShellResult, ShellRunOptions } from "@agileforge/kernel";
 import { isInside } from "./paths.ts";
 
@@ -9,7 +10,8 @@ let probedBash: string | null | undefined;
 export function workingBash(): string | null {
   if (probedBash !== undefined) return probedBash;
   const which = Bun.which("bash");
-  const candidates = which ? [which, ...WIN_BASH_FALLBACKS] : WIN_BASH_FALLBACKS;
+  const exists = WIN_BASH_FALLBACKS.filter((c) => existsSync(c));
+  const candidates = which ? [...exists, which, ...WIN_BASH_FALLBACKS.filter((c) => c !== which)] : exists;
   probedBash = null;
   for (const c of candidates) {
     try {
@@ -17,7 +19,7 @@ export function workingBash(): string | null {
         stdout: "ignore",
         stderr: "ignore",
         windowsHide: true,
-        timeout: 8000,
+        timeout: 4000,
       });
       if (r.exitCode === 0) {
         probedBash = c;

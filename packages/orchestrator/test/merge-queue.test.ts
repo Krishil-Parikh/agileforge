@@ -161,3 +161,22 @@ test("acceptance check failure on the candidate blocks the merge (P9-07 wiring)"
     .map((e) => e.payload.testId);
   expect(done).toContain("acceptance:REQ-042 → covers_42");
 }, 120_000);
+
+test("a flaky-only candidate merges and opens a qa fix task (P9-09 wiring)", async () => {
+  const { rt, repo } = project();
+  // Commit a deterministic flake onto the branch: fails on the first process, passes on the re-run.
+  git(repo, ["checkout", "-b", "af/T-8", INTEGRATED]);
+  const { writeFileSync: wfs } = require("node:fs");
+  wfs(
+    join(repo, "f.test.ts"),
+    'import { expect, test } from "bun:test";\nimport { existsSync, writeFileSync } from "node:fs";\nconst s = existsSync(".flaky"); if (!s) writeFileSync(".flaky", "1");\ntest("flaky marker", () => expect(s).toBe(true));\n',
+  );
+  git(repo, ["add", "."]);
+  git(repo, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "flaky test"]);
+  git(repo, ["checkout", INTEGRATED]);
+  const r = await requestMerge(rt, { taskId: "T-8", branch: "af/T-8", agentId: "dev-08" });
+  expect(r.status).toBe("merged");
+  const fix = rt.repos.tasks.where({ project_id: rt.id }).find((x) => x.title.includes("flaky"));
+  expect(fix).toBeTruthy();
+  expect(fix?.lane).toBe("qa");
+}, 180_000);

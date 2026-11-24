@@ -15,14 +15,17 @@ import {
 } from "@agileforge/gitops";
 import {
   type AcceptanceCheck,
+  applyFlakyPolicy,
   type CandidateReport,
   type ContractCheck,
+  type FlakyReport,
   runCandidateQa,
   type TestRun,
 } from "@agileforge/qa";
 import { newId } from "@agileforge/shared";
 import { takeCheckpoint } from "./checkpoint-service.ts";
 import type { ProjectRuntime } from "./hub.ts";
+import { taskCardYaml } from "./task-card.ts";
 
 /** Called after every merge into integrated (e.g. the post-merge memory/graph refresh, TA Â§12.4). */
 export const mergeListeners = new Set<(rt: ProjectRuntime, changedFiles: string[]) => unknown>();
@@ -98,13 +101,22 @@ export function requestMerge(
     const runId = newId("qa");
     rt.tx(() => rt.emit({ type: "qa.run_started", taskId: args.taskId, payload: { runId, target: candidate } }));
     // P9-07: the full suite plus acceptance (REQ→test) and contract checks run on the candidate.
+    // P9-09: suite failures get the flaky policy (re-run once) while the worktree still exists.
     let report: CandidateReport;
+    let flaky: FlakyReport | null = null;
     try {
       report = await runCandidateQa(wt, {
         ...(args.testCommand ? { override: args.testCommand } : {}),
         ...(args.acceptance?.length ? { acceptance: args.acceptance } : {}),
         ...(args.contracts?.length ? { contracts: args.contracts } : {}),
       });
+      if (!report.run.ok && report.run.tests.some((t) => t.status === "failed")) {
+        flaky = await applyFlakyPolicy(wt, report.run);
+        if (flaky.flaky.length) {
+          const othersOk = report.results.every((r) => r.kind === "suite" || r.ok);
+          report = { ...report, run: flaky.effectiveRun, ok: othersOk && flaky.effectiveRun.ok };
+        }
+      }
     } finally {
       removeWorktree(repo, wt);
     }
@@ -141,6 +153,39 @@ export function requestMerge(
         },
       });
     });
+    // P9-09: flaky tests don't block this merge but open small qa-lane fix tasks in the backlog.
+    if (flaky?.fixTasks.length)
+      rt.tx(() => {
+        let n = 900 + rt.repos.tasks.where({ project_id: rt.id }).filter((t) => t.id.startsWith("T-9")).length;
+        for (const f of flaky.fixTasks) {
+          const id = `T-${String(++n).padStart(3, "0")}`;
+          rt.repos.tasks.insert({
+            id,
+            project_id: rt.id,
+            sprint_id: null,
+            title: f.title,
+            spec_yaml: taskCardYaml({
+              id,
+              title: f.title,
+              req_ids: [],
+              lane: "qa",
+              depends_on: [],
+              contracts: [],
+              allowed_paths: ["**/*.test.*", "test/**", "tests/**", "qa/**"],
+              acceptance: f.acceptance,
+              estimate: "S",
+            }),
+            lane: "qa",
+            stage: "working_queued",
+            assigned_agent_id: null,
+            branch: null,
+            merge_sha: null,
+            attempts: 0,
+            created_at: Date.now(),
+            updated_at: Date.now(),
+          });
+        }
+      });
     if (!report.ok) {
       deleteBranch(repo, candidate);
       q.finish(true); // reopen: the task returns to the back of the queue after a debugging pass

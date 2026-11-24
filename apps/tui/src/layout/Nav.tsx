@@ -18,6 +18,7 @@ export const NAV_ITEMS: Array<[string, ScreenId, string]> = [
   ["9", "memory", "Memory"],
   ["0", "graph", "Graph"],
   ["t", "timeline", "Timeline"],
+  ["T", "roster", "Team"],
   ["a", "approvals", "Approvals"],
   ["e", "environment", "Env"],
   ["v", "advisor", "Advisor"],

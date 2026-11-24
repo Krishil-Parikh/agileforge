@@ -10,6 +10,7 @@ import { Ingestion } from "./Ingestion.tsx";
 import { Launcher } from "./Launcher.tsx";
 import { Memory } from "./Memory.tsx";
 import { Placeholder } from "./Placeholder.tsx";
+import { Roster } from "./Roster.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { Wizard } from "./Wizard.tsx";
 
@@ -39,6 +40,17 @@ export const SCREENS: Record<string, ScreenDef> = {
     inspector: (app) => <AgentInspector app={app} />,
   },
   meetings: later("Meetings", "No meetings yet — the kickoff debate starts after the roster is approved."),
+  roster: {
+    title: "Team roster",
+    render: (app) => <Roster app={app} />,
+    hints: [
+      ["+", "add dev"],
+      ["-", "remove"],
+      ["e", "lane"],
+      ["m", "model"],
+      ["↵", "approve"],
+    ],
+  },
   board: later("Sprint board", "No tasks yet — sprint planning starts after docs approval.", "5 Documents"),
   documents: later("Document studio", "No documents yet — they are written after the kickoff debate."),
   diffs: {

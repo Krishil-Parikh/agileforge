@@ -57,6 +57,7 @@ export const DEFAULT_KEYS: Record<string, Action> = {
   "9": { kind: "screen", screen: "memory" },
   "0": { kind: "screen", screen: "graph" },
   t: { kind: "screen", screen: "timeline" },
+  T: { kind: "screen", screen: "roster" },
   i: { kind: "screen", screen: "ingestion" },
   a: { kind: "screen", screen: "approvals" },
   e: { kind: "screen", screen: "environment" },

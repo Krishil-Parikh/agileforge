@@ -4,6 +4,7 @@ import { testRender } from "@opentui/solid";
 import { createApp } from "../src/app.ts";
 import { AppShell, layoutFor } from "../src/layout/AppShell.tsx";
 import { Launcher } from "../src/screens/Launcher.tsx";
+import { Roster } from "../src/screens/Roster.tsx";
 
 const api = {
   endpoint: { url: "http://127.0.0.1:1", token: "t" },
@@ -137,4 +138,91 @@ test("ingestion: progress folds per stage; graph layout caps nodes; memory tree 
     "hot.md",
     "🔒 private/dev-01/ (2 notes)",
   ]);
+});
+
+test("roster: lane/profile cycling, signal bars, and the screen renders the proposal", async () => {
+  const { nextIn, signalRows } = await import("../src/screens/Roster.tsx");
+  expect(nextIn(["fullstack", "frontend", "backend"], "fullstack")).toBe("frontend");
+  expect(nextIn(["fullstack", "frontend", "backend"], "backend")).toBe("fullstack");
+  expect(nextIn(["dev", "architect"], null)).toBe("dev");
+  expect(
+    signalRows({
+      layers: { value: "3", norm: 0.6, weight: 0.25, points: 1.5 },
+      noise: { value: "x", norm: 1, weight: 0, points: 0 },
+    }),
+  ).toEqual([{ name: "layers", part: { value: "3", norm: 0.6, weight: 0.25, points: 1.5 } }]);
+
+  const teamApi = {
+    endpoint: { url: "http://127.0.0.1:1", token: "t" },
+    get: async (path: string) => {
+      if (path.startsWith("/projects/p1/team"))
+        return {
+          complexity: {
+            score: 6.5,
+            parts: {
+              layers: { value: "ui,api,db", norm: 0.6, weight: 0.25, points: 1.5 },
+              coupling: { value: "0.42", norm: 0.42, weight: 0.2, points: 0.84 },
+            },
+          },
+          roster: {
+            developers: 2,
+            maxParallel: 1,
+            couplingNote: "coupling 42% — running sequentially",
+            seats: [
+              {
+                id: "sm-01",
+                role: "scrum_master",
+                displayName: "SM",
+                lane: null,
+                modelProfile: "cheap",
+                skills: ["facilitation"],
+              },
+              {
+                id: "dev-be-01",
+                role: "developer",
+                displayName: "Dev BE",
+                lane: "backend",
+                modelProfile: "dev",
+                skills: ["backend-hono"],
+              },
+              {
+                id: "arch-01",
+                role: "architect",
+                displayName: "Arch",
+                lane: null,
+                modelProfile: "architect",
+                skills: [],
+              },
+            ],
+          },
+          approved: false,
+          edits: [],
+        };
+      if (path.startsWith("/projects/p1/state"))
+        return {
+          project: { id: "p1", name: "demo", phase: "team_forming", complexityScore: 6.5 },
+          agents: [],
+          tasks: [],
+          approvals: [],
+          checkpoints: [],
+          lastSeq: 0,
+        };
+      return {};
+    },
+    post: async () => ({}),
+    follow: () => Promise.resolve(),
+  } as unknown as DaemonClient;
+  const app = createApp(teamApi, () => {});
+  await app.openProject("p1");
+  app.navigate("roster");
+  const t = await testRender(() => <Roster app={app} />, { width: 150, height: 30 });
+  await Bun.sleep(30);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).toContain("6.5/10");
+  expect(frame).toContain("dev-be-01");
+  expect(frame).toContain("backend-hono");
+  expect(frame).toContain("coupling 42%");
+  expect(frame).toContain("PROPOSED");
 });

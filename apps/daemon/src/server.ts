@@ -18,6 +18,7 @@ import { durabilityRoutes } from "./durability.ts";
 import { envReport } from "./env-report.ts";
 import { fail, HttpRouter, json, notImplemented } from "./http.ts";
 import { internalRoutes, type Who } from "./internal.ts";
+import { meetingRoutes } from "./meetings.ts";
 import { memoryRoutes } from "./memory.ts";
 import { teamRoutes } from "./team-api.ts";
 import type { WorkerSupervisor } from "./workers.ts";
@@ -124,6 +125,7 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
   });
   durabilityRoutes(r, { hub: ctx.hub, supervisor: ctx.supervisor });
+  meetingRoutes(r, { getRt: (id) => ctx.hub.get(id) });
   teamRoutes(r, { getRt: (id) => ctx.hub.get(id), nudge: (rt) => void ctx.driver.advance(rt).catch(() => undefined) });
   documentsRoutes(r, {
     getRt: (id) => ctx.hub.get(id),

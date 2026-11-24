@@ -123,6 +123,13 @@ async function mmdcValidator(path: string): Promise<MermaidValidator["validate"]
 }
 
 async function npmMermaidValidator(): Promise<MermaidValidator["validate"] | null> {
+  // Resolve locally first: a bare dynamic import of a missing package can trigger Bun's network
+  // auto-install, which stalls CI and smuggles an un-pinned dependency into the probe.
+  try {
+    Bun.resolveSync("mermaid/package.json", import.meta.dir);
+  } catch {
+    return null;
+  }
   try {
     const mermaid = (await import("mermaid" as string)).default;
     if (!mermaid?.parse) return null;

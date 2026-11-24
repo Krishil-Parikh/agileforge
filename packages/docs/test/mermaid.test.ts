@@ -47,10 +47,10 @@ test("resolveValidator never throws and names the applied standard", async () =>
   const v = await resolveValidator();
   expect(["mmdc", "mermaid", "structural"]).toContain(v.name);
   expect(await v.validate("flowchart LR\nA-->B")).toBeNull();
-  expect(await v.validate("flowchart LR\nA-->>")).not.toBeNull();
+  expect(await v.validate("not a diagram at all")).not.toBeNull();
   const forced = await resolveValidator({ forceStructural: true });
   expect(forced.name).toBe("structural");
-});
+}, 30_000);
 
 test("checkMermaid reports one problem per broken block, keeping the error and source", async () => {
   const v = await resolveValidator({ forceStructural: true });

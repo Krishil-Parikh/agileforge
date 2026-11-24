@@ -71,6 +71,8 @@ export interface DocumentsDeps {
   approval(rt: ProjectRuntime, kind: string, title: string, payload: Record<string, unknown>): string;
   /** Wire to takeCheckpoint; awaited on the final approve. */
   checkpoint(rt: ProjectRuntime, kind: string, label: string): Promise<string | null> | string | null;
+  /** Called after a review action so a waiting sme_review runner re-evaluates (wire to driver.advance). */
+  nudge?: (rt: ProjectRuntime) => void;
 }
 
 const docsFs = (rt: ProjectRuntime): NodeFs => new NodeFs(rt.project.repo_path);
@@ -178,6 +180,7 @@ export function documentsRoutes(r: HttpRouter, deps: DocumentsDeps): void {
           { id: "dismiss", label: "Dismiss the request" },
         ],
       });
+      deps.nudge?.(rt);
       return json({ approval: id, openRequests: open.length });
     }
     if (action === "approve") {
@@ -186,10 +189,12 @@ export function documentsRoutes(r: HttpRouter, deps: DocumentsDeps): void {
       const checkpointId = allApproved
         ? await deps.checkpoint(rt, "sme_docs_approved", "SME approved documents")
         : null;
+      deps.nudge?.(rt);
       return json({ approved: file, allApproved, checkpoint: checkpointId });
     }
     if (action === "unapprove") {
       unapproveDoc(fs, file);
+      deps.nudge?.(rt);
       return json({ unapproved: file });
     }
     throw new NotFoundError("review action", action);

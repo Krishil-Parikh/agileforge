@@ -43,7 +43,16 @@ export { branchFor, parseTaskCard, type TaskCard, TaskCardSchema, taskCardYaml }
 export * from "./types.ts";
 export { agentView, approvalView, badgeFor, projectState, type RecoveryInfo, summary, taskView } from "./views.ts";
 export const PACKAGE_NAME = "@agileforge/orchestrator";
+export { ceremony, clearCeremonyCache, meetingMode, renderTemplate } from "./ceremony.ts";
 export * from "./complexity.ts";
+export {
+  type DocsPhaseOptions,
+  docsDraftRunner,
+  docsFs,
+  loadReview,
+  saveReview,
+  smeReviewRunner,
+} from "./docs-phase.ts";
 export { initializingRunner, LifecycleDriver, preflightRunner } from "./driver.ts";
 export {
   type IngestDeps,
@@ -54,4 +63,6 @@ export {
   vaultDir,
 } from "./ingesting.ts";
 export { mergeListeners } from "./integrator.ts";
+export { type KickoffOptions, kickoffRunner, RuntimeMeetingHost, seatParticipant } from "./kickoff.ts";
 export * from "./roster.ts";
+export * from "./team.ts";

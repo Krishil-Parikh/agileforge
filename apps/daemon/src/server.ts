@@ -128,6 +128,7 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     approval: (rt, kind, title, payload) =>
       requestApproval(rt, { kind: kind as never, title, payload: payload as never }).id,
     checkpoint: async (rt, kind, label) => (await takeCheckpoint(rt, kind, label)).id,
+    nudge: (rt) => void ctx.driver.advance(rt).catch(() => undefined),
   });
   memoryRoutes(r, {
     hub: ctx.hub,

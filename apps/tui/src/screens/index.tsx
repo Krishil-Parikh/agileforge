@@ -8,6 +8,7 @@ import { Environment } from "./Environment.tsx";
 import { Graph } from "./Graph.tsx";
 import { Ingestion } from "./Ingestion.tsx";
 import { Launcher } from "./Launcher.tsx";
+import { MeetingRoom } from "./MeetingRoom.tsx";
 import { Memory } from "./Memory.tsx";
 import { Placeholder } from "./Placeholder.tsx";
 import { Roster } from "./Roster.tsx";
@@ -39,7 +40,15 @@ export const SCREENS: Record<string, ScreenDef> = {
     render: (app) => <AgentDetail app={app} />,
     inspector: (app) => <AgentInspector app={app} />,
   },
-  meetings: later("Meetings", "No meetings yet — the kickoff debate starts after the roster is approved."),
+  meetings: {
+    title: "Meeting room",
+    render: (app) => <MeetingRoom app={app} />,
+    hints: [
+      ["i", "interject"],
+      ["d", "decide deadlock"],
+    ],
+  },
+  meeting_room: { title: "Meeting room", render: (app) => <MeetingRoom app={app} /> },
   roster: {
     title: "Team roster",
     render: (app) => <Roster app={app} />,

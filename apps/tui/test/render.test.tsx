@@ -4,6 +4,7 @@ import { testRender } from "@opentui/solid";
 import { createApp } from "../src/app.ts";
 import { AppShell, layoutFor } from "../src/layout/AppShell.tsx";
 import { Launcher } from "../src/screens/Launcher.tsx";
+import { MeetingRoom } from "../src/screens/MeetingRoom.tsx";
 import { Roster } from "../src/screens/Roster.tsx";
 
 const api = {
@@ -225,4 +226,97 @@ test("roster: lane/profile cycling, signal bars, and the screen renders the prop
   expect(frame).toContain("backend-hono");
   expect(frame).toContain("coupling 42%");
   expect(frame).toContain("PROPOSED");
+});
+
+test("meeting room: agenda marks from decision/deadlock order and turn folding", async () => {
+  const { agendaFrom, meetingState, transcriptLines } = await import("../src/screens/MeetingRoom.tsx");
+  const cluster = {
+    key: "2/cluster/sm-01",
+    round: 2,
+    speaker: "sm-01",
+    text: JSON.stringify({ questions: [{ id: "q1", question: "Which DB?", options: ["pg", "sqlite"] }], agreed: [] }),
+    evidence: [],
+    ts: 1,
+  };
+  const dec = {
+    type: "meeting.decision",
+    payload: { meetingId: "kickoff", question: "q1", decision: "pg", confidence: 0.9, rationale: "" },
+  } as never;
+  const dl = {
+    type: "meeting.deadlock",
+    payload: { meetingId: "kickoff", question: "q1", options: ["pg", "sqlite"] },
+  } as never;
+  const afterDl = meetingState([dec, dl]);
+  expect(agendaFrom([cluster], afterDl.decisions, afterDl.deadlocked).map((q) => q.mark)).toEqual(["?"]);
+  const afterDec = meetingState([dl, dec]);
+  expect(agendaFrom([cluster], afterDec.decisions, afterDec.deadlocked)[0]?.mark).toBe("✓");
+  expect(meetingState([{ type: "meeting.ended", payload: { meetingId: "kickoff" } }] as never).ended).toBe(true);
+  expect(
+    transcriptLines([
+      { key: "k", round: 1, speaker: "dev-1", stance: "B", evidence: ["file:a.ts", "memory:m1"], text: "x", ts: 0 },
+      { key: "k2", round: 1, speaker: "sme", text: "y", evidence: [], ts: 1 },
+    ]),
+  ).toEqual(["dev-1 [B] (file:a.ts, memory:m1)", "sme"]);
+});
+
+test("meeting room renders turns, agenda and participants from the API + stream", async () => {
+  const meetingApi = {
+    endpoint: { url: "http://127.0.0.1:1", token: "t" },
+    get: async (path: string) => {
+      if (path.endsWith("/meetings/kickoff"))
+        return {
+          id: "kickoff",
+          kind: "kickoff",
+          status: "running",
+          participants: ["sm-01", "dev-1"],
+          turns: [
+            { key: "0/brief/sm-01", round: 0, speaker: "sm-01", text: "## Kickoff brief", evidence: [], ts: 1 },
+            {
+              key: "1/-/dev-1",
+              round: 1,
+              speaker: "dev-1",
+              stance: "B",
+              text: "postgres everywhere",
+              evidence: ["file:db.ts"],
+              ts: 2,
+            },
+            {
+              key: "2/cluster/sm-01",
+              round: 2,
+              speaker: "sm-01",
+              text: JSON.stringify({
+                questions: [{ id: "q1", question: "Which DB?", options: ["postgres", "sqlite"] }],
+                agreed: [],
+              }),
+              evidence: [],
+              ts: 3,
+            },
+          ],
+        };
+      if (path.endsWith("/state"))
+        return {
+          project: { id: "p1", name: "demo", phase: "kickoff", complexityScore: 4 },
+          agents: [],
+          tasks: [],
+          approvals: [],
+          checkpoints: [],
+          lastSeq: 0,
+        };
+      return {};
+    },
+    post: async () => ({}),
+    follow: () => Promise.resolve(),
+  } as unknown as DaemonClient;
+  const app = createApp(meetingApi, () => {});
+  await app.openProject("p1");
+  const t = await testRender(() => <MeetingRoom app={app} />, { width: 150, height: 30 });
+  await Bun.sleep(30);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).toContain("postgres everywhere");
+  expect(frame).toContain("(file:db.ts)");
+  expect(frame).toContain("Which DB?");
+  expect(frame).toContain("dev-1");
+  expect(frame).toContain("LIVE");
 });

@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { instructions, type Middleware, volatileContext } from "@agileforge/harness";
+import { projectInstructions } from "./instructions.ts";
 import { type Profile, renderTemplate } from "./profile-loader.ts";
 
 export const PROMPTS_DIR = join(import.meta.dir, "..", "..", "..", "prompts");
@@ -17,13 +18,11 @@ export function readPrompt(rel: string, dir = PROMPTS_DIR): string {
 export const modeFragment = (mode: string, dir = PROMPTS_DIR) =>
   readPrompt(join("modes", `${mode.replace(/_/g, "-")}.md`), dir);
 
-/** AGENTS.md / CLAUDE.md-style project instructions from the repo root (pi's instructions loader pattern). */
-export function projectInstructions(repo: string): string {
-  for (const f of ["AGENTS.md", "CLAUDE.md", ".agileforge/instructions.md"]) {
-    const p = join(repo, f);
-    if (existsSync(p)) return `Project instructions (${f}):\n${readFileSync(p, "utf8").trim().slice(0, 8000)}`;
-  }
-  return "";
+/** Ceremony / document template (`prompts/ceremonies/<name>.md`) rendered with `{{var}}` placeholders. */
+export function ceremony(name: string, vars: Record<string, string>, dir = PROMPTS_DIR): string {
+  const t = readPrompt(join("ceremonies", `${name}.md`), dir);
+  if (!t) throw new Error(`missing ceremony template prompts/ceremonies/${name}.md`);
+  return renderTemplate(t, vars);
 }
 
 export interface ComposeInput {

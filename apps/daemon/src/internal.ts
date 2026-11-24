@@ -109,7 +109,12 @@ export function internalRoutes(
     const { events } = (await req.json()) as { events: EventInput<EventType>[] };
     const rt = ctx.hub.get(p.id!);
     rt.tx(() => {
-      for (const ev of events) rt.emit({ ...ev, agentId: w.agentId });
+      for (const ev of events) {
+        rt.emit({ ...ev, agentId: w.agentId });
+        // Mode is part of the agent row (TA §23) so views and restarts see it without replaying events.
+        if (ev.type === "agent.mode_changed" && rt.repos.agents.get(w.agentId))
+          rt.repos.agents.update(w.agentId, { mode: (ev.payload as { to: string }).to });
+      }
     });
     return json({ accepted: events.length });
   });

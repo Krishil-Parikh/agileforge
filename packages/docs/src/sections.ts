@@ -1,0 +1,94 @@
+// Section/REQ helpers for generated documents (plan P8-13; TA §15.2 required sections). Pure parsing, no I/O.
+export type DocKind = "PRD" | "TA" | "DESIGN";
+
+/** Required `##` section headings, in order, per doc kind (TA §15.2 / prompts/ceremonies/doc-*.md). */
+export const REQUIRED_SECTIONS: Record<DocKind, string[]> = {
+  PRD: ["Problem", "Users", "Goals", "Requirements", "Non-goals", "Success metrics"],
+  TA: [
+    "Architecture",
+    "Components",
+    "Database schema",
+    "APIs",
+    "Data flows",
+    "Infrastructure",
+    "Risks",
+    "Requirement mapping",
+  ],
+  DESIGN: ["ER diagram", "Flows", "Sequences", "Screens", "Requirement mapping"],
+};
+
+/** Every `## ` heading in the document, in order, trimmed. */
+export function headings(md: string): string[] {
+  return md
+    .split("\n")
+    .filter((l) => l.startsWith("## "))
+    .map((l) => l.slice(3).trim());
+}
+
+/** Missing or out-of-order required sections for a doc kind. Order follows the first occurrence of each. */
+export function checkSections(kind: DocKind, md: string): string[] {
+  const req = REQUIRED_SECTIONS[kind];
+  const seen = headings(md);
+  const problems: string[] = [];
+  const idxs: number[] = [];
+  for (const s of req) {
+    const i = seen.findIndex((h) => h.toLowerCase() === s.toLowerCase());
+    if (i < 0) problems.push(`missing section: ${s}`);
+    else idxs.push(i);
+  }
+  for (let i = 1; i < idxs.length; i++) if (idxs[i]! <= idxs[i - 1]!) problems.push(`out of order: ${req[i]}`);
+  return problems;
+}
+
+/** `REQ-001` style ids, in first-appearance order, deduped. Accepts any digit width. */
+export function extractReqIds(md: string): string[] {
+  return [...new Set([...md.matchAll(/\bREQ-(\d+)\b/g)].map((m) => `REQ-${m[1]!.padStart(3, "0")}`))];
+}
+
+/** `### REQ-001: Title` blocks in the Requirements section: id → { title, description, criteria }. */
+export function extractRequirements(
+  md: string,
+): { id: string; title: string; description: string; criteria: string[] }[] {
+  const out: { id: string; title: string; description: string; criteria: string[] }[] = [];
+  const blocks = md.split(/\n(?=### )/);
+  for (const b of blocks) {
+    const m = /^### (REQ-\d+)[:\s]+(.*)/i.exec(b);
+    if (!m) continue;
+    const body = b.slice(m[0].length);
+    const criteria = body.split("\n").filter((l) => /^\s*[-*]\s+/.test(l) && !/^\s*[-*]\s*(REQ|Acceptance)/i.test(l));
+    const desc = body
+      .split(/\n\s*Acceptance criteria/i)[0]!
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l && !/^[-*]/.test(l))
+      .join(" ")
+      .trim();
+    out.push({ id: m[1]!.toUpperCase(), title: m[2]!.trim(), description: desc, criteria });
+  }
+  return out;
+}
+
+/** CREATE TABLE names in a DDL block (used by ER ↔ DDL consistency, P8-15). */
+export function extractTables(ddl: string): string[] {
+  return [...ddl.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`]?([A-Za-z0-9_.-]+)/gi)].map((m) =>
+    m[1]!.toLowerCase(),
+  );
+}
+
+/** OpenAPI `paths:` endpoint keys from a yaml block (used by API ↔ TA consistency, P8-15). */
+export function extractEndpoints(yaml: string): string[] {
+  const out: string[] = [];
+  let inPaths = false;
+  for (const line of yaml.split("\n")) {
+    if (/^\s*paths:\s*$/.test(line)) {
+      inPaths = true;
+      continue;
+    }
+    if (inPaths) {
+      if (line.trim() && !/^\s/.test(line)) break;
+      const m = /^\s{2}(\/[^:\s]+):/.exec(line);
+      if (m) out.push(m[1]!);
+    }
+  }
+  return out;
+}

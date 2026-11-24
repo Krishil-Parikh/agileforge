@@ -28,6 +28,7 @@ export async function startWorker() {
     agentDir: env("AF_AGENT_DIR"),
     repo: env("AF_REPO"),
     autoApprove: process.env.AF_AUTO_APPROVE === "1",
+    skills: (process.env.AF_SKILLS ?? "").split(",").filter(Boolean),
   };
   const link = new DaemonLink(cfg);
   const llm = createLLM({ mode: "proxy", endpoint: cfg.daemonUrl, token: cfg.token });
@@ -42,6 +43,7 @@ export async function startWorker() {
     profile,
     agentDir: cfg.agentDir,
     repo: cfg.repo,
+    skills: cfg.skills,
     llm,
     link,
     autoApprove: cfg.autoApprove,

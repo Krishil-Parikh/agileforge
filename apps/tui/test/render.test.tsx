@@ -3,7 +3,10 @@ import type { DaemonClient } from "@agileforge/events";
 import { testRender } from "@opentui/solid";
 import { createApp } from "../src/app.ts";
 import { AppShell, layoutFor } from "../src/layout/AppShell.tsx";
+import { DocumentStudio } from "../src/screens/DocumentStudio.tsx";
 import { Launcher } from "../src/screens/Launcher.tsx";
+import { MeetingRoom } from "../src/screens/MeetingRoom.tsx";
+import { Roster } from "../src/screens/Roster.tsx";
 
 const api = {
   endpoint: { url: "http://127.0.0.1:1", token: "t" },
@@ -137,4 +140,245 @@ test("ingestion: progress folds per stage; graph layout caps nodes; memory tree 
     "hot.md",
     "🔒 private/dev-01/ (2 notes)",
   ]);
+});
+
+test("roster: lane/profile cycling, signal bars, and the screen renders the proposal", async () => {
+  const { nextIn, signalRows } = await import("../src/screens/Roster.tsx");
+  expect(nextIn(["fullstack", "frontend", "backend"], "fullstack")).toBe("frontend");
+  expect(nextIn(["fullstack", "frontend", "backend"], "backend")).toBe("fullstack");
+  expect(nextIn(["dev", "architect"], null)).toBe("dev");
+  expect(
+    signalRows({
+      layers: { value: "3", norm: 0.6, weight: 0.25, points: 1.5 },
+      noise: { value: "x", norm: 1, weight: 0, points: 0 },
+    }),
+  ).toEqual([{ name: "layers", part: { value: "3", norm: 0.6, weight: 0.25, points: 1.5 } }]);
+
+  const teamApi = {
+    endpoint: { url: "http://127.0.0.1:1", token: "t" },
+    get: async (path: string) => {
+      if (path.startsWith("/projects/p1/team"))
+        return {
+          complexity: {
+            score: 6.5,
+            parts: {
+              layers: { value: "ui,api,db", norm: 0.6, weight: 0.25, points: 1.5 },
+              coupling: { value: "0.42", norm: 0.42, weight: 0.2, points: 0.84 },
+            },
+          },
+          roster: {
+            developers: 2,
+            maxParallel: 1,
+            couplingNote: "coupling 42% — running sequentially",
+            seats: [
+              {
+                id: "sm-01",
+                role: "scrum_master",
+                displayName: "SM",
+                lane: null,
+                modelProfile: "cheap",
+                skills: ["facilitation"],
+              },
+              {
+                id: "dev-be-01",
+                role: "developer",
+                displayName: "Dev BE",
+                lane: "backend",
+                modelProfile: "dev",
+                skills: ["backend-hono"],
+              },
+              {
+                id: "arch-01",
+                role: "architect",
+                displayName: "Arch",
+                lane: null,
+                modelProfile: "architect",
+                skills: [],
+              },
+            ],
+          },
+          approved: false,
+          edits: [],
+        };
+      if (path.startsWith("/projects/p1/state"))
+        return {
+          project: { id: "p1", name: "demo", phase: "team_forming", complexityScore: 6.5 },
+          agents: [],
+          tasks: [],
+          approvals: [],
+          checkpoints: [],
+          lastSeq: 0,
+        };
+      return {};
+    },
+    post: async () => ({}),
+    follow: () => Promise.resolve(),
+  } as unknown as DaemonClient;
+  const app = createApp(teamApi, () => {});
+  await app.openProject("p1");
+  app.navigate("roster");
+  const t = await testRender(() => <Roster app={app} />, { width: 150, height: 30 });
+  await Bun.sleep(30);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).toContain("6.5/10");
+  expect(frame).toContain("dev-be-01");
+  expect(frame).toContain("backend-hono");
+  expect(frame).toContain("coupling 42%");
+  expect(frame).toContain("PROPOSED");
+});
+
+test("meeting room: agenda marks from decision/deadlock order and turn folding", async () => {
+  const { agendaFrom, meetingState, transcriptLines } = await import("../src/screens/MeetingRoom.tsx");
+  const cluster = {
+    key: "2/cluster/sm-01",
+    round: 2,
+    speaker: "sm-01",
+    text: JSON.stringify({ questions: [{ id: "q1", question: "Which DB?", options: ["pg", "sqlite"] }], agreed: [] }),
+    evidence: [],
+    ts: 1,
+  };
+  const dec = {
+    type: "meeting.decision",
+    payload: { meetingId: "kickoff", question: "q1", decision: "pg", confidence: 0.9, rationale: "" },
+  } as never;
+  const dl = {
+    type: "meeting.deadlock",
+    payload: { meetingId: "kickoff", question: "q1", options: ["pg", "sqlite"] },
+  } as never;
+  const afterDl = meetingState([dec, dl]);
+  expect(agendaFrom([cluster], afterDl.decisions, afterDl.deadlocked).map((q) => q.mark)).toEqual(["?"]);
+  const afterDec = meetingState([dl, dec]);
+  expect(agendaFrom([cluster], afterDec.decisions, afterDec.deadlocked)[0]?.mark).toBe("✓");
+  expect(meetingState([{ type: "meeting.ended", payload: { meetingId: "kickoff" } }] as never).ended).toBe(true);
+  expect(
+    transcriptLines([
+      { key: "k", round: 1, speaker: "dev-1", stance: "B", evidence: ["file:a.ts", "memory:m1"], text: "x", ts: 0 },
+      { key: "k2", round: 1, speaker: "sme", text: "y", evidence: [], ts: 1 },
+    ]),
+  ).toEqual(["dev-1 [B] (file:a.ts, memory:m1)", "sme"]);
+});
+
+test("meeting room renders turns, agenda and participants from the API + stream", async () => {
+  const meetingApi = {
+    endpoint: { url: "http://127.0.0.1:1", token: "t" },
+    get: async (path: string) => {
+      if (path.endsWith("/meetings/kickoff"))
+        return {
+          id: "kickoff",
+          kind: "kickoff",
+          status: "running",
+          participants: ["sm-01", "dev-1"],
+          turns: [
+            { key: "0/brief/sm-01", round: 0, speaker: "sm-01", text: "## Kickoff brief", evidence: [], ts: 1 },
+            {
+              key: "1/-/dev-1",
+              round: 1,
+              speaker: "dev-1",
+              stance: "B",
+              text: "postgres everywhere",
+              evidence: ["file:db.ts"],
+              ts: 2,
+            },
+            {
+              key: "2/cluster/sm-01",
+              round: 2,
+              speaker: "sm-01",
+              text: JSON.stringify({
+                questions: [{ id: "q1", question: "Which DB?", options: ["postgres", "sqlite"] }],
+                agreed: [],
+              }),
+              evidence: [],
+              ts: 3,
+            },
+          ],
+        };
+      if (path.endsWith("/state"))
+        return {
+          project: { id: "p1", name: "demo", phase: "kickoff", complexityScore: 4 },
+          agents: [],
+          tasks: [],
+          approvals: [],
+          checkpoints: [],
+          lastSeq: 0,
+        };
+      return {};
+    },
+    post: async () => ({}),
+    follow: () => Promise.resolve(),
+  } as unknown as DaemonClient;
+  const app = createApp(meetingApi, () => {});
+  await app.openProject("p1");
+  const t = await testRender(() => <MeetingRoom app={app} />, { width: 150, height: 30 });
+  await Bun.sleep(30);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).toContain("postgres everywhere");
+  expect(frame).toContain("(file:db.ts)");
+  expect(frame).toContain("Which DB?");
+  expect(frame).toContain("dev-1");
+  expect(frame).toContain("LIVE");
+});
+
+test("document studio: rows, section targeting, ticks, and the frame", async () => {
+  const { renderRows, sectionAt, mermaidTicks } = await import("../src/screens/DocumentStudio.tsx");
+  const view = {
+    kind: "PRD" as const,
+    content: "# PRD\n## Goals\ngrow\n### REQ-001 exists\n```mermaid\nflowchart LR\nA-->B\n```\n",
+    version: 2,
+    approved: false,
+    sections: ["Goals"],
+    comments: [{ id: "rc-1", section: "goals", text: "quantify", resolved: false }],
+    consistency: [{ detail: "REQ-002 missing" }],
+    mermaid: { standard: "structural", problems: [] },
+  };
+  const rows = renderRows(view);
+  expect(rows.filter((r) => r.req).map((r) => r.req)).toEqual(["REQ-001"]);
+  expect(rows.some((r) => r.kind === "comment" && r.text.includes("quantify"))).toBe(true);
+  expect(rows.at(-1)!.text).toContain("REQ-002 missing");
+  expect(sectionAt(rows, 2)).toBe("Goals");
+  expect(mermaidTicks(view)).toBe("1/1 ✓");
+
+  const studioApi = {
+    endpoint: { url: "http://127.0.0.1:1", token: "t" },
+    get: async (path: string) => {
+      if (path.includes("/documents/"))
+        return {
+          kind: "PRD",
+          content:
+            "# PRD\n## Requirements\n### REQ-001: Place order\nacceptance: ok\n```mermaid\nflowchart LR\nUser-->App\n```\n",
+          version: 3,
+          approved: true,
+          sections: ["Requirements"],
+          comments: [],
+          consistency: [],
+          mermaid: { standard: "structural", problems: [] },
+        };
+      if (path.endsWith("/state"))
+        return {
+          project: { id: "p1", name: "demo", phase: "sme_review", complexityScore: 4 },
+          agents: [],
+          tasks: [],
+          approvals: [],
+          checkpoints: [],
+          lastSeq: 0,
+        };
+      return {};
+    },
+    post: async () => ({}),
+    follow: () => Promise.resolve(),
+  } as unknown as DaemonClient;
+  const app = createApp(studioApi, () => {});
+  await app.openProject("p1");
+  const t = await testRender(() => <DocumentStudio app={app} />, { width: 150, height: 30 });
+  await Bun.sleep(30);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).toContain("Place order");
+  expect(frame).toContain("v3");
+  expect(frame).toContain("APPROVED");
+  expect(frame).toContain("1/1 ✓");
 });

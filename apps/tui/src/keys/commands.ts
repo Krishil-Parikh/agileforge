@@ -75,6 +75,7 @@ defineCommand({ name: "help", summary: "show help", run: (c) => c.navigate("laun
 defineCommand({ name: "quit", summary: "quit the TUI (the daemon keeps running)", run: (c) => c.quit() });
 defineCommand({ name: "new", summary: "new project wizard", run: (c) => c.navigate("wizard") });
 defineCommand({ name: "timeline", summary: "checkpoint timeline", project: true, run: (c) => c.navigate("timeline") });
+defineCommand({ name: "team", summary: "team roster", project: true, run: (c) => c.navigate("roster") });
 defineCommand({ name: "costs", summary: "costs & telemetry", project: true, run: (c) => c.navigate("costs") });
 defineCommand({
   name: "pause",

@@ -12,7 +12,7 @@ test("none sandbox runs commands, streams output, times out", async () => {
   expect(chunks.join("")).toContain("hello");
   const slow = await sb.run("sleep 5", { cwd: tmpdir(), timeoutMs: 200 });
   expect(slow.timedOut).toBe(true);
-});
+}, 30_000); // first spawn probes for a working bash; a broken WSL launcher can take seconds to fail
 
 test("canWrite honours the writable policy and blocks escapes", () => {
   const root = join(tmpdir(), "wt");

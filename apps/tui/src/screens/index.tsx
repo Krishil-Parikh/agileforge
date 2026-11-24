@@ -4,12 +4,15 @@ import type { App } from "../app.ts";
 import { AgentDetail, AgentInspector, Agents } from "./Agents.tsx";
 import { Approvals } from "./Approvals.tsx";
 import { Diffs } from "./Diffs.tsx";
+import { DocumentStudio } from "./DocumentStudio.tsx";
 import { Environment } from "./Environment.tsx";
 import { Graph } from "./Graph.tsx";
 import { Ingestion } from "./Ingestion.tsx";
 import { Launcher } from "./Launcher.tsx";
+import { MeetingRoom } from "./MeetingRoom.tsx";
 import { Memory } from "./Memory.tsx";
 import { Placeholder } from "./Placeholder.tsx";
+import { Roster } from "./Roster.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { Wizard } from "./Wizard.tsx";
 
@@ -38,9 +41,36 @@ export const SCREENS: Record<string, ScreenDef> = {
     render: (app) => <AgentDetail app={app} />,
     inspector: (app) => <AgentInspector app={app} />,
   },
-  meetings: later("Meetings", "No meetings yet — the kickoff debate starts after the roster is approved."),
+  meetings: {
+    title: "Meeting room",
+    render: (app) => <MeetingRoom app={app} />,
+    hints: [
+      ["i", "interject"],
+      ["d", "decide deadlock"],
+    ],
+  },
+  meeting_room: { title: "Meeting room", render: (app) => <MeetingRoom app={app} /> },
+  roster: {
+    title: "Team roster",
+    render: (app) => <Roster app={app} />,
+    hints: [
+      ["+", "add dev"],
+      ["-", "remove"],
+      ["e", "lane"],
+      ["m", "model"],
+      ["↵", "approve"],
+    ],
+  },
   board: later("Sprint board", "No tasks yet — sprint planning starts after docs approval.", "5 Documents"),
-  documents: later("Document studio", "No documents yet — they are written after the kickoff debate."),
+  documents: {
+    title: "Document studio",
+    render: (app) => <DocumentStudio app={app} />,
+    hints: [
+      ["tab", "doc"],
+      ["c", "comment"],
+      ["a", "approve"],
+    ],
+  },
   diffs: {
     title: "Diffs",
     render: (app) => <Diffs app={app} />,

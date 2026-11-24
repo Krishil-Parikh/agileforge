@@ -7,9 +7,11 @@ import { join } from "node:path";
 import { probe, readService, removeService, type ServiceInfo, serviceFile, writeService } from "@agileforge/events";
 import type { DirectLLM } from "@agileforge/llm";
 import {
+  docsDraftRunner,
   homeDir,
   ingestingRunner,
   initializingRunner,
+  kickoffRunner,
   LifecycleDriver,
   mergeListeners,
   ProjectHub,
@@ -17,6 +19,8 @@ import {
   recover,
   recoveryInfo,
   refreshMemoryAfterMerge,
+  smeReviewRunner,
+  teamFormingRunner,
 } from "@agileforge/orchestrator";
 import { newId, randomToken, redact } from "@agileforge/shared";
 import { createDaemonLLM } from "./llm.ts";
@@ -101,6 +105,10 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     initializingRunner,
     preflightRunner(opts.preflightAuto ? { auto: opts.preflightAuto } : {}),
     ingestingRunner({ embedder, ...(opts.codeOnlyGraph ? {} : { graphLLM }) }),
+    teamFormingRunner({ llm, ...(opts.autoApprove ? { autoApprove: true } : {}) }),
+    kickoffRunner({ llm }),
+    docsDraftRunner({ llm }),
+    smeReviewRunner(),
   );
   const onMerged = (rt: Parameters<typeof refreshMemoryAfterMerge>[0], files: string[]) =>
     existsSync(join(rt.project.repo_path, ".team-memory", "graph", "graph.json"))

@@ -6,6 +6,7 @@ export * from "./promote.ts";
 export * from "./reembed.ts";
 export * from "./retrieve.ts";
 export * from "./router.ts";
+export * from "./skills.ts";
 export * from "./store.ts";
 export * from "./types.ts";
 export * from "./vault.ts";

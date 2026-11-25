@@ -137,3 +137,20 @@ test("retry bumps attempts, requeues and nudges; done tasks refuse", async () =>
   expect((await call("POST", `/projects/${rt.id}/tasks/T-100/retry`))!.status).toBe(409);
   expect((await call("POST", `/projects/${rt.id}/tasks/T-100/cancel`))!.status).toBe(409);
 });
+
+test("plan add/remove edits the stored sprint plan and nudges", async () => {
+  const { rt, call, nudges } = setup();
+  rt.tx(() =>
+    rt.store.run("INSERT OR REPLACE INTO project_inputs (key, value_json) VALUES ('sprint_plan', $v)", {
+      v: JSON.stringify({ sprint: 1, goal: "g", taskIds: ["T-100"], points: 3, capacity: 8, notes: [] }),
+    }),
+  );
+  let res = await call("POST", `/projects/${rt.id}/plan`, { action: "add", taskId: "T-099" });
+  let body = await data<{ plan: { taskIds: string[] } }>(res);
+  expect(body.plan.taskIds).toEqual(["T-100", "T-099"]);
+  res = await call("POST", `/projects/${rt.id}/plan`, { action: "remove", taskId: "T-100" });
+  body = await data<{ plan: { taskIds: string[] } }>(res);
+  expect(body.plan.taskIds).toEqual(["T-099"]);
+  expect((await call("POST", `/projects/${rt.id}/plan`, { action: "nope" }))!.status).toBe(404);
+  expect(nudges()).toBeGreaterThanOrEqual(2);
+});

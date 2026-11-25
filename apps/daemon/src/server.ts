@@ -13,6 +13,7 @@ import {
 } from "@agileforge/orchestrator";
 import { AppError } from "@agileforge/shared";
 import { z } from "zod";
+import { a2aRoutes } from "./a2a-routes.ts";
 import { contractApiRoutes } from "./contract-api.ts";
 import { documentsRoutes } from "./documents.ts";
 import { durabilityRoutes } from "./durability.ts";
@@ -134,6 +135,11 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
   });
   durabilityRoutes(r, { hub: ctx.hub, supervisor: ctx.supervisor });
   meetingRoutes(r, { getRt: (id) => ctx.hub.get(id) });
+  a2aRoutes(r, {
+    hub: ctx.hub,
+    supervisor: ctx.supervisor,
+    who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
+  });
   contractApiRoutes(r, {
     hub: ctx.hub,
     llm: ctx.llm,

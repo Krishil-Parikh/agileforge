@@ -11,6 +11,14 @@ export {
   type WireMessage,
 } from "./envelope.ts";
 export {
+  A2ARouter,
+  ARTIFACT_TOKEN_LIMIT,
+  MSG_LIMIT,
+  type RouteResult,
+  type RouterDeps,
+  type TaskThread,
+} from "./router.ts";
+export {
   type AgentCardInput,
   type AgentServer,
   agentCard,

@@ -2,7 +2,7 @@
 // agileforged — the long-running daemon (TA §5). Single instance per machine; clients find it via service.json.
 // Adapted lifecycle from OpenCode's background service (vendor/opencode/packages/client/src/promise/service.ts):
 // write registration after the server listens, remove it on shutdown only if it is still ours.
-import { appendFileSync, existsSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { probe, readService, removeService, type ServiceInfo, serviceFile, writeService } from "@agileforge/events";
 import type { DirectLLM } from "@agileforge/llm";
@@ -13,13 +13,16 @@ import {
   initializingRunner,
   kickoffRunner,
   LifecycleDriver,
-  mergeListeners,
   ProjectHub,
   preflightRunner,
   recover,
   recoveryInfo,
-  refreshMemoryAfterMerge,
+  registerMergeEffects,
+  retroRunner,
   smeReviewRunner,
+  sprintActiveRunner,
+  sprintPlanningRunner,
+  sprintReviewRunner,
   teamFormingRunner,
 } from "@agileforge/orchestrator";
 import { newId, randomToken, redact } from "@agileforge/shared";
@@ -32,6 +35,8 @@ export const VERSION = "0.1.0";
 export interface StartOptions {
   home?: string;
   port?: number;
+  /** Sprint timebox in days (TA §16.7 review trigger); default 3. */
+  sprintDays?: number;
   /** Register in service.json (false for in-process tests). */
   register?: boolean;
   extend?: DaemonContext["extend"];
@@ -101,6 +106,12 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     });
     return r.message.content.map((p) => (p.type === "text" ? p.text : "")).join("");
   };
+  const nudge = (rt: Parameters<LifecycleDriver["advance"]>[0]) =>
+    void queueMicrotask(() =>
+      driver
+        .advance(rt)
+        .catch((e) => log(`lifecycle nudge ${rt.id}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`)),
+    );
   const driver = new LifecycleDriver().register(
     initializingRunner,
     preflightRunner(opts.preflightAuto ? { auto: opts.preflightAuto } : {}),
@@ -109,12 +120,33 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     kickoffRunner({ llm }),
     docsDraftRunner({ llm }),
     smeReviewRunner(),
+    sprintPlanningRunner({ llm, host: supervisor, onSettled: nudge }),
+    sprintActiveRunner({
+      llm,
+      host: supervisor,
+      ...(opts.sprintDays ? { sprintDays: opts.sprintDays } : {}),
+      onSettled: nudge,
+    }),
+    sprintReviewRunner({ llm, host: supervisor, onSettled: nudge }),
+    retroRunner({ llm, host: supervisor, onSettled: nudge }),
   );
-  const onMerged = (rt: Parameters<typeof refreshMemoryAfterMerge>[0], files: string[]) =>
-    existsSync(join(rt.project.repo_path, ".team-memory", "graph", "graph.json"))
-      ? refreshMemoryAfterMerge(rt, files, embedder).catch((e) => log(`memory refresh failed for ${rt.id}: ${e}`))
-      : undefined;
-  mergeListeners.add(onMerged);
+  // Post-merge effects run through the outbox (P9-06): git_merge / graph_refresh / notify handlers registered
+  // per project before the outbox starts; the listener hook stays for tests and extra subscribers.
+  const attachEffects = (rt: Parameters<typeof registerMergeEffects>[0]) => {
+    try {
+      registerMergeEffects(rt, { embedder });
+    } catch {
+      /* already registered (resume of an attached project) */
+    }
+  };
+  for (const rt of hub.all()) attachEffects(rt);
+  const prevCreated = opts.onProjectCreated;
+  const onProjectCreated = (id: string) => {
+    attachEffects(hub.get(id));
+    prevCreated?.(id);
+  };
+  // graph_refresh + notify now run through the outbox (registerMergeEffects); mergeListeners stay available
+  // for extra subscribers but the daemon no longer double-refreshes here.
   const ctx: DaemonContext = {
     supervisor,
     driver,
@@ -127,7 +159,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     startedAt: Date.now(),
     shutdown: () => void stopAll(),
     ...(opts.extend ? { extend: opts.extend } : {}),
-    ...(opts.onProjectCreated ? { onProjectCreated: opts.onProjectCreated } : {}),
+    onProjectCreated,
   };
   const server = serve(ctx, opts.port ?? 0);
   const info: ServiceInfo = {
@@ -158,7 +190,6 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     if (stopping) return stopping;
     stopping = (async () => {
       log("stopping");
-      mergeListeners.delete(onMerged);
       await supervisor.stopAll();
       for (const rt of hub.all()) await rt.outbox.drain();
       server.stop(true);

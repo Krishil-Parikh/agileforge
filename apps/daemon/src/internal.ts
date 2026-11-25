@@ -50,7 +50,12 @@ const Resolve = z.object({
 
 export function internalRoutes(
   r: HttpRouter,
-  ctx: { hub: ProjectHub; supervisor: WorkerSupervisor; who: (req: Request) => Who | undefined },
+  ctx: {
+    hub: ProjectHub;
+    supervisor: WorkerSupervisor;
+    who: (req: Request) => Who | undefined;
+    nudge?: (rt: import("@agileforge/orchestrator").ProjectRuntime) => void;
+  },
 ) {
   const guard = (req: Request, projectId?: string): Who | Response => {
     const w = ctx.who(req);
@@ -221,6 +226,8 @@ export function internalRoutes(
       status: body.decision as Exclude<ApprovalStatus, "pending">,
       response: body.response ?? null,
     });
+    // Approvals drive lifecycle waits (sprint_plan, debate_deadlock, sme_doc_review): re-enter the driver.
+    ctx.nudge?.(rt);
     return json(approvalView(row));
   });
 

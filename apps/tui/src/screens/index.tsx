@@ -3,15 +3,20 @@ import type { JSX } from "solid-js";
 import type { App } from "../app.ts";
 import { AgentDetail, AgentInspector, Agents } from "./Agents.tsx";
 import { Approvals } from "./Approvals.tsx";
+import { Board } from "./Board.tsx";
 import { Diffs } from "./Diffs.tsx";
 import { DocumentStudio } from "./DocumentStudio.tsx";
 import { Environment } from "./Environment.tsx";
+import { GitIntegration } from "./GitIntegration.tsx";
 import { Graph } from "./Graph.tsx";
 import { Ingestion } from "./Ingestion.tsx";
 import { Launcher } from "./Launcher.tsx";
 import { MeetingRoom } from "./MeetingRoom.tsx";
+import { Meetings } from "./Meetings.tsx";
 import { Memory } from "./Memory.tsx";
+import { MissionControl } from "./MissionControl.tsx";
 import { Placeholder } from "./Placeholder.tsx";
+import { QAScreen } from "./QAScreen.tsx";
 import { Roster } from "./Roster.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { Wizard } from "./Wizard.tsx";
@@ -30,11 +35,14 @@ const later = (title: string, why: string, hint?: string): ScreenDef => ({
 
 export const SCREENS: Record<string, ScreenDef> = {
   launcher: { title: "Launcher", render: (app) => <Launcher app={app} /> },
-  mission: later(
-    "Mission control",
-    "No sprint yet — sprint planning starts after the documents are approved.",
-    "5 Documents",
-  ),
+  mission: {
+    title: "Mission control",
+    render: (app) => <MissionControl app={app} />,
+    hints: [
+      ["j/k", "task"],
+      ["4", "board"],
+    ],
+  },
   agents: { title: "Agents", render: (app) => <Agents app={app} /> },
   agent_detail: {
     title: "Agent detail",
@@ -42,11 +50,11 @@ export const SCREENS: Record<string, ScreenDef> = {
     inspector: (app) => <AgentInspector app={app} />,
   },
   meetings: {
-    title: "Meeting room",
-    render: (app) => <MeetingRoom app={app} />,
+    title: "Standups & meetings",
+    render: (app) => <Meetings app={app} />,
     hints: [
-      ["i", "interject"],
-      ["d", "decide deadlock"],
+      ["⏎", "open room"],
+      ["t", "restart from meeting"],
     ],
   },
   meeting_room: { title: "Meeting room", render: (app) => <MeetingRoom app={app} /> },
@@ -61,7 +69,14 @@ export const SCREENS: Record<string, ScreenDef> = {
       ["↵", "approve"],
     ],
   },
-  board: later("Sprint board", "No tasks yet — sprint planning starts after docs approval.", "5 Documents"),
+  board: {
+    title: "Sprint board",
+    render: (app) => <Board app={app} />,
+    hints: [
+      ["v", "view"],
+      ["r/x/R", "retry/cancel/reassign"],
+    ],
+  },
   documents: {
     title: "Document studio",
     render: (app) => <DocumentStudio app={app} />,
@@ -80,8 +95,16 @@ export const SCREENS: Record<string, ScreenDef> = {
       ["a", "by agent"],
     ],
   },
-  git: later("Git & integration", "The integrated branch is created during ingestion."),
-  qa: later("QA & verification", "QA runs start once the first task requests a merge."),
+  git: {
+    title: "Git & integration",
+    render: (app) => <GitIntegration app={app} />,
+    hints: [["r", "refresh"]],
+  },
+  qa: {
+    title: "QA & verification",
+    render: (app) => <QAScreen app={app} />,
+    hints: [["j/k", "run"]],
+  },
   memory: { title: "Memory", render: (app) => <Memory app={app} /> },
   graph: { title: "Knowledge graph", render: (app) => <Graph app={app} /> },
   ingestion: { title: "Ingestion", render: (app) => <Ingestion app={app} /> },

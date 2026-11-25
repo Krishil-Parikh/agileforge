@@ -6,6 +6,7 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 |---|---|---|---|---|---|
 | vendor/dsh-superagent/src/app/effects.ts | deepseek-ai/dsh-superagent-prototype | 8c32a9dc5d | src/app/effects.ts | MIT | none |
 | vendor/dsh-superagent/src/app/outbox.ts | deepseek-ai/dsh-superagent-prototype | 8c32a9dc5d | src/app/outbox.ts | MIT | none |
+| vendor/dsh-superagent/src/core/stage.ts | deepseek-ai/dsh-superagent-prototype | 8c32a9dc5d | src/core/stage.ts | MIT | none (verbatim copy; its `./model.ts` helpers are re-implemented in the adapted `packages/scheduler/src/stages.ts`) |
 | vendor/opencode/packages/server/src/event-feed.ts | anomalyco/opencode | 7f513b15b7 | packages/server/src/event-feed.ts | MIT | none |
 | vendor/pi/ai/ | earendil-works/pi | 780bf31fca | packages/ai (src, package.json, README) | MIT | none |
 | vendor/pi/schema/ | earendil-works/pi | 780bf31fca | packages/schema (src, package.json) | MIT | none |

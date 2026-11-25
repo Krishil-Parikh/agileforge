@@ -38,6 +38,8 @@ export function shellArgv(command: string): string[] {
   return ["/bin/sh", "-c", command];
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /** Kills a process and its children (Windows: taskkill /T; POSIX: process group via negative pid). */
 export function killTree(pid: number | undefined, signal: "SIGTERM" | "SIGKILL" = "SIGTERM"): void {
   if (!pid) return;
@@ -73,32 +75,46 @@ export class NoneSandbox implements Sandbox {
       ...(process.platform === "win32" ? {} : { detached: true }),
     });
     let timedOut = false;
+    let killed = false;
     const timer = opts.timeoutMs
       ? setTimeout(() => {
           timedOut = true;
+          killed = true;
           killTree(proc.pid, "SIGKILL");
         }, opts.timeoutMs)
       : undefined;
-    const onAbort = () => killTree(proc.pid, "SIGTERM");
+    const onAbort = () => {
+      killed = true;
+      killTree(proc.pid, "SIGTERM");
+    };
     opts.signal?.addEventListener("abort", onAbort);
-    const collect = async (s: ReadableStream<Uint8Array>, name: "stdout" | "stderr") => {
+    const acc = { stdout: "", stderr: "" };
+    const collect = async (s: ReadableStream<Uint8Array>, key: "stdout" | "stderr") => {
       const dec = new TextDecoder();
-      let out = "";
       for await (const chunk of s) {
         const t = dec.decode(chunk, { stream: true });
-        out += t;
-        opts.onOutput?.(t, name);
+        acc[key] += t;
+        opts.onOutput?.(t, key);
       }
-      return out;
     };
+    const drains = [collect(proc.stdout, "stdout"), collect(proc.stderr, "stderr")];
     const exited = (async (): Promise<ShellResult> => {
-      const [stdout, stderr] = await Promise.all([collect(proc.stdout, "stdout"), collect(proc.stderr, "stderr")]);
       const exitCode = await proc.exited;
       if (timer) clearTimeout(timer);
       opts.signal?.removeEventListener("abort", onAbort);
-      return { exitCode, stdout, stderr, timedOut, durationMs: Date.now() - started };
+      // After a kill an orphaned grandchild (MSYS sleep.exe) can keep the pipes open — bounded drain.
+      if (killed) await Promise.race([Promise.allSettled(drains), sleep(300)]);
+      else await Promise.allSettled(drains);
+      return { exitCode, stdout: acc.stdout, stderr: acc.stderr, timedOut, durationMs: Date.now() - started };
     })();
-    return { pid: proc.pid, exited, kill: (sig = "SIGTERM") => killTree(proc.pid, sig) };
+    return {
+      pid: proc.pid,
+      exited,
+      kill: (sig = "SIGTERM") => {
+        killed = true;
+        killTree(proc.pid, sig);
+      },
+    };
   }
 
   run(command: string, opts: ShellRunOptions): Promise<ShellResult> {

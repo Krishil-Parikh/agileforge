@@ -127,6 +127,8 @@ export async function runSingleTask(
       });
     });
     setStage(rt, card.id, "working");
+    // Workers run the developer *execution* profile (write/test/commit) for their lane; the role persona
+    // (qa review, architect) is expressed through the task prompt and mode, not by swapping the tool profile.
     const worker = await host.ensureWorker(rt, agentId, { profile: "developer", displayName: agentId });
     const outcome = await sendTask({
       url: worker.url,

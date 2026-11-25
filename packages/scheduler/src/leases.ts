@@ -1,35 +1,18 @@
 // Path leases (plan P10-01; TA §16.5): a task may write only inside its granted lease globs; leases are
 // exclusive per path pattern, expire after 30 minutes and are renewed on activity. Conflicting requests do
 // NOT queue — the requester gets the holder's identity and a heads-up message is sent to the holder
-// ("release it or let it go stale"). Overlap between globs is conservative: a match either way is a clash.
-
-import { newId } from "@agileforge/shared";
+// ("release it or let it go stale"). Overlap semantics live in @agileforge/shared/glob — one engine for
+// leases, contract checks and the parallel gate.
+import { globCovers, globsClash, newId } from "@agileforge/shared";
 import type { LeaseRow, Store } from "@agileforge/store";
 
 export const LEASE_TTL_MS = 30 * 60_000;
 
 const LEAF_GLOBS = ["src", "test", "docs", "api", "web", "db", "infra", "scripts", "qa"];
 
-/** Glob → anchored regex (** spans segments and matches the directory itself; * is in-segment). */
-function toRe(g: string): RegExp {
-  const trailing = g.endsWith("/**");
-  const core = (trailing ? g.slice(0, -3) : g).replace(/^\.\//, "").replace(/\/+$/, "");
-  const rx = core
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*\*/g, "\u0000")
-    .replace(/\*/g, "[^/]*")
-    .replace(/\u0000/g, ".*");
-  return new RegExp(`^${rx}${trailing ? "(?:/.*)?" : ""}$`);
-}
-
-/** Concrete-path coverage by a glob pattern. */
-export const covers = (pattern: string, path: string): boolean => toRe(pattern).test(path);
-
-/** Glob-vs-glob clash: each pattern tested as a string against the other's regex; equal patterns clash. */
-export function globsClash(a: string, b: string): boolean {
-  if (a === b) return true;
-  return toRe(a).test(b) || toRe(b).test(a);
-}
+/** Concrete-path coverage by a glob pattern (re-exported for lease consumers). */
+export const covers = globCovers;
+export { globsClash };
 
 export interface GrantResult {
   granted: string[];

@@ -1,4 +1,5 @@
 export * from "./format.ts";
+export * from "./glob.ts";
 export * from "./ids.ts";
 export * from "./redact.ts";
 export * from "./result.ts";

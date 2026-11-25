@@ -46,6 +46,15 @@ export const PACKAGE_NAME = "@agileforge/orchestrator";
 export { ceremony, clearCeremonyCache, meetingMode, renderTemplate } from "./ceremony.ts";
 export * from "./complexity.ts";
 export {
+  acceptContract,
+  checkContract,
+  contractPath,
+  NEGOTIATION_ROUNDS,
+  proposeContract,
+  rejectContract,
+  type SyncDeps,
+} from "./contract-sync.ts";
+export {
   type DocsPhaseOptions,
   docsDraftRunner,
   docsFs,

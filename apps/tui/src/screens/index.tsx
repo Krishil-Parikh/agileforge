@@ -16,6 +16,7 @@ import { Meetings } from "./Meetings.tsx";
 import { Memory } from "./Memory.tsx";
 import { MissionControl } from "./MissionControl.tsx";
 import { Placeholder } from "./Placeholder.tsx";
+import { QAScreen } from "./QAScreen.tsx";
 import { Roster } from "./Roster.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { Wizard } from "./Wizard.tsx";
@@ -99,7 +100,11 @@ export const SCREENS: Record<string, ScreenDef> = {
     render: (app) => <GitIntegration app={app} />,
     hints: [["r", "refresh"]],
   },
-  qa: later("QA & verification", "QA runs start once the first task requests a merge."),
+  qa: {
+    title: "QA & verification",
+    render: (app) => <QAScreen app={app} />,
+    hints: [["j/k", "run"]],
+  },
   memory: { title: "Memory", render: (app) => <Memory app={app} /> },
   graph: { title: "Knowledge graph", render: (app) => <Graph app={app} /> },
   ingestion: { title: "Ingestion", render: (app) => <Ingestion app={app} /> },

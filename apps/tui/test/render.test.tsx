@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { DaemonClient } from "@agileforge/events";
+import type { AnyEvent, DaemonClient } from "@agileforge/events";
 import { testRender } from "@opentui/solid";
 import { createApp } from "../src/app.ts";
 import { AppShell, layoutFor } from "../src/layout/AppShell.tsx";
@@ -10,6 +10,7 @@ import { Launcher } from "../src/screens/Launcher.tsx";
 import { MeetingRoom } from "../src/screens/MeetingRoom.tsx";
 import { checkpointFor, checkpointKindFor, Meetings } from "../src/screens/Meetings.tsx";
 import { MissionControl } from "../src/screens/MissionControl.tsx";
+import { QAScreen } from "../src/screens/QAScreen.tsx";
 import { Roster } from "../src/screens/Roster.tsx";
 
 const api = {
@@ -776,4 +777,90 @@ test("git & integration: behind glyphs, rebase hints and the screen frame", asyn
   expect(frame).toContain("▸▸");
   expect(frame).toContain("rebase 2 behind");
   expect(frame).toContain("T-005: api/orders.ts");
+});
+
+test("qa screen: folds runs, failures and flaky marks; frame lists them", async () => {
+  const { foldQa } = await import("../src/screens/QAScreen.tsx");
+  const evs = [
+    { type: "qa.run_started", seq: 1, taskId: "T-2", payload: { runId: "qa-1", target: "af/qa/candidate-0001-T-2" } },
+    { type: "qa.test_result", seq: 2, taskId: "T-2", payload: { runId: "qa-1", testId: "a > ok", status: "passed" } },
+    {
+      type: "qa.test_result",
+      seq: 3,
+      taskId: "T-2",
+      payload: { runId: "qa-1", testId: "a > boom", status: "failed", message: "expected 1" },
+    },
+    {
+      type: "qa.test_result",
+      seq: 4,
+      taskId: "T-2",
+      payload: {
+        runId: "qa-1",
+        testId: "a > timing",
+        status: "passed",
+        message: "flaky: failed then passed on re-run",
+      },
+    },
+    {
+      type: "qa.run_completed",
+      seq: 5,
+      taskId: "T-2",
+      payload: { runId: "qa-1", target: "af/qa/candidate-0001-T-2", passed: 2, failed: 1, durationMs: 812 },
+    },
+  ] as unknown as AnyEvent[];
+  const fold = foldQa(evs);
+  expect(fold.runs[0]).toMatchObject({ runId: "qa-1", passed: 2, failed: 1, durationMs: 812 });
+  expect(fold.failures["qa-1"]![0]).toContain("a > boom");
+  expect(fold.flaky).toEqual(["a > timing"]);
+
+  const qaApi = {
+    endpoint: { url: "http://127.0.0.1:1", token: "t" },
+    get: async (path: string) => {
+      if (path.endsWith("/state"))
+        return {
+          project: {
+            id: "p1",
+            name: "demo",
+            phase: "sprint_active",
+            badge: "RUNNING",
+            paused: false,
+            lastActivity: 1,
+            spentUsd: 1,
+            budgetUsd: 40,
+            needsRecovery: false,
+            pendingApprovals: 0,
+            complexityScore: 4,
+            problemStatement: "",
+            repoPath: "/x",
+            sourceType: "greenfield",
+            timelineId: "t1",
+            degradedModes: [],
+            integratedSha: null,
+            sprint: null,
+          },
+          agents: [],
+          tasks: [],
+          approvals: [],
+          checkpoints: [],
+          lastSeq: 0,
+        };
+      return {};
+    },
+    post: async () => ({}),
+    follow: (_id: string, _after: number, onEvent: (e: unknown) => void) => {
+      for (const e of evs) onEvent({ ...e, projectId: "p1", timelineId: "t1" });
+      return Promise.resolve();
+    },
+  } as unknown as DaemonClient;
+  const app = createApp(qaApi, () => {});
+  await app.openProject("p1");
+  const t = await testRender(() => <QAScreen app={app} />, { width: 160, height: 30 });
+  await Bun.sleep(40);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).toContain("candidate-0001-T-2");
+  expect(frame).toContain("a > boom");
+  expect(frame).toContain("flaky (1)");
+  expect(frame).toContain("a > timing");
 });

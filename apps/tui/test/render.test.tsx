@@ -6,6 +6,7 @@ import { AppShell, layoutFor } from "../src/layout/AppShell.tsx";
 import { DocumentStudio } from "../src/screens/DocumentStudio.tsx";
 import { Launcher } from "../src/screens/Launcher.tsx";
 import { MeetingRoom } from "../src/screens/MeetingRoom.tsx";
+import { MissionControl } from "../src/screens/MissionControl.tsx";
 import { Roster } from "../src/screens/Roster.tsx";
 
 const api = {
@@ -381,4 +382,119 @@ test("document studio: rows, section targeting, ticks, and the frame", async () 
   expect(frame).toContain("v3");
   expect(frame).toContain("APPROVED");
   expect(frame).toContain("1/1 ✓");
+});
+
+test("DagView layers cells by dependency depth", async () => {
+  const { dagColumns, dagCell, dagLines } = await import("../src/components/DagView.ts");
+  const nodes = [
+    { id: "T-001", title: "schema", dependsOn: [], stage: "done" },
+    { id: "T-002", title: "api", dependsOn: ["T-001"], stage: "working" },
+    { id: "T-003", title: "ui", dependsOn: ["T-001"], stage: "working_queued" },
+    { id: "T-004", title: "e2e", dependsOn: ["T-002", "T-003"], stage: "blocked" },
+  ];
+  expect(dagColumns(nodes).map((c) => c.map((x) => x.id))).toEqual([["T-001"], ["T-002", "T-003"], ["T-004"]]);
+  expect(dagCell(nodes[0]!)).toBe("T-001 ✓ schema");
+  const lines = dagLines(nodes);
+  expect(lines[0]).toContain("T-001 ✓");
+  expect(lines[0]).toContain("T-002 ▶");
+  expect(lines[1]).toContain("T-003 ○");
+  expect(lines.length).toBe(2);
+});
+
+test("mission control renders tiles, team, DAG rows and the inspector", async () => {
+  const missionApi = {
+    endpoint: { url: "http://127.0.0.1:1", token: "t" },
+    get: async (path: string) => {
+      if (path.endsWith("/state"))
+        return {
+          project: {
+            id: "p1",
+            name: "demo",
+            phase: "sprint_active",
+            badge: "RUNNING",
+            paused: false,
+            lastActivity: 1,
+            spentUsd: 2.5,
+            budgetUsd: 40,
+            needsRecovery: false,
+            pendingApprovals: 1,
+            complexityScore: 5,
+            problemStatement: "",
+            repoPath: "/x",
+            sourceType: "greenfield",
+            timelineId: "t1",
+            degradedModes: [],
+            integratedSha: null,
+            sprint: { id: "spr-01", number: 1, goal: "orders", status: "active" },
+          },
+          agents: [
+            {
+              id: "dev-fs-01",
+              role: "developer",
+              displayName: "Dev",
+              lane: "backend",
+              mode: "development",
+              status: "working",
+              modelProfile: "dev",
+              skills: [],
+              taskId: null,
+              worktreePath: null,
+              doing: "T-002",
+              contextPct: 0,
+              tokensIn: 100,
+              tokensCached: 0,
+              tokensOut: 50,
+              costUsd: 0.1,
+            },
+          ],
+          tasks: [
+            {
+              id: "T-001",
+              title: "schema",
+              lane: "backend",
+              stage: "done",
+              sprintId: "spr-01",
+              assignedAgentId: "dev-fs-01",
+              branch: "af/T-001",
+              mergeSha: "a",
+              attempts: 1,
+              dependsOn: [],
+              spec: { acceptance: ["migration applies"] },
+            },
+            {
+              id: "T-002",
+              title: "create order api",
+              lane: "backend",
+              stage: "working",
+              sprintId: "spr-01",
+              assignedAgentId: "dev-fs-01",
+              branch: "af/T-002",
+              mergeSha: null,
+              attempts: 1,
+              dependsOn: ["T-001"],
+              spec: { acceptance: ["POST /orders 201"] },
+            },
+          ],
+          approvals: [],
+          checkpoints: [],
+          lastSeq: 9,
+        };
+      return {};
+    },
+    post: async () => ({}),
+    follow: () => Promise.resolve(),
+  } as unknown as DaemonClient;
+  const app = createApp(missionApi, () => {});
+  await app.openProject("p1");
+  const t = await testRender(() => <MissionControl app={app} />, { width: 170, height: 40 });
+  await Bun.sleep(30);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).toContain("1/2 done");
+  expect(frame).toContain("T-001 ✓ schema");
+  expect(frame).toContain("T-002 ▶ create order api");
+  expect(frame).toContain("dev-fs-01");
+  expect(frame).toContain("migration applies");
+  expect(frame).toContain("Inspector");
 });

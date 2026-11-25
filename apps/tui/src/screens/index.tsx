@@ -11,6 +11,7 @@ import { Ingestion } from "./Ingestion.tsx";
 import { Launcher } from "./Launcher.tsx";
 import { MeetingRoom } from "./MeetingRoom.tsx";
 import { Memory } from "./Memory.tsx";
+import { MissionControl } from "./MissionControl.tsx";
 import { Placeholder } from "./Placeholder.tsx";
 import { Roster } from "./Roster.tsx";
 import { Timeline } from "./Timeline.tsx";
@@ -30,11 +31,14 @@ const later = (title: string, why: string, hint?: string): ScreenDef => ({
 
 export const SCREENS: Record<string, ScreenDef> = {
   launcher: { title: "Launcher", render: (app) => <Launcher app={app} /> },
-  mission: later(
-    "Mission control",
-    "No sprint yet — sprint planning starts after the documents are approved.",
-    "5 Documents",
-  ),
+  mission: {
+    title: "Mission control",
+    render: (app) => <MissionControl app={app} />,
+    hints: [
+      ["j/k", "task"],
+      ["4", "board"],
+    ],
+  },
   agents: { title: "Agents", render: (app) => <Agents app={app} /> },
   agent_detail: {
     title: "Agent detail",

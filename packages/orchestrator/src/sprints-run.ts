@@ -150,11 +150,23 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
       );
       const state = new Map(allCards.map((x) => [x.row.id, x.row.stage as never]));
       const running = tasks.filter((x) => ["working", "merging", "qa_testing"].includes(x.row.stage)).length;
-      const fresh = parallelBatch(dag, readySet(dag, state)).filter(
+      // The parallel gate (§16.3): DAG-ready tasks with disjoint paths AND agreed shared contracts start;
+      // the human's reserved slot lets one human-flagged task exceed maxParallel (never queue behind agents).
+      const { ContractLedger } = await import("@agileforge/contracts");
+      const ledger = new ContractLedger(rt.store);
+      const contractState = (id: string): Record<string, string> => {
+        const card = allCards.find((x) => x.row.id === id)?.card;
+        const out: Record<string, string> = {};
+        for (const name of card?.contracts ?? []) out[name] = ledger.isAgreed(rt.id, name) ? "agreed" : "proposed";
+        return out;
+      };
+      const humanReserved = tasks.some((x) => x.card.acceptance.some((a) => a.startsWith("human:")));
+      const fresh = parallelBatch(dag, readySet(dag, state), contractState).filter(
         (id) => sprintIds.has(id) && !mine.has(id) && state.get(id) === "working_queued",
       );
+      const cap = Math.max(0, maxParallel - running) + (humanReserved && running >= maxParallel ? 1 : 0);
       let seatN = 0;
-      for (const id of fresh.slice(0, Math.max(0, maxParallel - running))) {
+      for (const id of fresh.slice(0, cap)) {
         const entry = tasks.find((x) => x.row.id === id)!;
         const agentId = entry.card.lane === "qa" ? "qa-01" : seatFor(proposal, seatN++);
         mine.add(id);

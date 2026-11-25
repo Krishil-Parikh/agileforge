@@ -3,6 +3,7 @@ import type { DaemonClient } from "@agileforge/events";
 import { testRender } from "@opentui/solid";
 import { createApp } from "../src/app.ts";
 import { AppShell, layoutFor } from "../src/layout/AppShell.tsx";
+import { Board } from "../src/screens/Board.tsx";
 import { DocumentStudio } from "../src/screens/DocumentStudio.tsx";
 import { Launcher } from "../src/screens/Launcher.tsx";
 import { MeetingRoom } from "../src/screens/MeetingRoom.tsx";
@@ -497,4 +498,125 @@ test("mission control renders tiles, team, DAG rows and the inspector", async ()
   expect(frame).toContain("dev-fs-01");
   expect(frame).toContain("migration applies");
   expect(frame).toContain("Inspector");
+});
+
+test("sprint board: kanban columns, view cycle, and task actions", async () => {
+  const boardApi = {
+    endpoint: { url: "http://127.0.0.1:1", token: "t" },
+    get: async (path: string) => {
+      if (path.endsWith("/tasks"))
+        return {
+          sprintId: "spr-01",
+          queue: { current: null, queue: [] },
+          tasks: [
+            {
+              id: "T-001",
+              title: "schema",
+              lane: "backend",
+              stage: "done",
+              sprintId: "spr-01",
+              assignedAgentId: "dev-1",
+              branch: "af/T-001",
+              mergeSha: "a",
+              attempts: 1,
+              dependsOn: [],
+              spec: {},
+            },
+            {
+              id: "T-002",
+              title: "api",
+              lane: "backend",
+              stage: "working",
+              sprintId: "spr-01",
+              assignedAgentId: "dev-1",
+              branch: "af/T-002",
+              mergeSha: null,
+              attempts: 1,
+              dependsOn: ["T-001"],
+              spec: {},
+            },
+            {
+              id: "T-003",
+              title: "ui",
+              lane: "frontend",
+              stage: "blocked",
+              sprintId: "spr-01",
+              assignedAgentId: null,
+              branch: null,
+              mergeSha: null,
+              attempts: 2,
+              dependsOn: [],
+              spec: {},
+            },
+          ],
+        };
+      if (path.endsWith("/state"))
+        return {
+          project: {
+            id: "p1",
+            name: "demo",
+            phase: "sprint_active",
+            badge: "RUNNING",
+            paused: false,
+            lastActivity: 1,
+            spentUsd: 1,
+            budgetUsd: 40,
+            needsRecovery: false,
+            pendingApprovals: 0,
+            complexityScore: 4,
+            problemStatement: "",
+            repoPath: "/x",
+            sourceType: "greenfield",
+            timelineId: "t1",
+            degradedModes: [],
+            integratedSha: null,
+            sprint: null,
+          },
+          agents: [
+            {
+              id: "dev-1",
+              role: "developer",
+              displayName: "D1",
+              lane: "backend",
+              mode: "development",
+              status: "working",
+              modelProfile: "dev",
+              skills: [],
+              taskId: "T-002",
+              worktreePath: null,
+              doing: "x",
+              contextPct: 0,
+              tokensIn: 0,
+              tokensCached: 0,
+              tokensOut: 0,
+              costUsd: 0,
+            },
+          ],
+          tasks: [],
+          approvals: [],
+          checkpoints: [],
+          lastSeq: 3,
+        };
+      return {};
+    },
+    post: async (_path: string, body: unknown) => {
+      posted.push(body);
+      return { ok: true };
+    },
+    follow: () => Promise.resolve(),
+  } as unknown as DaemonClient;
+  const posted: unknown[] = [];
+  const app = createApp(boardApi, () => {});
+  await app.openProject("p1");
+  const t = await testRender(() => <Board app={app} />, { width: 170, height: 40 });
+  await Bun.sleep(40);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).toContain("kanban");
+  expect(frame).toContain("T-002 api");
+  expect(frame).toContain("blocked (1)");
+  expect(frame).toContain("working (1)");
+  expect(frame).toContain("T-001 schema");
+  expect(frame).toContain("R reassign");
 });

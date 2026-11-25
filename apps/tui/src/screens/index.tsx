@@ -3,6 +3,7 @@ import type { JSX } from "solid-js";
 import type { App } from "../app.ts";
 import { AgentDetail, AgentInspector, Agents } from "./Agents.tsx";
 import { Approvals } from "./Approvals.tsx";
+import { Board } from "./Board.tsx";
 import { Diffs } from "./Diffs.tsx";
 import { DocumentStudio } from "./DocumentStudio.tsx";
 import { Environment } from "./Environment.tsx";
@@ -65,7 +66,14 @@ export const SCREENS: Record<string, ScreenDef> = {
       ["↵", "approve"],
     ],
   },
-  board: later("Sprint board", "No tasks yet — sprint planning starts after docs approval.", "5 Documents"),
+  board: {
+    title: "Sprint board",
+    render: (app) => <Board app={app} />,
+    hints: [
+      ["v", "view"],
+      ["r/x/R", "retry/cancel/reassign"],
+    ],
+  },
   documents: {
     title: "Document studio",
     render: (app) => <DocumentStudio app={app} />,

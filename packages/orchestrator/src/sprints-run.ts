@@ -299,6 +299,7 @@ export function retroRunner(deps: SprintRunDeps): PhaseRunner {
           s: sprint.id,
         }),
       );
+      await takeCheckpoint(rt, "sprint_retro_complete", `Retro sprint ${sprint.number}`).catch(() => undefined);
       const open = rt.repos.tasks.where({ project_id: rt.id }).filter((x) => !["done", "canceled"].includes(x.stage));
       clearDegradedMode(rt, "retro_noted"); // keeps the helper honest: no-op unless the mode exists
       return {

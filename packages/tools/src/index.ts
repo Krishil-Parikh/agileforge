@@ -1,3 +1,4 @@
+export { contractAcceptTool, contractCheckTool, contractProposeTool, contractTools } from "./contracts.ts";
 export { unifiedDiff } from "./diff.ts";
 export { applyHashline, fileTag, hashlineTool, numbered, parseHashline } from "./edit/hashline.ts";
 export { applyEdits, editTool, normalizeForFuzzyMatch } from "./edit/replace.ts";

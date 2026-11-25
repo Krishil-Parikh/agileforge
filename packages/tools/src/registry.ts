@@ -1,4 +1,5 @@
 // Tools are registered per role, never all at once (TA §9.3).
+import { contractTools } from "./contracts.ts";
 import { hashlineTool } from "./edit/hashline.ts";
 import { editTool } from "./edit/replace.ts";
 import { globTool, grepTool, listTool, readTool, writeTool } from "./fs.ts";
@@ -22,6 +23,7 @@ const BASE: Tool[] = [
   gitDiffTool,
   gitCommitTool,
   runTestsTool,
+  ...contractTools,
 ];
 
 export class ToolRegistry {

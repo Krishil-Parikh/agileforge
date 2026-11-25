@@ -7,6 +7,7 @@ import { Board } from "./Board.tsx";
 import { Diffs } from "./Diffs.tsx";
 import { DocumentStudio } from "./DocumentStudio.tsx";
 import { Environment } from "./Environment.tsx";
+import { GitIntegration } from "./GitIntegration.tsx";
 import { Graph } from "./Graph.tsx";
 import { Ingestion } from "./Ingestion.tsx";
 import { Launcher } from "./Launcher.tsx";
@@ -93,7 +94,11 @@ export const SCREENS: Record<string, ScreenDef> = {
       ["a", "by agent"],
     ],
   },
-  git: later("Git & integration", "The integrated branch is created during ingestion."),
+  git: {
+    title: "Git & integration",
+    render: (app) => <GitIntegration app={app} />,
+    hints: [["r", "refresh"]],
+  },
   qa: later("QA & verification", "QA runs start once the first task requests a merge."),
   memory: { title: "Memory", render: (app) => <Memory app={app} /> },
   graph: { title: "Knowledge graph", render: (app) => <Graph app={app} /> },

@@ -5,6 +5,7 @@ import { createApp } from "../src/app.ts";
 import { AppShell, layoutFor } from "../src/layout/AppShell.tsx";
 import { Board } from "../src/screens/Board.tsx";
 import { DocumentStudio } from "../src/screens/DocumentStudio.tsx";
+import { GitIntegration } from "../src/screens/GitIntegration.tsx";
 import { Launcher } from "../src/screens/Launcher.tsx";
 import { MeetingRoom } from "../src/screens/MeetingRoom.tsx";
 import { checkpointFor, checkpointKindFor, Meetings } from "../src/screens/Meetings.tsx";
@@ -698,4 +699,81 @@ test("meetings screen: kind mapping, checkpoint pick, and the ceremony list fram
   expect(frame).toContain("◇ standup-1-1");
   expect(frame).toContain("Standup — sprint 1");
   expect(frame).toContain("restart here");
+});
+
+test("git & integration: behind glyphs, rebase hints and the screen frame", async () => {
+  const { behindGlyphs, rebaseHint } = await import("../src/screens/GitIntegration.tsx");
+  expect(behindGlyphs(0)).toBe("");
+  expect(behindGlyphs(3)).toBe("▸▸▸");
+  expect(behindGlyphs(9)).toBe("▸▸▸▸▸▸+3");
+  expect(rebaseHint({ behind: 0, ahead: 2 })).toBe("up to date");
+  expect(rebaseHint({ behind: 2, ahead: 0 })).toBe("fast-forwardable");
+  expect(rebaseHint({ behind: 2, ahead: 1 })).toBe("rebase 2 behind");
+
+  const gitApi = {
+    endpoint: { url: "http://127.0.0.1:1", token: "t" },
+    get: async (path: string) => {
+      if (path.endsWith("/git"))
+        return {
+          integratedSha: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+          worktrees: [
+            { agent: "dev-1", branch: "af/T-002-orders", path: "/x/wt/dev-1", ahead: 3, behind: 2 },
+            { agent: "dev-2", branch: "af/T-003-ui", path: "/x/wt/dev-2", ahead: 1, behind: 0 },
+          ],
+          behindCount: 1,
+          queue: {
+            current: { taskId: "T-002", branch: "af/T-002-orders", attempts: 1 },
+            queue: [{ taskId: "T-004", agentId: "dev-2", position: 1 }],
+          },
+          conflicts: [{ taskId: "T-005", files: ["api/orders.ts"] }],
+          shadowRefs: 4,
+        };
+      if (path.endsWith("/state"))
+        return {
+          project: {
+            id: "p1",
+            name: "demo",
+            phase: "sprint_active",
+            badge: "RUNNING",
+            paused: false,
+            lastActivity: 1,
+            spentUsd: 1,
+            budgetUsd: 40,
+            needsRecovery: false,
+            pendingApprovals: 0,
+            complexityScore: 4,
+            problemStatement: "",
+            repoPath: "/x",
+            sourceType: "greenfield",
+            timelineId: "t1",
+            degradedModes: [],
+            integratedSha: null,
+            sprint: null,
+          },
+          agents: [],
+          tasks: [],
+          approvals: [],
+          checkpoints: [],
+          lastSeq: 2,
+        };
+      return {};
+    },
+    post: async () => ({}),
+    follow: () => Promise.resolve(),
+  } as unknown as DaemonClient;
+  const app = createApp(gitApi, () => {});
+  await app.openProject("p1");
+  const t = await testRender(() => <GitIntegration app={app} />, { width: 170, height: 36 });
+  await Bun.sleep(40);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).toContain("a1b2c3d4e5");
+  expect(frame).toContain("behind: 1");
+  expect(frame).toContain("shadow refs:");
+  expect(frame).toContain("T-002 (in 1 attempt)");
+  expect(frame).toContain("1. T-004 (dev-2)");
+  expect(frame).toContain("▸▸");
+  expect(frame).toContain("rebase 2 behind");
+  expect(frame).toContain("T-005: api/orders.ts");
 });

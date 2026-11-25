@@ -127,11 +127,16 @@ export function sprintPlanningRunner(deps: SprintDeps): PhaseRunner {
         }
         const roster = readProjectInput<TeamProposal | null>(rt, "team_proposal", null);
         const developers = roster?.roster.developers ?? 1;
+        const rows = rt.repos.tasks.where({ project_id: rt.id });
+        const done = rows.filter((x) => ["done", "canceled"].includes(x.stage)).map((x) => x.id);
+        const carried = rows.filter((x) => !["done", "canceled"].includes(x.stage)).map((x) => x.id);
         const next = planSprint({
           sprint: number,
           tasks: backlog.epics ? flattenTasks(backlog) : [],
           developers,
           history: sprintHistory(rt),
+          done,
+          ...(carried.length ? { carried } : {}),
         });
         writeProjectInput(rt, "sprint_plan", next);
         requestApproval(rt, {
@@ -208,7 +213,7 @@ export function sprintPlanningRunner(deps: SprintDeps): PhaseRunner {
         writeFileSync(planPath, renderPlanMd(plan, titles), "utf8");
       }
 
-      writeProjectInput(rt, "sprint_plan", { ...plan, sprintId });
+      writeProjectInput(rt, "sprint_plan", null); // consumed; the next pass re-proposes for the next number
       return { next: "sprint_active", detail: `sprint ${number} approved: ${plan.taskIds.length} tasks` };
     },
   };

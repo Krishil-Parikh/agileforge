@@ -107,7 +107,11 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     return r.message.content.map((p) => (p.type === "text" ? p.text : "")).join("");
   };
   const nudge = (rt: Parameters<LifecycleDriver["advance"]>[0]) =>
-    void queueMicrotask(() => driver.advance(rt).catch(() => undefined));
+    void queueMicrotask(() =>
+      driver
+        .advance(rt)
+        .catch((e) => log(`lifecycle nudge ${rt.id}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`)),
+    );
   const driver = new LifecycleDriver().register(
     initializingRunner,
     preflightRunner(opts.preflightAuto ? { auto: opts.preflightAuto } : {}),

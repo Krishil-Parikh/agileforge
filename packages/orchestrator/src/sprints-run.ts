@@ -1,12 +1,14 @@
-// SprintActive / SprintReview / Retro phase runners (plan P9-12; TA §16.3, §16.7). SprintActive: QA-first
-// acceptance tasks (one per uncovered REQ), dispatch of ready tasks within the scheduler batch (§16.2/16.3),
-// standup ceremony on the k-merges/t-minutes rule (§16.7) with the standup_complete checkpoint, and exit on
-// all-done or timebox. SprintReview: demo/verdict ceremony → review.md. Retro: ceremony → retro.md + team
+// SprintActive / SprintReview / Retro phase runners (plan P9-12; TA Â§16.3, Â§16.7). SprintActive: QA-first
+// acceptance tasks (one per uncovered REQ), dispatch of ready tasks within the scheduler batch (Â§16.2/16.3),
+// standup ceremony on the k-merges/t-minutes rule (Â§16.7) with the standup_complete checkpoint, and exit on
+// all-done or timebox. SprintReview: demo/verdict ceremony â†’ review.md. Retro: ceremony â†’ retro.md + team
 // agreements (fed to prompts via project_inputs) + backlog grooming note, then next sprint or verification.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   agreementsPrompt,
+  type Backlog,
+  flattenTasks,
   Meeting,
   type Retro,
   RetroRound,
@@ -25,7 +27,7 @@ import { docsFs } from "./docs-phase.ts";
 import type { ProjectRuntime } from "./hub.ts";
 import { RuntimeMeetingHost, seatParticipant } from "./kickoff.ts";
 import type { PhaseOutcome, PhaseRunner } from "./lifecycle.ts";
-import { clearDegradedMode, degradedModes } from "./preflight.ts";
+import { degradedModes } from "./preflight.ts";
 import { type AgentHost, runSingleTask, setStage } from "./single-task.ts";
 import { sprintHistory } from "./sprints.ts";
 import { parseTaskCard, taskCardYaml } from "./task-card.ts";
@@ -79,14 +81,13 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
         .where({ project_id: rt.id, sprint_id: sprint.id })
         .map((row) => ({ row, card: safeCard(row.spec_yaml, row.id, row.title, row.lane) }));
 
-      // Exit conditions first: everything settled, or the timebox (§16.7 review trigger).
+      // Exit conditions first: everything settled, or the timebox (Â§16.7 review trigger).
       const isSettled = (s: string) => s === "done" || s === "canceled";
       const allDone = tasks.length > 0 && tasks.every((x) => isSettled(x.row.stage));
       const days = deps.sprintDays ?? 3;
       const timebox = Date.now() - (sprint.started_at ?? Date.now()) > days * 86_400_000;
       if (allDone || timebox) {
         rt.tx(() => rt.store.run("UPDATE sprints SET status='review' WHERE id=$s", { s: sprint.id }));
-        for (const id of mine) void id;
         mine.clear();
         return { next: "sprint_review", detail: allDone ? "all tasks settled" : "timebox reached" };
       }
@@ -99,12 +100,14 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
         const num = req.replace(/\D/g, "").padStart(3, "0");
         const id = `T-9${num.slice(1)}`;
         if (rt.repos.tasks.get(id)) continue;
+        // After the implementing dev task (green on merge; strict red-first acceptance is P11's verifier).
+        const owner = tasks.find((x) => x.card.lane !== "qa" && x.card.req_ids.includes(req));
         const card = {
           id,
           title: `Acceptance tests for ${req}`,
           req_ids: [req],
           lane: "qa" as const,
-          depends_on: [],
+          depends_on: owner ? [owner.row.id] : [],
           contracts: [],
           allowed_paths: ["qa/acceptance/**"],
           acceptance: [`${req} covered by named tests in qa/acceptance/`],
@@ -130,20 +133,25 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
         tasks = [...tasks, { row: rt.repos.tasks.require(id), card }];
       }
 
-      // Dispatch within the scheduler's parallel batch, capped by the roster.
+      // Dispatch within the scheduler's parallel batch, capped by the roster. The DAG spans ALL tasks
+      // (cross-sprint dependencies stay satisfied); only current-sprint tasks are dispatchable.
       tasks = tasks.filter((x) => !isSettled(x.row.stage) || mine.has(x.row.id) || x.row.stage === "done");
+      const allCards = rt.repos.tasks
+        .where({ project_id: rt.id })
+        .map((row) => ({ row, card: safeCard(row.spec_yaml, row.id, row.title, row.lane) }));
+      const sprintIds = new Set(tasks.map((x) => x.row.id));
       const dag = buildDag(
-        tasks.map((x) => ({
+        allCards.map((x) => ({
           id: x.row.id,
           depends_on: x.card.depends_on,
           allowed_paths: x.card.allowed_paths,
           contracts: x.card.contracts,
         })),
       );
-      const state = new Map(tasks.map((x) => [x.row.id, x.row.stage as never]));
+      const state = new Map(allCards.map((x) => [x.row.id, x.row.stage as never]));
       const running = tasks.filter((x) => ["working", "merging", "qa_testing"].includes(x.row.stage)).length;
       const fresh = parallelBatch(dag, readySet(dag, state)).filter(
-        (id) => !mine.has(id) && state.get(id) === "working_queued",
+        (id) => sprintIds.has(id) && !mine.has(id) && state.get(id) === "working_queued",
       );
       let seatN = 0;
       for (const id of fresh.slice(0, Math.max(0, maxParallel - running))) {
@@ -159,7 +167,7 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
           });
       }
 
-      // Standup trigger (§16.7): k merges or t minutes since the last one.
+      // Standup trigger (Â§16.7): k merges or t minutes since the last one.
       const doneCount = tasks.filter((x) => x.row.stage === "done").length;
       const last = readProjectInput<{ at: number; merges: number; number: number } | null>(rt, "standup_state", null);
       if (standupDue(last, { at: Date.now(), merges: doneCount }, { everyMerges: deps.standupEveryMerges })) {
@@ -300,11 +308,22 @@ export function retroRunner(deps: SprintRunDeps): PhaseRunner {
         }),
       );
       await takeCheckpoint(rt, "sprint_retro_complete", `Retro sprint ${sprint.number}`).catch(() => undefined);
-      const open = rt.repos.tasks.where({ project_id: rt.id }).filter((x) => !["done", "canceled"].includes(x.stage));
-      clearDegradedMode(rt, "retro_noted"); // keeps the helper honest: no-op unless the mode exists
+      // Remaining work = backlog tasks not yet settled (next sprints materialize their own rows).
+      const backlogRaw = readProjectInput<Backlog | null>(rt, "backlog", null);
+      const settled = new Set(
+        rt.repos.tasks
+          .where({ project_id: rt.id })
+          .filter((x) => ["done", "canceled"].includes(x.stage))
+          .map((x) => x.id),
+      );
+      const remaining = (backlogRaw ? flattenTasks(backlogRaw) : []).filter(
+        (x) => !settled.has(x.id) && x.lane !== "qa",
+      ).length;
       return {
-        next: open.length ? "sprint_planning" : "verifying",
-        detail: open.length ? `${open.length} tasks remain → sprint ${sprint.number + 1}` : "backlog empty → verifying",
+        next: remaining ? "sprint_planning" : "verifying",
+        detail: remaining
+          ? `${remaining} backlog tasks remain â†’ sprint ${sprint.number + 1}`
+          : "backlog empty â†’ verifying",
       };
     },
   };

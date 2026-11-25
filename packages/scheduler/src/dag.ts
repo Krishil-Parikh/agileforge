@@ -43,14 +43,34 @@ export function buildDag(tasks: DagTask[]): Dag {
   return { nodes, downstream, order };
 }
 
-export type TaskState = "pending" | "ready" | "working" | "merged" | "blocked";
+/** Task lifecycle states: the §16.6 stages plus the scheduler's own ready/blocked vocabulary. */
+export type TaskState =
+  | "pending"
+  | "ready"
+  | "working_queued"
+  | "working"
+  | "merging"
+  | "qa_testing"
+  | "blocked"
+  | "needs_human_answer"
+  | "needs_human_review"
+  | "merged"
+  | "done"
+  | "canceled";
 
-/** Tasks that may start now: not merged/working/blocked, and every dependency is merged. */
+/** A dependency counts as satisfied when its result is in `integrated` (merged/done). */
+const depSatisfied = (s: TaskState | undefined): boolean => s === "merged" || s === "done";
+const notStartable = (s: TaskState | undefined): boolean =>
+  s === undefined ||
+  depSatisfied(s) ||
+  s === "canceled" ||
+  ["working", "merging", "qa_testing", "blocked", "needs_human_answer", "needs_human_review"].includes(s ?? "");
+
+/** Tasks that may start now: not settled/running/blocked, and every dependency is merged/done. */
 export function readySet(dag: Dag, state: Map<string, TaskState>): string[] {
   return dag.order.filter((id) => {
-    const s = state.get(id);
-    if (s === undefined || s === "merged" || s === "working" || s === "blocked") return false;
-    return dag.nodes.get(id)!.depends_on.every((d) => state.get(d) === "merged");
+    if (notStartable(state.get(id))) return false;
+    return dag.nodes.get(id)!.depends_on.every((d) => depSatisfied(state.get(d)));
   });
 }
 

@@ -17,6 +17,7 @@
     "@agileforge/llm": "workspace:*",
     "@agileforge/policy": "workspace:*",
     "@agileforge/qa": "workspace:*",
+    "@agileforge/scheduler": "workspace:*",
     "@agileforge/shared": "workspace:*",
     "@agileforge/store": "workspace:*",
     "@agileforge/telemetry": "workspace:*",

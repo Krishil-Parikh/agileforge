@@ -4,6 +4,7 @@
 import { existsSync } from "node:fs";
 import { sendTask, type TaskOutcome } from "@agileforge/a2a";
 import { addWorktree, INTEGRATED, normaliseRepo, revParse, worktreeDir } from "@agileforge/gitops";
+import { LeaseManager } from "@agileforge/scheduler";
 import type { TaskStage } from "@agileforge/store";
 import type { ProjectRuntime } from "./hub.ts";
 import { requestMerge } from "./integrator.ts";
@@ -126,6 +127,31 @@ export async function runSingleTask(
         payload: { path: info.path, branch, baseSha: base },
       });
     });
+    // Lease gate (P10-02): the task's allowed globs must be free (or already ours). Conflicts block the
+    // task with the holder's identity and send the holder a heads-up; nothing queues silently.
+    const leases = new LeaseManager(rt.store);
+    const grant = leases.acquire(card.id, agentId, card.allowed_paths);
+    if (grant.denied.length) {
+      const holder = grant.denied[0]!;
+      const holderRow = rt.repos.tasks.get(holder.holderTaskId);
+      rt.tx(() => {
+        leases.release(card.id); // keep it clean: partial grants do not linger while blocked
+        if (holderRow?.assigned_agent_id)
+          rt.emit({
+            type: "agent.message",
+            agentId: holderRow.assigned_agent_id,
+            payload: {
+              from: "scheduler",
+              to: holderRow.assigned_agent_id,
+              body: `${card.id} wants lease on ${holder.pattern} (yours until ${new Date(holder.expiresAt).toISOString()}). Release finished paths to unblock the sprint.`,
+              kind: "lease_request",
+              contextId: `task-${holderRow.id}`,
+            },
+          });
+      });
+      setStage(rt, card.id, "blocked", `lease held by ${holder.holderTaskId} (${holder.pattern})`);
+      return { taskId: card.id, stage: "blocked", detail: `lease held by ${holder.holderTaskId}` };
+    }
     setStage(rt, card.id, "working");
     // Workers run the developer *execution* profile (write/test/commit) for their lane; the role persona
     // (qa review, architect) is expressed through the task prompt and mode, not by swapping the tool profile.
@@ -162,6 +188,7 @@ export async function runSingleTask(
     }
     if (revParse(repo, branch) === base) {
       feedback = "You did not commit anything. Commit your changes with git_commit.";
+      leases.touch(card.id); // activity renews the lease (§16.5)
       continue;
     }
     setStage(rt, card.id, "merging");
@@ -173,7 +200,10 @@ export async function runSingleTask(
       ...(card.test_command ? { testCommand: card.test_command } : {}),
     });
     if (merge.status === "merged") {
-      rt.tx(() => rt.repos.tasks.update(card.id, { merge_sha: merge.integratedSha, updated_at: Date.now() }));
+      rt.tx(() => {
+        rt.repos.tasks.update(card.id, { merge_sha: merge.integratedSha, updated_at: Date.now() });
+        leases.release(card.id); // integrated now owns those paths
+      });
       setStage(rt, card.id, "done");
       return { taskId: card.id, stage: "done", outcome, mergeSha: merge.integratedSha, detail: outcome.text };
     }

@@ -7,6 +7,7 @@ import { Board } from "../src/screens/Board.tsx";
 import { DocumentStudio } from "../src/screens/DocumentStudio.tsx";
 import { Launcher } from "../src/screens/Launcher.tsx";
 import { MeetingRoom } from "../src/screens/MeetingRoom.tsx";
+import { checkpointFor, checkpointKindFor, Meetings } from "../src/screens/Meetings.tsx";
 import { MissionControl } from "../src/screens/MissionControl.tsx";
 import { Roster } from "../src/screens/Roster.tsx";
 
@@ -619,4 +620,82 @@ test("sprint board: kanban columns, view cycle, and task actions", async () => {
   expect(frame).toContain("working (1)");
   expect(frame).toContain("T-001 schema");
   expect(frame).toContain("R reassign");
+});
+
+test("meetings screen: kind mapping, checkpoint pick, and the ceremony list frame", async () => {
+  expect(checkpointKindFor("kickoff")).toBe("post_kickoff_debate");
+  expect(checkpointKindFor("standup-1-2")).toBe("standup_complete");
+  expect(checkpointKindFor("review-1")).toBe("sprint_review");
+  const cks = [
+    { id: "ck1", kind: "standup_complete", label: ".team-memory/sprints/sprint-01/standups/standup-1.md" },
+    { id: "ck2", kind: "standup_complete", label: ".team-memory/sprints/sprint-01/standups/standup-2.md" },
+  ];
+  expect(checkpointFor({ id: "standup-1-2", kind: "standup", status: "closed", turns: 3 }, cks)?.id).toBe("ck2");
+  expect(checkpointFor({ id: "standup-1-9", kind: "standup", status: "closed", turns: 1 }, cks)?.id).toBe("ck2");
+
+  const meetingsApi = {
+    endpoint: { url: "http://127.0.0.1:1", token: "t" },
+    get: async (path: string) => {
+      if (path.endsWith("/meetings"))
+        return [
+          { id: "kickoff", kind: "kickoff", status: "decided", turns: 11 },
+          { id: "standup-1-1", kind: "standup", status: "closed", turns: 4 },
+        ];
+      if (path.includes("/meetings/"))
+        return {
+          turns: [
+            {
+              key: "1/summary/sm-01",
+              round: 1,
+              speaker: "sm-01",
+              text: "# Standup — sprint 1 · #1 done: T-001",
+              evidence: [],
+              ts: 2,
+            },
+          ],
+        };
+      if (path.endsWith("/state"))
+        return {
+          project: {
+            id: "p1",
+            name: "demo",
+            phase: "sprint_active",
+            badge: "RUNNING",
+            paused: false,
+            lastActivity: 1,
+            spentUsd: 1,
+            budgetUsd: 40,
+            needsRecovery: false,
+            pendingApprovals: 0,
+            complexityScore: 4,
+            problemStatement: "",
+            repoPath: "/x",
+            sourceType: "greenfield",
+            timelineId: "t1",
+            degradedModes: [],
+            integratedSha: null,
+            sprint: null,
+          },
+          agents: [],
+          tasks: [],
+          approvals: [],
+          checkpoints: cks,
+          lastSeq: 4,
+        };
+      return {};
+    },
+    post: async () => ({}),
+    follow: () => Promise.resolve(),
+  } as unknown as DaemonClient;
+  const app = createApp(meetingsApi, () => {});
+  await app.openProject("p1");
+  const t = await testRender(() => <Meetings app={app} />, { width: 170, height: 34 });
+  await Bun.sleep(40);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).toContain("◆ kickoff");
+  expect(frame).toContain("◇ standup-1-1");
+  expect(frame).toContain("Standup — sprint 1");
+  expect(frame).toContain("restart here");
 });

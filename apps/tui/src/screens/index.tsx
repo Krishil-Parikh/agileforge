@@ -11,6 +11,7 @@ import { Graph } from "./Graph.tsx";
 import { Ingestion } from "./Ingestion.tsx";
 import { Launcher } from "./Launcher.tsx";
 import { MeetingRoom } from "./MeetingRoom.tsx";
+import { Meetings } from "./Meetings.tsx";
 import { Memory } from "./Memory.tsx";
 import { MissionControl } from "./MissionControl.tsx";
 import { Placeholder } from "./Placeholder.tsx";
@@ -47,11 +48,11 @@ export const SCREENS: Record<string, ScreenDef> = {
     inspector: (app) => <AgentInspector app={app} />,
   },
   meetings: {
-    title: "Meeting room",
-    render: (app) => <MeetingRoom app={app} />,
+    title: "Standups & meetings",
+    render: (app) => <Meetings app={app} />,
     hints: [
-      ["i", "interject"],
-      ["d", "decide deadlock"],
+      ["⏎", "open room"],
+      ["t", "restart from meeting"],
     ],
   },
   meeting_room: { title: "Meeting room", render: (app) => <MeetingRoom app={app} /> },

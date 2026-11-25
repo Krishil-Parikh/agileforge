@@ -259,6 +259,14 @@ export class AgentRuntime {
         taskId: t.taskId,
         spillDir: join(this.c.agentDir, "spill"),
         seenTags: new Map(),
+        // Contract tools bridge to the daemon ledger (P10-06).
+        contracts: {
+          propose: (o) => this.c.link.contracts("propose", o),
+          latest: (name) => this.c.link.contracts("latest", { name }),
+          accept: (id) => this.c.link.contracts("accept", { id, agentId: this.c.agentId }),
+          reject: (id, note) => this.c.link.contracts("reject", { id, note, agentId: this.c.agentId }),
+          check: (id) => this.c.link.contracts("check", { id, root: t.worktree }),
+        },
         checkWrite: (abs) =>
           globs.length && !globs.some((g) => g.match(relPath(abs)))
             ? `${relPath(abs)} is outside this task's allowed paths`

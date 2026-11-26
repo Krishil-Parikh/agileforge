@@ -25,7 +25,7 @@ function memDeps(over: Partial<RouterDeps> = {}) {
                     ? "dev"
                     : null,
     thread: (id) => threads.get(id),
-    createThread: (id, ctx, sender, receiver, wire) =>
+    createThread: (id, ctx, _sender, _receiver, wire) =>
       threads.set(id, {
         task_id: id,
         context_id: ctx,
@@ -112,6 +112,23 @@ test("oversized bodies spill to an artifact and are referenced", async () => {
   expect(artifacts).toHaveLength(1);
   expect(delivered[0]!.body).toContain(".team-memory/messages/");
   expect(delivered[0]!.body.length).toBeLessThan(1000);
+});
+
+test("broadcast heads-up fans out to sprint mates through the matrix (P10-10)", async () => {
+  const offline = new Set(["dev-qa-02"]);
+  const { deps, delivered, threads } = memDeps({
+    broadcastTargets: () => ["dev-be-01", "dev-fe-01", "qa-01", "ver-01", "dev-fe-01"],
+    deliver: async (to, m) => {
+      if (offline.has(to)) return false;
+      delivered.push({ to, body: m.body });
+      return true;
+    },
+  });
+  const r = await new A2ARouter(deps).route(msg({ to: "broadcast" }), "sprint-1");
+  // Sender skipped, duplicates collapsed; a dev can't reach the verifier (§18.4) so it's filtered out.
+  expect(r).toMatchObject({ ok: true, delivered: true, deliveredTo: ["dev-fe-01", "qa-01"] });
+  expect(delivered.map((d) => d.to)).toEqual(["dev-fe-01", "qa-01"]);
+  expect(threads.size).toBe(1); // one recorded broadcast thread, not one per recipient
 });
 
 test("broadcast records but defers fan-out; every route writes the thread", async () => {

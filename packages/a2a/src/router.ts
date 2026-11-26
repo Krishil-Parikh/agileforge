@@ -51,10 +51,24 @@ export interface RouterDeps {
   writeArtifact(name: string, text: string): string;
   /** Count messages an agent already sent within this thread (defaults to the whole thread). */
   agentMessageCount(thread: TaskThread, agentId: string): number;
+  /**
+   * Who a broadcast from `from` reaches (§16.3 heads-ups "within the sprint context"): the sender's sprint mates.
+   * Without it, broadcasts are recorded only (`queued`).
+   */
+  broadcastTargets?(from: string, contextId: string): string[];
 }
 
 export type RouteResult =
-  | { ok: true; taskId: string; recorded: true; delivered: boolean; artifact?: string; queued?: boolean }
+  | {
+      ok: true;
+      taskId: string;
+      recorded: true;
+      delivered: boolean;
+      artifact?: string;
+      queued?: boolean;
+      /** Broadcast fan-out: the agents it reached. */
+      deliveredTo?: string[];
+    }
   | { ok: false; reason: string };
 
 export class A2ARouter {
@@ -120,16 +134,25 @@ export class A2ARouter {
     }
     if (artifact) this.deps.addArtifact(taskId, { name: artifact, parts: [{ kind: "file", ref: artifact }] });
 
-    const targets = m.to === "broadcast" ? null : [m.to];
-    let delivered = false;
-    if (targets) delivered = await this.deps.deliver(targets[0]!, message, taskId, contextId);
+    if (m.to !== "broadcast") {
+      const delivered = await this.deps.deliver(m.to, message, taskId, contextId);
+      return { ok: true, taskId, recorded: true, delivered, ...(artifact ? { artifact } : {}) };
+    }
+    if (!this.deps.broadcastTargets)
+      return { ok: true, taskId, recorded: true, delivered: false, ...(artifact ? { artifact } : {}), queued: true };
+    // Fan-out: each recipient must also pass the who-may-talk matrix (a verifier never reaches devs, etc.).
+    const to = [...new Set(this.deps.broadcastTargets(m.from, contextId))].filter(
+      (id) => id !== m.from && this.mayTalk(m.from, id) === null,
+    );
+    const reached: string[] = [];
+    for (const id of to) if (await this.deps.deliver(id, { ...message, to: id }, taskId, contextId)) reached.push(id);
     return {
       ok: true,
       taskId,
       recorded: true,
-      delivered,
+      delivered: reached.length > 0,
       ...(artifact ? { artifact } : {}),
-      ...(m.to === "broadcast" ? { queued: true } : {}),
+      deliveredTo: reached,
     };
   }
 }

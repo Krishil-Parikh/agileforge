@@ -68,3 +68,7 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/pi/mcp/ | earendil-works/pi | 780bf31fca | packages/mcp (oauth/ and testing/ omitted) | MIT | exports → src (vendor-pi-workspace.ts) |
 | packages/graphify/ | Graphify-Labs/graphify | 3671f31124 | graphify/{ids,detect,extract,extractors/engine,build,cluster,analyze,report,export,serve,cache,llm}.py | Apache-2.0 / MIT | **TypeScript port** (Python upstream, cannot be copied verbatim): same pipeline, schema, ids, confidence rules, clustering (networkx Louvain fallback), analysis, report format, query scoring and MCP tool surface. See packages/graphify/README.md and NOTICE |
 | vendor/oh-my-pi/packages/coding-agent/src/exec/non-interactive-env.ts | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/exec/non-interactive-env.ts | MIT | none |
+| vendor/oh-my-pi/packages/coding-agent/src/lsp/ | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/lsp (whole module, incl. clients/, mux/, defaults.json) | MIT | none |
+| vendor/oh-my-pi/packages/coding-agent/src/jsonrpc/message-framing.ts | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/jsonrpc/message-framing.ts | MIT | none |
+| vendor/oh-my-pi/packages/coding-agent/src/tools/conflict-detect.ts | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/tools/conflict-detect.ts | MIT | none |
+| vendor/oh-my-pi/packages/tui/src/tools/conflict-detect.ts | can1357/oh-my-pi | 2843591798 | packages/tui/src/tools/conflict-detect.ts | MIT | none |

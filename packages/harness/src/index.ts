@@ -22,6 +22,7 @@ export {
 } from "./session.ts";
 export * from "./types.ts";
 export const PACKAGE_NAME = "@agileforge/harness";
+export { type LoopDetection, LoopGuard, type LoopGuardOptions } from "./loop-guard.ts";
 export {
   type InjectionScan,
   isUntrustedTool,

@@ -105,9 +105,12 @@ export const sanitize: Middleware = {
     stable: req.stable.some((x) => x.includes(UNTRUSTED_RULE))
       ? req.stable
       : req.stable.length
-        ? [`${req.stable[0]}
+        ? [
+            `${req.stable[0]}
 
-${UNTRUSTED_RULE}`, ...req.stable.slice(1)]
+${UNTRUSTED_RULE}`,
+            ...req.stable.slice(1),
+          ]
         : [UNTRUSTED_RULE],
     messages: sanitizeMessages(req.messages),
   }),

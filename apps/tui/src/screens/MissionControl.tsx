@@ -3,7 +3,7 @@
 import type { TaskView } from "@agileforge/events";
 import { createSignal, For, Show } from "solid-js";
 import type { App } from "../app.ts";
-import { type DagNode, dagLines } from "../components/DagView.ts";
+import { contractEdges, type DagNode, dagLines, type LaneNode, laneLines } from "../components/DagView.ts";
 import { Badge, EmptyState, KeyHints, Panel, Table } from "../components/Panel.tsx";
 import { registerScreenKeys } from "../screen-keys.ts";
 import { agentColor } from "../theme/agent-colors.ts";
@@ -26,6 +26,18 @@ export function MissionControl(props: { app: App }) {
   const dagNodes = (): DagNode[] =>
     tasks().map((x) => ({ id: x.id, title: x.title, dependsOn: x.dependsOn, stage: x.stage }));
   const selected = () => tasks()[sel()] ?? null;
+  // P10-14: parallel lanes side by side once the sprint has more than one lane, plus contract edges.
+  const laneNodes = (): LaneNode[] =>
+    tasks().map((x) => ({
+      id: x.id,
+      title: x.title,
+      dependsOn: x.dependsOn,
+      stage: x.stage,
+      lane: x.lane,
+      contracts: Array.isArray(x.spec?.contracts) ? (x.spec.contracts as string[]) : [],
+    }));
+  const parallel = () => new Set(tasks().map((x) => x.lane ?? "unassigned")).size > 1;
+  const edges = () => contractEdges(laneNodes(), app.state().snapshot?.contracts ?? []);
 
   registerScreenKeys("mission", (k) => {
     if (k === "up" || k === "k") setSel((s) => Math.max(0, s - 1));
@@ -104,8 +116,17 @@ export function MissionControl(props: { app: App }) {
               <EmptyState theme={t()} message="No sprint yet — plan starts after docs approval." hint="5 Documents" />
             }
           >
-            <For each={dagLines(dagNodes(), 96)}>{(line) => <text fg={t().fg}>{line}</text>}</For>
-            <text fg={t().muted}>{"✓ done   ▶ working   ⇉ merging   ⚗ qa   ○ queued   ✗ blocked   ⊘ canceled"}</text>
+            <For each={parallel() ? laneLines(laneNodes(), 96) : dagLines(dagNodes(), 96)}>
+              {(line) => <text fg={line.startsWith("──") ? t().accent : t().fg}>{line}</text>}
+            </For>
+            <Show when={edges().length}>
+              <For each={edges()}>
+                {(line) => <text fg={line.includes(" broken") ? t().danger : t().info}>{line}</text>}
+              </For>
+            </Show>
+            <text fg={t().muted}>
+              {"✓ done   ▶ working   ⇉ merging   ⚗ qa   ○ queued   ✗ blocked   ⊘ canceled   ↖ cross-lane dep"}
+            </text>
           </Show>
         </Panel>
         <Panel theme={t()} title="Inspector" width={38}>

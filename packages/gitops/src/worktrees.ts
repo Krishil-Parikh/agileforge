@@ -35,7 +35,8 @@ export function listWorktrees(repo: string): WorktreeInfo[] {
 export function addWorktree(repo: string, path: string, branch: string, baseSha: string): WorktreeInfo {
   const existing = listWorktrees(repo).find((w) => samePath(w.path, path));
   if (existing && existsSync(path)) {
-    if (existing.branch !== branch) {
+    // A stopped rebase (integration mode) has a detached HEAD: checking the branch out would throw it away.
+    if (existing.branch !== branch && !rebaseInProgress(path)) {
       git(path, ["checkout", "-q", "-B", branch, baseSha]);
     }
     return { ...existing, branch, head: git(path, ["rev-parse", "HEAD"]) };
@@ -44,6 +45,14 @@ export function addWorktree(repo: string, path: string, branch: string, baseSha:
   mkdirSync(dirname(path), { recursive: true });
   git(repo, ["worktree", "add", "-q", "-B", branch, path, baseSha]);
   return { path: resolve(path), branch, head: baseSha, main: false, prunable: false };
+}
+
+/** True while a rebase is stopped in the worktree at `path`. */
+export function rebaseInProgress(path: string): boolean {
+  return ["rebase-merge", "rebase-apply"].some((d) => {
+    const p = gitRaw(path, ["rev-parse", "--git-path", d]).out.trim();
+    return !!p && existsSync(resolve(path, p));
+  });
 }
 
 export function removeWorktree(repo: string, path: string, force = true): void {

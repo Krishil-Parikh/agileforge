@@ -20,6 +20,11 @@ export interface ContractApiDeps {
   hub: ProjectHub;
   llm: LLMClient;
   who: (req: Request) => { projectId: string; agentId: string } | undefined;
+  /**
+   * Re-run the lifecycle after the ledger changed (P10-15): a proposal brings the consumer into contract sync and
+   * an agreement opens the parallel gate while the producer is still mid-task — nothing else would wake the sprint.
+   */
+  nudge?: (rt: import("@agileforge/orchestrator").ProjectRuntime) => void;
 }
 
 export function contractApiRoutes(r: HttpRouter, deps: ContractApiDeps): void {
@@ -39,20 +44,24 @@ export function contractApiRoutes(r: HttpRouter, deps: ContractApiDeps): void {
     };
     const sync: SyncDeps = { llm: deps.llm };
     switch (body.action) {
-      case "propose":
-        return json(
-          proposeContract(rt, sync, {
-            name: String(body.name),
-            kind: (body.kind ?? "api_contract") as never,
-            ownerAgentId: w.agentId,
-            consumerAgentIds: body.consumers ?? [],
-            spec: String(body.spec),
-          }),
-        );
+      case "propose": {
+        const c = proposeContract(rt, sync, {
+          name: String(body.name),
+          kind: (body.kind ?? "api_contract") as never,
+          ownerAgentId: w.agentId,
+          consumerAgentIds: body.consumers ?? [],
+          spec: String(body.spec),
+        });
+        deps.nudge?.(rt);
+        return json(c);
+      }
       case "latest":
         return json(new ContractLedger(rt.store).latest(rt.id, String(body.name)));
-      case "accept":
-        return json({ status: acceptContract(rt, String(body.id), w.agentId).status });
+      case "accept": {
+        const status = acceptContract(rt, String(body.id), w.agentId).status;
+        deps.nudge?.(rt);
+        return json({ status });
+      }
       case "reject": {
         const { contract, escalated } = await rejectContract(
           rt,
@@ -61,6 +70,7 @@ export function contractApiRoutes(r: HttpRouter, deps: ContractApiDeps): void {
           w.agentId,
           String(body.note ?? ""),
         );
+        deps.nudge?.(rt);
         return json({ status: contract.status, escalated });
       }
       case "check":

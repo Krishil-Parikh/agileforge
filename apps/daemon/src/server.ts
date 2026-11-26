@@ -144,6 +144,7 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
   contractApiRoutes(r, {
     hub: ctx.hub,
     llm: ctx.llm,
+    nudge: (rt) => void ctx.driver.advance(rt).catch(() => undefined),
     who: (req) => {
       const t = (req.headers.get("authorization") ?? "").replace(/^Bearer /, "");
       return ctx.workerTokens.get(t);

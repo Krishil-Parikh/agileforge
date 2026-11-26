@@ -32,6 +32,7 @@
       "dependencies": {
         "@agileforge/env": "workspace:*",
         "@agileforge/events": "workspace:*",
+        "@agileforge/gitops": "workspace:*",
         "@agileforge/ingest": "workspace:*",
         "@agileforge/llm": "workspace:*",
         "@agileforge/memory": "workspace:*",
@@ -239,6 +240,7 @@
         "@agileforge/llm": "workspace:*",
         "@agileforge/policy": "workspace:*",
         "@agileforge/qa": "workspace:*",
+        "@agileforge/scheduler": "workspace:*",
         "@agileforge/shared": "workspace:*",
         "@agileforge/store": "workspace:*",
         "@agileforge/telemetry": "workspace:*",

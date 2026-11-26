@@ -81,3 +81,4 @@ export * from "./roster.ts";
 export { type SprintDeps, sprintHistory, sprintPlanningRunner, sprintPlanRow } from "./sprints.ts";
 export { retroRunner, type SprintRunDeps, sprintActiveRunner, sprintReviewRunner } from "./sprints-run.ts";
 export * from "./team.ts";
+export { addGapsToBacklog, PROBE_DIR, VERIFIER_ID, type VerifyingDeps, verifyingRunner } from "./verifying.ts";

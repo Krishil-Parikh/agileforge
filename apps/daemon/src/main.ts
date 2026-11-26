@@ -24,6 +24,7 @@ import {
   sprintPlanningRunner,
   sprintReviewRunner,
   teamFormingRunner,
+  verifyingRunner,
 } from "@agileforge/orchestrator";
 import { newId, randomToken, redact } from "@agileforge/shared";
 import { createDaemonLLM } from "./llm.ts";
@@ -130,6 +131,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     }),
     sprintReviewRunner({ llm, host: supervisor, onSettled: nudge }),
     retroRunner({ llm, host: supervisor, onSettled: nudge }),
+    verifyingRunner({ llm }),
   );
   // Post-merge effects run through the outbox (P9-06): git_merge / graph_refresh / notify handlers registered
   // per project before the outbox starts; the listener hook stays for tests and extra subscribers.

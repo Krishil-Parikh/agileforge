@@ -22,4 +22,5 @@ export * from "./skill-tools.ts";
 export * from "./types.ts";
 export const PROFILES_DIR = new URL("../../../profiles", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 export const PACKAGE_NAME = "@agileforge/agents";
+export * from "./advisor/index.ts";
 export { type MemoryAccess, MemoryReader, memoryPackProvider, memoryTools, type PackRequest } from "./memory.ts";

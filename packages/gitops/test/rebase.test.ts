@@ -61,7 +61,7 @@ test("uncommitted changes are never rebased over", () => {
   expect(rebaseOnto(wt, INTEGRATED)).toEqual({ status: "dirty", files: ["mine.txt"] });
 }, 60_000);
 
-test("addWorktree is idempotent for the branch a worktree already has (CRLF porcelain on Windows)", () => {
+test("addWorktree reuses an existing worktree for its own branch (Windows 8.3 short tmp paths)", () => {
   const { dir, wt } = setup();
   const head = revParse(wt, "HEAD");
   // contract review attached it first; the task run attaches the same worktree + branch again

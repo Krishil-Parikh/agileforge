@@ -1,7 +1,7 @@
 // One worktree per agent (TA §17.1). Adapted from anomalyco/opencode@7f513b15b7:packages/core/src/worktree/git.ts
 // (create/remove/list strategy over `git worktree`) — Effect services replaced with direct git CLI calls; added
 // creation from an exact base SHA, porcelain parsing, and repair of missing/stale worktrees (TA §24.4).
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { git, gitRaw, tryRevParse } from "./git.ts";
 
@@ -88,7 +88,19 @@ export function isDirty(path: string): string[] {
     .map((l) => l.slice(3));
 }
 
+/**
+ * Same filesystem entry? Compared as real paths, so a Windows 8.3 short name from tmpdir (RUNNER~1) and the long
+ * form git prints (runneradmin) are equal — otherwise an existing worktree is missed and `worktree add` fails with
+ * "already used by worktree". Case-insensitive on Windows.
+ */
 function samePath(a: string, b: string): boolean {
-  const n = (p: string) => (process.platform === "win32" ? resolve(p).toLowerCase() : resolve(p));
+  const real = (p: string) => {
+    try {
+      return realpathSync.native(p);
+    } catch {
+      return resolve(p);
+    }
+  };
+  const n = (p: string) => (process.platform === "win32" ? real(p).toLowerCase() : real(p));
   return n(a) === n(b);
 }

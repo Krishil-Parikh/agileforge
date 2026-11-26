@@ -164,5 +164,5 @@ test("the loop reports a repeated call to the supervisor (supervisor.alert, dete
   await loop().run([userText("go")]);
   const alert = events.find((e) => e.type === "supervisor.alert");
   expect(alert?.payload).toMatchObject({ detector: "loop", severity: "warn" });
-  expect((alert?.payload as { message: string }).message).toContain("read called 3×");
+  expect((alert!.payload as { message: string }).message).toContain("read called 3×");
 });

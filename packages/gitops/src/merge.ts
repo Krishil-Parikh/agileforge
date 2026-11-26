@@ -16,7 +16,7 @@ export function probeMerge(repo: string, base: string, head: string): ProbeResul
   const headSha = git(repo, ["rev-parse", head]);
   const ff = gitRaw(repo, ["merge-base", "--is-ancestor", baseSha, headSha]).code === 0;
   const r = gitRaw(repo, ["merge-tree", "--write-tree", "--name-only", "--no-messages", baseSha, headSha]);
-  const lines = r.out.trim().split("\n");
+  const lines = r.out.trim().split(/\r?\n/);
   if (r.code === 0) return { clean: true, tree: lines[0] ?? null, conflicts: [], fastForward: ff };
   if (r.code === 1)
     return { clean: false, tree: lines[0] ?? null, conflicts: lines.slice(1).filter(Boolean), fastForward: false };
@@ -64,5 +64,5 @@ export function deleteBranch(repo: string, branch: string): void {
 }
 
 export function changedFiles(repo: string, from: string, to: string): string[] {
-  return git(repo, ["diff", "--name-only", from, to]).split("\n").filter(Boolean);
+  return git(repo, ["diff", "--name-only", from, to]).split(/\r?\n/).filter(Boolean);
 }

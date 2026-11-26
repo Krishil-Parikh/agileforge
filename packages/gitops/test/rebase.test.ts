@@ -60,3 +60,11 @@ test("uncommitted changes are never rebased over", () => {
   writeFileSync(join(wt, "mine.txt"), "edited, not committed\n");
   expect(rebaseOnto(wt, INTEGRATED)).toEqual({ status: "dirty", files: ["mine.txt"] });
 }, 60_000);
+
+test("addWorktree is idempotent for the branch a worktree already has (CRLF porcelain on Windows)", () => {
+  const { dir, wt } = setup();
+  const head = revParse(wt, "HEAD");
+  // contract review attached it first; the task run attaches the same worktree + branch again
+  expect(() => addWorktree(dir, wt, "af/T-1", revParse(dir, INTEGRATED))).not.toThrow();
+  expect(revParse(wt, "HEAD")).toBe(head);
+}, 60_000);

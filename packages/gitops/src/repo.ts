@@ -93,9 +93,21 @@ export function writeSkeleton(repo: string): void {
   const excludePath = exclude.startsWith("/") || /^[A-Za-z]:/.test(exclude) ? exclude : join(repo, exclude);
   mkdirSync(join(excludePath, ".."), { recursive: true });
   const cur = existsSync(excludePath) ? readFileSync(excludePath, "utf8") : "";
-  for (const line of [".agileforge/worktrees/", ".agileforge/cache/"]) {
-    if (!cur.split("\n").includes(line))
-      appendFileSync(excludePath, `${cur.endsWith("\n") || !cur ? "" : "\n"}${line}\n`);
+  // Local excludes (shared by every worktree; nothing tracked changes): AgileForge's own dirs plus build/test
+  // artifacts that running a task's tests leaves behind — they must never ride along in an agent's commit.
+  let text = cur;
+  for (const line of [
+    ".agileforge/worktrees/",
+    ".agileforge/cache/",
+    "__pycache__/",
+    "*.pyc",
+    ".pytest_cache/",
+    "node_modules/",
+  ]) {
+    if (text.split(/\r?\n/).includes(line)) continue;
+    const add = `${text.endsWith("\n") || !text ? "" : "\n"}${line}\n`;
+    appendFileSync(excludePath, add);
+    text += add;
   }
   const keep = join(repo, ".team-memory", "index.md");
   if (!existsSync(keep))

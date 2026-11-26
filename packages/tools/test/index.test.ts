@@ -121,3 +121,26 @@ test("greenfield repo without package.json still detects bun from *.test.ts file
   const custom = await invoke(t.get("run_tests")!, { command: "bun test src" }, c);
   expect(custom.details?.tests?.length).toBe(1);
 }, 60_000);
+
+test("git_commit leaves out files outside the task's paths (leases hold at commit time)", async () => {
+  const { mkdirSync } = await import("node:fs");
+  const c = ctx();
+  Bun.spawnSync(["git", "init", "-q"], { cwd: c.root });
+  mkdirSync(join(c.root, "qa"), { recursive: true });
+  mkdirSync(join(c.root, "api"), { recursive: true });
+  writeFileSync(join(c.root, "qa", "a.test.ts"), "t\n");
+  writeFileSync(join(c.root, "api", "generated.pyc"), "x"); // e.g. bytecode the test run produced
+  const scoped = {
+    ...c,
+    checkWrite: (p: string) => (p.split("\\").join("/").includes("/qa/") ? undefined : "outside qa/**"),
+  };
+  const r = await invoke(builtinTools().get("git_commit")!, { type: "test", summary: "acceptance" }, scoped);
+  expect(r.content).toContain("left out, outside this task's paths: api/generated.pyc");
+  const files = Bun.spawnSync(["git", "show", "--name-only", "--format="], { cwd: c.root }).stdout.toString().trim();
+  expect(files).toBe("qa/a.test.ts");
+  const only = await invoke(builtinTools().get("git_commit")!, { type: "test", summary: "again" }, scoped);
+  expect([only.isError, only.content]).toEqual([
+    true,
+    "nothing to commit inside this task's allowed paths (left out: api/generated.pyc)",
+  ]);
+});

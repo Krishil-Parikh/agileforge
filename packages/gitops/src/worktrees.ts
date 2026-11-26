@@ -19,7 +19,9 @@ export function listWorktrees(repo: string): WorktreeInfo[] {
   const out = git(repo, ["worktree", "list", "--porcelain"]);
   const items: WorktreeInfo[] = [];
   let cur: Partial<WorktreeInfo> | null = null;
-  for (const line of out.split("\n")) {
+  // Windows git can end porcelain lines with \r\n: a kept "\r" made every branch compare unequal, so a reused
+  // worktree ran `checkout -B` onto the branch it already had ("already used by worktree").
+  for (const line of out.split(/\r?\n/)) {
     if (line.startsWith("worktree ")) {
       if (cur?.path) items.push(cur as WorktreeInfo);
       cur = { path: resolve(line.slice(9)), branch: null, head: "", main: items.length === 0, prunable: false };
@@ -81,7 +83,7 @@ export function isDirty(path: string): string[] {
   const r = gitRaw(path, ["status", "--porcelain"]);
   if (r.code !== 0) git(path, ["status", "--porcelain"]); // rethrow as GitError
   return r.out
-    .split("\n")
+    .split(/\r?\n/)
     .filter(Boolean)
     .map((l) => l.slice(3));
 }

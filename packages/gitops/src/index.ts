@@ -14,3 +14,4 @@ export {
 } from "./worktrees.ts";
 export const PACKAGE_NAME = "@agileforge/gitops";
 export { commitPathsOnto } from "./commit-onto.ts";
+export { isAncestor, type RebaseResult, rebaseOnto } from "./rebase.ts";

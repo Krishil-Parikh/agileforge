@@ -1,5 +1,7 @@
 // Thin git CLI wrapper (TA §8.9: prefer the CLI via execFile for worktrees and merge-tree).
 // Note: avoid `^{commit}` — MSYS git on Windows brace-expands it; `^0` peels to the commit the same way.
+import { buildNonInteractiveEnv } from "./non-interactive-env.ts";
+
 export interface GitResult {
   code: number;
   out: string;
@@ -22,7 +24,9 @@ export function gitRaw(cwd: string, args: string[], env: Record<string, string> 
     cwd,
     stdout: "pipe",
     stderr: "pipe",
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...env },
+    // oh-my-pi's non-interactive env: no editor (rebase/merge messages), pager, credential prompt or dialog can
+    // block the daemon; the locale is pinned so git's messages parse the same on every machine.
+    env: { ...process.env, ...buildNonInteractiveEnv(env, { baseEnv: process.env }) },
     ...(input !== undefined ? { stdin: new TextEncoder().encode(input) } : {}),
   });
   return { code: p.exitCode ?? 1, out: p.stdout.toString(), err: p.stderr.toString() };

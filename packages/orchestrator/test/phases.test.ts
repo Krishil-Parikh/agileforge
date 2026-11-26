@@ -279,6 +279,39 @@ test("driver: a nudge during a run is not lost — the runner runs once more (P1
   void d.advance(rt); // nudged mid-run
   release();
   await first;
-  await Bun.sleep(20);
+  await Bun.sleep(150);
   expect(runs).toBe(2);
+});
+
+test("driver: a runner that nudges itself every run cannot starve the event loop", async () => {
+  const { LifecycleDriver, ProjectHub } = await import("../src/index.ts");
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const rt = new ProjectHub(mkdtempSync(join(tmpdir(), "af-drv2-"))).create({
+    name: "a",
+    problemStatement: "x",
+    sourceType: "greenfield",
+    sourceUri: null,
+    workspaceMode: "isolated",
+  });
+  let runs = 0;
+  const d: InstanceType<typeof LifecycleDriver> = new LifecycleDriver().register({
+    phase: rt.project.phase,
+    run: async () => {
+      runs++;
+      if (runs < 1000) void d.advance(rt); // self-nudge from inside the run
+      return { detail: "tick" };
+    },
+  });
+  const ac = new AbortController();
+  void d.advance(rt, ac.signal);
+  let timerFired = false;
+  setTimeout(() => {
+    timerFired = true;
+  }, 10);
+  await Bun.sleep(300);
+  ac.abort();
+  expect(timerFired).toBe(true); // timers still run
+  expect(runs).toBeLessThan(20); // paced by the re-run delay, not a hot loop
 });

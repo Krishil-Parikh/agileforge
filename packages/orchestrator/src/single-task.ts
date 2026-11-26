@@ -133,7 +133,7 @@ export async function runSingleTask(
     const wt = worktreeDir(repo, agentId);
     const info = addWorktree(repo, wt, branch, attempt === 1 ? base : revParse(repo, branch));
     rt.tx(() => {
-      rt.repos.tasks.update(card.id, { attempts: attempt, updated_at: Date.now() });
+      rt.repos.tasks.update(card.id, { attempts: attempt, assigned_agent_id: agentId, updated_at: Date.now() });
       rt.repos.agents.update(agentId, { worktree_path: info.path, status: "working" });
       rt.emit({
         type: "git.worktree_created",

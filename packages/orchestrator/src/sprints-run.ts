@@ -29,7 +29,7 @@ import type { ProjectRuntime } from "./hub.ts";
 import { RuntimeMeetingHost, seatParticipant } from "./kickoff.ts";
 import type { PhaseOutcome, PhaseRunner } from "./lifecycle.ts";
 import { degradedModes } from "./preflight.ts";
-import { type AgentHost, runSingleTask, setStage } from "./single-task.ts";
+import { type AgentHost, ensureDeveloper, runSingleTask, setStage } from "./single-task.ts";
 import { sprintHistory } from "./sprints.ts";
 import { parseTaskCard, taskCardYaml } from "./task-card.ts";
 import { readProjectInput, type TeamProposal, writeProjectInput } from "./team.ts";
@@ -172,7 +172,10 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
         return out;
       };
       const humanReserved = tasks.some((x) => x.card.acceptance.some((a) => a.startsWith("human:")));
-      const fresh = parallelBatch(dag, readySet(dag, state), contractState).filter(
+      const inFlight = allCards
+        .filter((x) => ["working", "merging", "qa_testing"].includes(x.row.stage))
+        .map((x) => x.row.id);
+      const fresh = parallelBatch(dag, readySet(dag, state), contractState, inFlight).filter(
         (id) => sprintIds.has(id) && !mine.has(id) && state.get(id) === "working_queued",
       );
       const cap = Math.max(0, maxParallel - running) + (humanReserved && running >= maxParallel ? 1 : 0);
@@ -221,9 +224,15 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
         if (!agentId) continue; // every developer is busy: try again next tick
         busy.add(agentId);
         mine.add(id);
+        // Record the assignee now: the busy set of the next tick reads it (sprint rows start unassigned).
+        ensureDeveloper(rt, agentId, entry.card.lane);
+        rt.tx(() => rt.repos.tasks.update(id, { assigned_agent_id: agentId, updated_at: Date.now() }));
         setStage(rt, id, "working");
         void runSingleTask(rt, entry.card, deps.host, { agentId, ...(signal ? { signal } : {}) })
-          .catch(() => undefined)
+          // Never swallow a dispatch failure: block the task with the error so it is visible and retryable.
+          .catch((e) =>
+            setStage(rt, id, "blocked", `dispatch failed: ${String(e instanceof Error ? e.message : e).slice(0, 300)}`),
+          )
           .finally(() => {
             mine.delete(id);
             deps.onSettled?.(rt);
@@ -260,7 +269,8 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
         writeProjectInput(rt, "standup_state", { at: Date.now(), merges: doneCount, number: n });
         await takeCheckpoint(rt, "standup_complete", res.path).catch(() => undefined);
       }
-      deps.onSettled?.(rt);
+      // No self-nudge here: the runner is woken by task / contract-review settlement and ledger changes. (A nudge
+      // from inside its own run re-runs it once the run ends — doing that unconditionally loops forever.)
       return {
         detail: `${running}/${tasks.length} tasks dispatched, ${doneCount} done (velocity ${sprintHistory(rt).length})`,
       };

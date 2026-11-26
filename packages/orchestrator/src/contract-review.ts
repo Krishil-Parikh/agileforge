@@ -67,6 +67,8 @@ export async function runContractReview(
         acceptance: [`${c.name} is accepted, or rejected with specific required changes`],
         reqIds: o.card.req_ids,
         mode: "review",
+        // The worker prompts with these instead of "implement … git_commit" (the body is for the A2A record).
+        instructions: body,
       },
     },
   });

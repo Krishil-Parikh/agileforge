@@ -9,6 +9,9 @@ import { type PhaseRunner, transition } from "./lifecycle.ts";
 import { type PreflightOptions, runPreflight } from "./preflight.ts";
 import { ensureRepo } from "./single-task.ts";
 
+/** Delay before honouring a nudge that arrived mid-run. */
+export const RERUN_DELAY_MS = 50;
+
 export class LifecycleDriver {
   private runners = new Map<ProjectPhase, PhaseRunner>();
   private active = new Map<string, Promise<ProjectPhase>>();
@@ -31,10 +34,17 @@ export class LifecycleDriver {
       this.again.add(rt.id);
       return cur;
     }
-    const run = this.loop(rt, signal).finally(() => {
-      this.active.delete(rt.id);
-      if (this.again.delete(rt.id) && !signal.aborted) void this.advance(rt, signal).catch(() => undefined);
-    });
+    // Start the loop after `active` is set: a runner that nudges synchronously from inside its run must be seen
+    // as "mid-run" (re-run later), not start a second, nested loop.
+    const run = Promise.resolve()
+      .then(() => this.loop(rt, signal))
+      .finally(() => {
+        this.active.delete(rt.id);
+        // Re-run on a timer tick, never a microtask: a runner whose round needs no real I/O (fake providers, quick
+        // ticks) must not be able to starve the HTTP server and timers by nudging itself.
+        if (this.again.delete(rt.id) && !signal.aborted)
+          setTimeout(() => void this.advance(rt, signal).catch(() => undefined), RERUN_DELAY_MS);
+      });
     this.active.set(rt.id, run);
     return run;
   }

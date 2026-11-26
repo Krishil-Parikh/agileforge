@@ -68,7 +68,10 @@ export function repairWorktrees(repo: string, expected: Array<{ path: string; br
 }
 
 export function isDirty(path: string): string[] {
-  return git(path, ["status", "--porcelain"])
+  // Raw output: `git()` trims, which ate the first line's leading status space and so the path's first letter.
+  const r = gitRaw(path, ["status", "--porcelain"]);
+  if (r.code !== 0) git(path, ["status", "--porcelain"]); // rethrow as GitError
+  return r.out
     .split("\n")
     .filter(Boolean)
     .map((l) => l.slice(3));

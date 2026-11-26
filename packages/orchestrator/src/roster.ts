@@ -45,13 +45,16 @@ export function developersFor(score: number): number {
   return score < 3 ? 1 : score < 6 ? 2 : score < 8.5 ? 3 : 4;
 }
 
-/** Parallel task cap: the table above, then lowered by coupling (never below 1). */
+/**
+ * Parallel task cap: the table above, then lowered by coupling (never below 1). `developers` is the team's actual
+ * size when the SME fixed it (wizard maxDevelopers / roster edits); otherwise it follows the score.
+ */
 export function maxParallelFor(
   score: number,
   coupling: number | null,
-  opts: { separateRoots?: boolean } = {},
+  opts: { separateRoots?: boolean; developers?: number } = {},
 ): { max: number; note: string | null } {
-  const devs = developersFor(score);
+  const devs = opts.developers ?? developersFor(score);
   let max = devs === 4 ? (opts.separateRoots ? 4 : 3) : devs;
   let note: string | null = null;
   if (coupling !== null && coupling >= 0.5 && max > 1) {
@@ -104,8 +107,11 @@ export function proposeRoster(o: {
 }): Roster {
   const score = o.complexity.score;
   const devs = Math.max(1, Math.min(4, o.developers ?? developersFor(score)));
+  // The cap follows the team actually staffed: 2 developers chosen by the SME on a low-score project may still
+  // run 2 tasks at once (coupling can lower it again).
   const { max, note } = maxParallelFor(score, o.complexity.signals.coupling, {
     ...(o.separateRoots ? { separateRoots: true } : {}),
+    developers: devs,
   });
   const tags = new Set(o.tags.map((t) => t.toLowerCase()));
   const python = tags.has("python") || [...tags].some((t) => ["fastapi", "django", "flask", "pytest"].includes(t));

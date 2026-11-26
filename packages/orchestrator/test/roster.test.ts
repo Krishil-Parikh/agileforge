@@ -86,3 +86,28 @@ test("greenfield: lanes from the problem's layers, default skills; more devs tha
   expect(new Set(devs.map((d) => d.id)).size).toBe(4);
   expect(devs.some((d) => d.displayName.endsWith(" 2"))).toBe(true);
 });
+
+test("parallelism follows the staffed team (wizard maxDevelopers, +/− edits), coupling still lowers it", async () => {
+  const { applyEdits } = await import("../src/index.ts");
+  expect(maxParallelFor(2, null, { developers: 2 }).max).toBe(2);
+  expect(maxParallelFor(2, 0.6, { developers: 2 }).max).toBe(1);
+  const signals: ComplexitySignals = {
+    layers: ["ui", "api"],
+    files: 0,
+    lines: 0,
+    coupling: null,
+    tables: 0,
+    datasets: 0,
+    migrations: 0,
+    integrations: [],
+    infra: [],
+    extractor: "llm",
+  };
+  const r = proposeRoster({ complexity: scoreComplexity(signals), tags: [], lanes: {}, skills: [], developers: 2 });
+  expect([r.developers, r.maxParallel]).toEqual([2, 2]);
+  expect(r.seats.filter((s) => s.role === "developer").map((s) => s.lane)).toEqual(["frontend", "backend"]);
+  const grown = applyEdits(r, [{ action: "add_developer" }]);
+  expect([grown.developers, grown.maxParallel]).toEqual([3, 3]);
+  const shrunk = applyEdits(r, [{ action: "remove_developer" }]);
+  expect([shrunk.developers, shrunk.maxParallel]).toEqual([1, 1]);
+});

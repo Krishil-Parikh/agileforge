@@ -96,3 +96,16 @@ test("impacted + layers", () => {
   const diamond = buildDag([t("A"), t("B", { deps: ["A"] }), t("C", { deps: ["A"] }), t("D", { deps: ["B", "C"] })]);
   expect(layers(diamond).get("D")).toBe(2);
 });
+
+test("parallelBatch: running tasks count as batch members (the pair rule holds across ticks)", () => {
+  const dag = buildDag([
+    t("BE", { paths: ["api/**"], contracts: ["orders-api-v1"] }),
+    t("FE", { paths: ["web/**"], contracts: ["orders-api-v1"] }),
+    t("Y", { paths: ["api/util/**"] }),
+  ]);
+  // BE already running; next tick FE alone is ready — still blocked while the contract is only proposed.
+  expect(parallelBatch(dag, ["FE"], () => ({ "orders-api-v1": "proposed" }), ["BE"])).toEqual([]);
+  expect(parallelBatch(dag, ["FE"], () => ({ "orders-api-v1": "agreed" }), ["BE"])).toEqual(["FE"]);
+  // a running task's paths block an overlapping newcomer too
+  expect(parallelBatch(dag, ["Y"], () => ({}), ["BE"])).toEqual([]);
+});

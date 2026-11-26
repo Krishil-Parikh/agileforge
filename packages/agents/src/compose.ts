@@ -4,7 +4,7 @@
 // Implemented as harness middleware so ordering is explicit and cache-friendly.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { instructions, type Middleware, volatileContext } from "@agileforge/harness";
+import { instructions, type Middleware, sanitize, volatileContext } from "@agileforge/harness";
 import { projectInstructions } from "./instructions.ts";
 import { type Profile, renderTemplate } from "./profile-loader.ts";
 
@@ -53,5 +53,7 @@ export function composeMiddleware(c: ComposeInput): Middleware[] {
     volatileContext("task", 43, () => c.taskCard?.() ?? ""),
     volatileContext("memory", 50, (req) => c.memoryPack?.(req.mode) ?? ""),
     volatileContext("recent-events", 55, () => c.recentEvents?.() ?? ""),
+    // Slot 70 (TA §9.1, P11-08): outside text in tool results is tagged <untrusted> and scanned for injections.
+    sanitize,
   ];
 }

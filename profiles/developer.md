@@ -6,7 +6,7 @@ model_profile: dev
 edit_strategy: replace
 tools: [read, list, glob, grep, edit, write, shell, shell_status, shell_kill, git_status, git_diff, git_commit,
         graph_neighbors, graph_path, memory_read, dataset_query,
-        lsp_diagnostics, lsp_definition, lsp_references, graph_query, memory_search,
+        lsp_diagnostics, lsp_definition, lsp_references, lsp_rename, lsp_move_file, graph_query, memory_search,
         memory_note, memory_propose, contract_propose, contract_accept, contract_check,
         ask_advisor, request_human, run_tests, skill_load]
 permissions:

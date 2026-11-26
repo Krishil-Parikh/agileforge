@@ -87,6 +87,14 @@ export class DaemonLink {
     return this.post<T>("/contracts", { action, ...payload });
   }
 
+  /** Integration mode bridge (P10-13): continue the stopped rebase in this agent's worktree. */
+  integration(action: "continue"): Promise<{
+    status: "rebased" | "conflicts" | "unresolved" | "not_integrating";
+    report: string;
+  }> {
+    return this.post("/integration", { action });
+  }
+
   /** Raises an approval and waits for the human's answer (TA §9.2 step 4.2: only this agent pauses). */
   async ask(kind: string, title: string, payload: Record<string, unknown>): Promise<boolean> {
     const r = await fetch(this.url("/approvals/wait"), {

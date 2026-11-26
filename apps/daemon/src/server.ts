@@ -19,6 +19,7 @@ import { documentsRoutes } from "./documents.ts";
 import { durabilityRoutes } from "./durability.ts";
 import { envReport } from "./env-report.ts";
 import { fail, HttpRouter, json, notImplemented } from "./http.ts";
+import { integrationApiRoutes } from "./integration-api.ts";
 import { internalRoutes, type Who } from "./internal.ts";
 import { meetingRoutes } from "./meetings.ts";
 import { memoryRoutes } from "./memory.ts";
@@ -147,6 +148,10 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
       const t = (req.headers.get("authorization") ?? "").replace(/^Bearer /, "");
       return ctx.workerTokens.get(t);
     },
+  });
+  integrationApiRoutes(r, {
+    hub: ctx.hub,
+    who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
   });
   taskControlRoutes(r, {
     hub: ctx.hub,

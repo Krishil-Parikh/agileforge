@@ -267,6 +267,8 @@ export class AgentRuntime {
           reject: (id, note) => this.c.link.contracts("reject", { id, note, agentId: this.c.agentId }),
           check: (id) => this.c.link.contracts("check", { id, root: t.worktree }),
         },
+        // Integration mode (P10-13): the daemon finishes the rebase it left stopped in this agent's worktree.
+        integration: { continue: () => this.c.link.integration("continue") },
         checkWrite: (abs) =>
           globs.length && !globs.some((g) => g.match(relPath(abs)))
             ? `${relPath(abs)} is outside this task's allowed paths`

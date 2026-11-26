@@ -23,6 +23,7 @@ import type { LLMClient } from "@agileforge/llm";
 import { buildDag, parallelBatch, readySet } from "@agileforge/scheduler";
 import { ceremony } from "./ceremony.ts";
 import { takeCheckpoint } from "./checkpoint-service.ts";
+import { runContractReview } from "./contract-review.ts";
 import { docsFs } from "./docs-phase.ts";
 import type { ProjectRuntime } from "./hub.ts";
 import { RuntimeMeetingHost, seatParticipant } from "./kickoff.ts";
@@ -43,10 +44,20 @@ export interface SprintRunDeps {
 
 const dispatched = new Map<string, Set<string>>();
 
-const seatFor = (proposal: TeamProposal | null, n: number): string => {
+/** Contract reviews per project, keyed `${contractId}:${agentId}` (one review per contract version + consumer). */
+const reviews = new Map<string, { live: Map<string, string>; done: Set<string> }>();
+
+/**
+ * A free developer for a task (P10-15): never one already running a task or a contract review (two tasks in one
+ * worktree would clobber each other), preferring the seat whose lane matches the card, then a fullstack seat.
+ * Null when every developer is busy — the task waits for the next tick.
+ */
+export function seatFor(proposal: TeamProposal | null, lane: string, busy: Set<string>): string | null {
   const seats = (proposal?.roster.seats ?? []).filter((s) => s.role === "developer");
-  return (seats[n % Math.max(1, seats.length)] ?? { id: "dev-01" }).id;
-};
+  if (!seats.length) return busy.has("dev-01") ? null : "dev-01";
+  const free = seats.filter((s) => !busy.has(s.id));
+  return (free.find((s) => s.lane === lane) ?? free.find((s) => s.lane === "fullstack") ?? free[0])?.id ?? null;
+}
 
 const writeFileTo = (rt: ProjectRuntime, relPath: string, content: string): void => {
   const to = join(rt.project.repo_path, relPath);
@@ -165,10 +176,50 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
         (id) => sprintIds.has(id) && !mine.has(id) && state.get(id) === "working_queued",
       );
       const cap = Math.max(0, maxParallel - running) + (humanReserved && running >= maxParallel ? 1 : 0);
-      let seatN = 0;
+      const rv = reviews.get(rt.id) ?? { live: new Map<string, string>(), done: new Set<string>() };
+      reviews.set(rt.id, rv);
+      const busy = new Set<string>([
+        ...allCards
+          .filter((x) => x.row.assigned_agent_id && ["working", "merging", "qa_testing"].includes(x.row.stage))
+          .map((x) => x.row.assigned_agent_id!),
+        ...rv.live.values(),
+      ]);
+
+      // Contract sync (TA §16.7): a ready task held back only by a PROPOSED shared contract brings its consumer
+      // in to review it now, so the pair can run in parallel once it is agreed (instead of one after the other).
+      for (const id of readySet(dag, state)) {
+        if (fresh.includes(id) || !sprintIds.has(id) || mine.has(id) || state.get(id) !== "working_queued") continue;
+        const entry = tasks.find((x) => x.row.id === id);
+        if (!entry || entry.card.lane === "qa") continue;
+        for (const name of entry.card.contracts) {
+          const c = ledger.latest(rt.id, name);
+          if (!c || c.status !== "proposed") continue;
+          const agentId = seatFor(proposal, entry.card.lane, new Set([...busy, c.ownerAgentId]));
+          if (!agentId) continue;
+          const key = `${c.id}:${agentId}`;
+          if (rv.live.has(key) || rv.done.has(key)) continue;
+          rv.live.set(key, agentId);
+          busy.add(agentId);
+          void runContractReview(rt, deps.host, {
+            agentId,
+            card: entry.card,
+            contract: { id: c.id, name: c.name, version: c.version, ownerAgentId: c.ownerAgentId },
+            ...(signal ? { signal } : {}),
+          })
+            .catch(() => undefined)
+            .finally(() => {
+              rv.live.delete(key);
+              rv.done.add(key);
+              deps.onSettled?.(rt);
+            });
+        }
+      }
+
       for (const id of fresh.slice(0, cap)) {
         const entry = tasks.find((x) => x.row.id === id)!;
-        const agentId = entry.card.lane === "qa" ? "qa-01" : seatFor(proposal, seatN++);
+        const agentId = entry.card.lane === "qa" ? "qa-01" : seatFor(proposal, entry.card.lane, busy);
+        if (!agentId) continue; // every developer is busy: try again next tick
+        busy.add(agentId);
         mine.add(id);
         setStage(rt, id, "working");
         void runSingleTask(rt, entry.card, deps.host, { agentId, ...(signal ? { signal } : {}) })

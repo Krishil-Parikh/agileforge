@@ -3,7 +3,7 @@
 // Sprint planning, the DAG and parallel lanes come in P9/P10 and reuse these steps.
 import { existsSync } from "node:fs";
 import type { TaskOutcome } from "@agileforge/a2a";
-import { addWorktree, INTEGRATED, normaliseRepo, revParse, worktreeDir } from "@agileforge/gitops";
+import { addWorktree, INTEGRATED, normaliseRepo, rebaseOnto, revParse, worktreeDir } from "@agileforge/gitops";
 import { LeaseManager } from "@agileforge/scheduler";
 import type { TaskStage } from "@agileforge/store";
 import { assignTask } from "./a2a-ops.ts";
@@ -193,6 +193,13 @@ export async function runSingleTask(
       feedback = "You did not commit anything. Commit your changes with git_commit.";
       leases.touch(card.id); // activity renews the lease (§16.5)
       continue;
+    }
+    // §16.3: rebase onto the latest integrated before asking to merge, if it moved while we worked. A conflict
+    // is left to the merge queue, which reports it (git.conflict) and reopens the task with the files.
+    if (revParse(repo, INTEGRATED) !== base) {
+      const rb = rebaseOnto(info.path, INTEGRATED);
+      if (rb.status === "rebased")
+        rt.tx(() => rt.emit({ type: "git.rebased", agentId, taskId: card.id, payload: { branch, onto: rb.onto } }));
     }
     setStage(rt, card.id, "merging");
     setStage(rt, card.id, "qa_testing");

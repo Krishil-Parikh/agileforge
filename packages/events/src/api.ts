@@ -88,7 +88,29 @@ export interface ProjectState {
   tasks: TaskView[];
   approvals: ApprovalView[];
   checkpoints: CheckpointView[];
+  /** Latest version of each contract (P10-14: contract edges in the DAG, agent inspector). */
+  contracts?: ContractView[];
+  /** Active (unreleased, unexpired) path leases (P10-14: agent inspector). */
+  leases?: LeaseView[];
   lastSeq: number;
+}
+
+export interface ContractView {
+  id: string;
+  name: string;
+  kind: string;
+  version: number;
+  status: string;
+  ownerAgentId: string;
+  consumerAgentIds: string[];
+}
+
+export interface LeaseView {
+  taskId: string;
+  agentId: string;
+  pattern: string;
+  mode: string;
+  expiresAt: number;
 }
 
 export type CheckStatus = "ok" | "missing" | "optional" | "outdated" | "degraded";

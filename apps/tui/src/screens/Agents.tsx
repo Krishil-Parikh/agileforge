@@ -2,13 +2,14 @@
 import type { AgentView } from "@agileforge/events";
 import { TextAttributes } from "@opentui/core";
 import { useTerminalDimensions } from "@opentui/solid";
-import { createSignal, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import type { App } from "../app.ts";
 import { DiffView } from "../components/DiffView.tsx";
 import { Badge, EmptyState, KeyHints, Panel, Table } from "../components/Panel.tsx";
 import { type StreamRow, StreamView } from "../components/StreamView.tsx";
 import { registerScreenKeys } from "../screen-keys.ts";
 import { agentColor } from "../theme/agent-colors.ts";
+import { contractLines, leaseLines } from "../util/agent-work.ts";
 import { formatTokens, formatUsd } from "../util/format.ts";
 
 export function Agents(props: { app: App }) {
@@ -158,6 +159,28 @@ export function AgentInspector(props: { app: App }) {
             <text fg={t().muted}>{`tokens out ${formatTokens(x().tokensOut)}`}</text>
             <text fg={t().warn}>{`cost ${formatUsd(x().costUsd)}`}</text>
             <text fg={t().muted}>{`profile ${x().modelProfile}`}</text>
+            <text attributes={TextAttributes.BOLD} fg={t().fg}>
+              Leases
+            </text>
+            <Show
+              when={leaseLines(x().id, props.app.state().snapshot?.leases ?? []).length}
+              fallback={<text fg={t().muted}>none</text>}
+            >
+              <For each={leaseLines(x().id, props.app.state().snapshot?.leases ?? [])}>
+                {(l) => <text fg={t().fg}>{l}</text>}
+              </For>
+            </Show>
+            <text attributes={TextAttributes.BOLD} fg={t().fg}>
+              Contracts
+            </text>
+            <Show
+              when={contractLines(x().id, props.app.state().snapshot?.contracts ?? []).length}
+              fallback={<text fg={t().muted}>none</text>}
+            >
+              <For each={contractLines(x().id, props.app.state().snapshot?.contracts ?? [])}>
+                {(l) => <text fg={l.includes(" broken ") ? t().danger : t().fg}>{l}</text>}
+              </For>
+            </Show>
           </>
         )}
       </Show>

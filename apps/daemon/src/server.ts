@@ -13,10 +13,13 @@ import {
 } from "@agileforge/orchestrator";
 import { AppError } from "@agileforge/shared";
 import { z } from "zod";
+import { a2aRoutes } from "./a2a-routes.ts";
+import { contractApiRoutes } from "./contract-api.ts";
 import { documentsRoutes } from "./documents.ts";
 import { durabilityRoutes } from "./durability.ts";
 import { envReport } from "./env-report.ts";
 import { fail, HttpRouter, json, notImplemented } from "./http.ts";
+import { integrationApiRoutes } from "./integration-api.ts";
 import { internalRoutes, type Who } from "./internal.ts";
 import { meetingRoutes } from "./meetings.ts";
 import { memoryRoutes } from "./memory.ts";
@@ -133,6 +136,24 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
   });
   durabilityRoutes(r, { hub: ctx.hub, supervisor: ctx.supervisor });
   meetingRoutes(r, { getRt: (id) => ctx.hub.get(id) });
+  a2aRoutes(r, {
+    hub: ctx.hub,
+    supervisor: ctx.supervisor,
+    who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
+  });
+  contractApiRoutes(r, {
+    hub: ctx.hub,
+    llm: ctx.llm,
+    nudge: (rt) => void ctx.driver.advance(rt).catch(() => undefined),
+    who: (req) => {
+      const t = (req.headers.get("authorization") ?? "").replace(/^Bearer /, "");
+      return ctx.workerTokens.get(t);
+    },
+  });
+  integrationApiRoutes(r, {
+    hub: ctx.hub,
+    who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
+  });
   taskControlRoutes(r, {
     hub: ctx.hub,
     supervisor: ctx.supervisor,

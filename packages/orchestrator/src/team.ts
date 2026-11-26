@@ -68,12 +68,16 @@ export function applyEdits(base: Roster, edits: TeamEdit[] = []): Roster {
           lane: "fullstack",
           skills: [],
         });
+      const before = roster.developers;
       roster.developers = roster.seats.filter((s) => s.role === "developer").length;
+      // An uncapped team grows its parallelism with the new developer; a coupling-lowered cap stays lowered.
+      if (roster.maxParallel >= before) roster.maxParallel = roster.developers;
     } else if (e.action === "remove_developer") {
       const devs = roster.seats.filter((s) => s.role === "developer");
       if (devs.length <= 1) continue;
       roster.seats = roster.seats.filter((s) => s.id !== devs[devs.length - 1]!.id);
       roster.developers = roster.seats.filter((s) => s.role === "developer").length;
+      roster.maxParallel = Math.min(roster.maxParallel, roster.developers);
     } else {
       const seat = roster.seats.find((s) => s.id === e.id);
       if (!seat) continue;

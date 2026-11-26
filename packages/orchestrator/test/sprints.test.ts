@@ -217,3 +217,20 @@ test("active dispatches the ready task, completes when done, review + retro clos
     "rebase before merge",
   );
 }, 120_000);
+
+test("seatFor: lane match first, never a busy developer, null when all are busy (P10-15)", async () => {
+  const { seatFor } = await import("../src/index.ts");
+  const proposal = {
+    roster: {
+      seats: [
+        { id: "dev-fe-01", role: "developer", lane: "frontend" },
+        { id: "dev-be-01", role: "developer", lane: "backend" },
+        { id: "qa-01", role: "qa", lane: "qa" },
+      ],
+    },
+  } as never;
+  expect(seatFor(proposal, "backend", new Set())).toBe("dev-be-01");
+  expect(seatFor(proposal, "frontend", new Set())).toBe("dev-fe-01");
+  expect(seatFor(proposal, "backend", new Set(["dev-be-01"]))).toBe("dev-fe-01"); // free seat, other lane
+  expect(seatFor(proposal, "backend", new Set(["dev-be-01", "dev-fe-01"]))).toBeNull();
+});

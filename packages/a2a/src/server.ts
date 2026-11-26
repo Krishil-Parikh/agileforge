@@ -66,7 +66,11 @@ export type TeamTaskHandler = (input: {
   contextId: string;
   signal: AbortSignal;
   progress: (text: string) => void;
-}) => Promise<{ state: "completed" | "failed" | "input_required"; text: string; data?: Record<string, unknown> }>;
+}) => Promise<{
+  state: "completed" | "failed" | "input_required" | "auth_required";
+  text: string;
+  data?: Record<string, unknown>;
+}>;
 
 class Executor implements AgentExecutor {
   private running = new Map<string, AbortController>();
@@ -122,7 +126,9 @@ class Executor implements AgentExecutor {
           ? TaskStates.COMPLETED
           : r.state === "failed"
             ? TaskStates.FAILED
-            : TaskStates.INPUT_REQUIRED;
+            : r.state === "auth_required"
+              ? TaskStates.AUTH_REQUIRED
+              : TaskStates.INPUT_REQUIRED;
       bus.publish(
         AgentEvent.artifactUpdate({
           taskId,
@@ -205,7 +211,22 @@ export function serveAgent(opts: {
       const ctx = new ServerCallContext({ user: new UnauthenticatedUser() } as never);
       const result = await rpc!.handle(body as Record<string, unknown>, ctx);
       if (result && typeof (result as AsyncGenerator).next === "function") {
-        const gen = result as AsyncGenerator<unknown>;
+        // Error handling follows the SDK's own Express adapter (a2aproject/a2a-js@1.3.0 src/server/express
+        // jsonRpcHandler): a failure before the first event is a plain 200 JSON-RPC error; a failure mid-stream
+        // is an `event: error` SSE frame. Without this, SubscribeToTask on a finished/unknown task (which the
+        // SDK refuses by throwing) would look like an empty, successful stream.
+        const iter = (result as AsyncGenerator<unknown>)[Symbol.asyncIterator]();
+        const rpcError = (e: unknown) => ({
+          jsonrpc: "2.0",
+          id: (body as { id?: unknown }).id ?? null,
+          error: JsonRpcTransportHandler.mapToJSONRPCError(e),
+        });
+        let first: IteratorResult<unknown>;
+        try {
+          first = await iter.next();
+        } catch (e) {
+          return Response.json(rpcError(e));
+        }
         const enc = new TextEncoder();
         return new Response(
           new ReadableStream({
@@ -213,7 +234,11 @@ export function serveAgent(opts: {
               // Heartbeat comments keep long, quiet task streams alive.
               const hb = setInterval(() => c.enqueue(enc.encode(": hb\n\n")), 15_000);
               try {
-                for await (const chunk of gen) c.enqueue(enc.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+                if (!first.done) c.enqueue(enc.encode(`data: ${JSON.stringify(first.value)}\n\n`));
+                for (let r = await iter.next(); !r.done; r = await iter.next())
+                  c.enqueue(enc.encode(`data: ${JSON.stringify(r.value)}\n\n`));
+              } catch (e) {
+                c.enqueue(enc.encode(`event: error\ndata: ${JSON.stringify(rpcError(e))}\n\n`));
               } finally {
                 clearInterval(hb);
                 c.close();

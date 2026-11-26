@@ -1,3 +1,4 @@
+export { contractAcceptTool, contractCheckTool, contractProposeTool, contractTools } from "./contracts.ts";
 export { unifiedDiff } from "./diff.ts";
 export { applyHashline, fileTag, hashlineTool, numbered, parseHashline } from "./edit/hashline.ts";
 export { applyEdits, editTool, normalizeForFuzzyMatch } from "./edit/replace.ts";
@@ -18,4 +19,15 @@ export {
 export { capTail, MAX_BYTES, MAX_LINES, spill } from "./truncate.ts";
 export * from "./types.ts";
 export const PACKAGE_NAME = "@agileforge/tools";
+export { integrationContinueTool } from "./integration.ts";
+export { newDiagnosticsGate } from "./lsp/gate.ts";
+export { defaultServers, diagnosticIdentity, LspManager, lspFor, setLspManager } from "./lsp/manager.ts";
+export {
+  lspDefinitionTool,
+  lspDiagnosticsTool,
+  lspMoveFileTool,
+  lspReferencesTool,
+  lspRenameTool,
+  lspTools,
+} from "./lsp/tools.ts";
 export { McpConnection, type McpServerSpec } from "./mcp.ts";

@@ -1,4 +1,12 @@
-export { fetchAgentCard, sendTask, type TaskOutcome } from "./client.ts";
+export {
+  fetchAgentCard,
+  isFinal,
+  type SendTaskOptions,
+  sendTask,
+  subscribeTask,
+  type TaskOutcome,
+  type TaskState,
+} from "./client.ts";
 export {
   fromA2AMessage,
   ROLE_AGENT,
@@ -10,6 +18,14 @@ export {
   toWireMessage,
   type WireMessage,
 } from "./envelope.ts";
+export {
+  A2ARouter,
+  ARTIFACT_TOKEN_LIMIT,
+  MSG_LIMIT,
+  type RouteResult,
+  type RouterDeps,
+  type TaskThread,
+} from "./router.ts";
 export {
   type AgentCardInput,
   type AgentServer,

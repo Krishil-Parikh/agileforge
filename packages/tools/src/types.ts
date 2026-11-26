@@ -41,8 +41,32 @@ export interface ToolContext {
   onOutput?: (chunk: string, stream: "stdout" | "stderr") => void;
   /** Extra write gate (leases, task scope); fs tools call it before writing. Return a reason to deny. */
   checkWrite?: (absPath: string) => string | undefined;
+  /** Contract ledger bridge (worker → daemon). Absent = contract tools answer "not wired". */
+  contracts?: ContractAccess;
+  /** Integration mode bridge (P10-13): finish the stopped rebase in this worktree. Absent = not wired. */
+  integration?: IntegrationAccess;
   /** Tags handed out by `read` (hashline), keyed by absolute path. */
   seenTags?: Map<string, string>;
+}
+
+/** The daemon-side contract ledger as the worker sees it (P10-06). */
+export interface ContractAccess {
+  propose(o: {
+    name: string;
+    kind: string;
+    spec: string;
+    consumers: string[];
+  }): Promise<{ id: string; version: number; status: string }>;
+  latest(name: string): Promise<{ id: string; version: number; status: string; spec: string; kind: string } | null>;
+  accept(id: string): Promise<{ status: string }>;
+  reject(id: string, note: string): Promise<{ status: string; escalated: boolean }>;
+  check(id: string): Promise<{ ok: boolean; detail: string }>;
+}
+
+/** The worktree's stopped rebase as the agent sees it (worker → daemon bridge; the daemon runs gitops). */
+export interface IntegrationAccess {
+  /** Refuses while conflict markers remain; otherwise stages and continues the rebase. */
+  continue(): Promise<{ status: "rebased" | "conflicts" | "unresolved" | "not_integrating"; report: string }>;
 }
 
 export interface Tool<A extends z.ZodTypeAny = z.ZodTypeAny> {

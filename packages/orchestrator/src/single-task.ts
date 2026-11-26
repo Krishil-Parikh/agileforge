@@ -2,9 +2,23 @@
 // worktree from integrated HEAD → dispatch over A2A → developer edits/tests/commits → integrator merges → done.
 // Sprint planning, the DAG and parallel lanes come in P9/P10 and reuse these steps.
 import { existsSync } from "node:fs";
-import { sendTask, type TaskOutcome } from "@agileforge/a2a";
-import { addWorktree, INTEGRATED, normaliseRepo, revParse, worktreeDir } from "@agileforge/gitops";
+import type { TaskOutcome } from "@agileforge/a2a";
+import {
+  addWorktree,
+  continueIntegration,
+  formatConflictReport,
+  INTEGRATED,
+  type IntegrationState,
+  isRebasing,
+  normaliseRepo,
+  rebaseOnto,
+  revParse,
+  startIntegration,
+  worktreeDir,
+} from "@agileforge/gitops";
+import { LeaseManager } from "@agileforge/scheduler";
 import type { TaskStage } from "@agileforge/store";
+import { assignTask } from "./a2a-ops.ts";
 import type { ProjectRuntime } from "./hub.ts";
 import { requestMerge } from "./integrator.ts";
 import { agentPaths } from "./paths.ts";
@@ -112,12 +126,14 @@ export async function runSingleTask(
   const branch = branchFor(card);
   const maxAttempts = opts.maxAttempts ?? 2;
   let feedback = "";
+  // Integration mode (P10-13; TA §17.2): set when the branch is mid-rebase with conflicts for the agent to resolve.
+  let mode: "integration" | undefined;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const base = revParse(repo, INTEGRATED);
     const wt = worktreeDir(repo, agentId);
     const info = addWorktree(repo, wt, branch, attempt === 1 ? base : revParse(repo, branch));
     rt.tx(() => {
-      rt.repos.tasks.update(card.id, { attempts: attempt, updated_at: Date.now() });
+      rt.repos.tasks.update(card.id, { attempts: attempt, assigned_agent_id: agentId, updated_at: Date.now() });
       rt.repos.agents.update(agentId, { worktree_path: info.path, status: "working" });
       rt.emit({
         type: "git.worktree_created",
@@ -126,11 +142,38 @@ export async function runSingleTask(
         payload: { path: info.path, branch, baseSha: base },
       });
     });
+    // Lease gate (P10-02): the task's allowed globs must be free (or already ours). Conflicts block the
+    // task with the holder's identity and send the holder a heads-up; nothing queues silently.
+    const leases = new LeaseManager(rt.store);
+    const grant = leases.acquire(card.id, agentId, card.allowed_paths);
+    if (grant.denied.length) {
+      const holder = grant.denied[0]!;
+      const holderRow = rt.repos.tasks.get(holder.holderTaskId);
+      rt.tx(() => {
+        leases.release(card.id); // keep it clean: partial grants do not linger while blocked
+        if (holderRow?.assigned_agent_id)
+          rt.emit({
+            type: "agent.message",
+            agentId: holderRow.assigned_agent_id,
+            payload: {
+              from: "scheduler",
+              to: holderRow.assigned_agent_id,
+              body: `${card.id} wants lease on ${holder.pattern} (yours until ${new Date(holder.expiresAt).toISOString()}). Release finished paths to unblock the sprint.`,
+              kind: "lease_request",
+              contextId: `task-${holderRow.id}`,
+            },
+          });
+      });
+      setStage(rt, card.id, "blocked", `lease held by ${holder.holderTaskId} (${holder.pattern})`);
+      return { taskId: card.id, stage: "blocked", detail: `lease held by ${holder.holderTaskId}` };
+    }
     setStage(rt, card.id, "working");
     // Workers run the developer *execution* profile (write/test/commit) for their lane; the role persona
     // (qa review, architect) is expressed through the task prompt and mode, not by swapping the tool profile.
     const worker = await host.ensureWorker(rt, agentId, { profile: "developer", displayName: agentId });
-    const outcome = await sendTask({
+    // assignTask records the a2a_tasks row, turns INPUT/AUTH_REQUIRED into approvals and continues as a
+    // referenced task once the human answers (§18.2).
+    const { outcome } = await assignTask(rt, {
       url: worker.url,
       token: worker.token,
       contextId: `task-${card.id}`,
@@ -152,6 +195,7 @@ export async function runSingleTask(
           allowedPaths: card.allowed_paths,
           acceptance: card.acceptance,
           reqIds: card.req_ids,
+          ...(mode ? { mode } : {}),
         },
       },
     });
@@ -160,20 +204,55 @@ export async function runSingleTask(
       setStage(rt, card.id, "blocked", `agent stopped: ${outcome.text.slice(0, 200)}`);
       return { taskId: card.id, stage: "blocked", outcome, detail: outcome.text };
     }
-    if (revParse(repo, branch) === base) {
+    if (mode === "integration" || isRebasing(info.path)) {
+      // The agent edited the conflicted files; finish the rebase (it may stop again on a later commit).
+      const c = continueIntegration(info.path);
+      if (c.status === "conflicts" || c.status === "unresolved") {
+        feedback = integrationFeedback(c);
+        continue;
+      }
+      mode = undefined;
+      rt.tx(() => rt.emit({ type: "git.rebased", agentId, taskId: card.id, payload: { branch, onto: INTEGRATED } }));
+    } else if (revParse(repo, branch) === base) {
       feedback = "You did not commit anything. Commit your changes with git_commit.";
+      leases.touch(card.id); // activity renews the lease (§16.5)
       continue;
+    }
+    // §16.3: rebase onto the latest integrated before asking to merge, if it moved while we worked. A conflict
+    // is left to the merge queue, which reports it (git.conflict) and reopens the task with the files.
+    if (revParse(repo, INTEGRATED) !== base) {
+      const rb = rebaseOnto(info.path, INTEGRATED);
+      if (rb.status === "rebased")
+        rt.tx(() => rt.emit({ type: "git.rebased", agentId, taskId: card.id, payload: { branch, onto: rb.onto } }));
     }
     setStage(rt, card.id, "merging");
     setStage(rt, card.id, "qa_testing");
-    const merge = await requestMerge(rt, {
+    const mergeArgs = {
       taskId: card.id,
       branch,
       agentId,
       ...(card.test_command ? { testCommand: card.test_command } : {}),
-    });
+    };
+    let merge = await requestMerge(rt, mergeArgs);
+    if (merge.status === "conflict") {
+      // Enter integration mode: rebase onto integrated in the worktree and leave any conflict for the agent.
+      const s = startIntegration(info.path, INTEGRATED);
+      if (s.status === "rebased") {
+        // git resolved it on a replay (e.g. the conflicting change was already upstream): try once more now.
+        rt.tx(() => rt.emit({ type: "git.rebased", agentId, taskId: card.id, payload: { branch, onto: INTEGRATED } }));
+        merge = await requestMerge(rt, mergeArgs);
+      } else if (s.status === "conflicts") {
+        mode = "integration";
+        feedback = integrationFeedback(s);
+        setStage(rt, card.id, "working", "integration mode: resolve conflicts");
+        continue;
+      }
+    }
     if (merge.status === "merged") {
-      rt.tx(() => rt.repos.tasks.update(card.id, { merge_sha: merge.integratedSha, updated_at: Date.now() }));
+      rt.tx(() => {
+        rt.repos.tasks.update(card.id, { merge_sha: merge.integratedSha, updated_at: Date.now() });
+        leases.release(card.id); // integrated now owns those paths
+      });
       setStage(rt, card.id, "done");
       return { taskId: card.id, stage: "done", outcome, mergeSha: merge.integratedSha, detail: outcome.text };
     }
@@ -191,4 +270,14 @@ export async function runSingleTask(
   }
   setStage(rt, card.id, "blocked", feedback);
   return { taskId: card.id, stage: "blocked", detail: feedback };
+}
+
+/** What the agent is told in integration mode: the conflict report and how to finish (TA §17.2). */
+function integrationFeedback(s: Extract<IntegrationState, { status: "conflicts" | "unresolved" }>): string {
+  return [
+    `INTEGRATION MODE: your branch is being rebased onto integrated and stopped on conflicts in ${s.files.map((f) => f.path).join(", ")}.`,
+    "Edit each file to keep BOTH sides' intent and remove every conflict marker, run the tests, then call",
+    "integration_continue (do not git_commit; the rebase commits for you). Conflict report:",
+    formatConflictReport(s.files),
+  ].join("\n");
 }

@@ -12,6 +12,7 @@
     "@agileforge/env": "workspace:*",
     "@agileforge/events": "workspace:*",
     "@agileforge/llm": "workspace:*",
+    "@agileforge/gitops": "workspace:*",
     "@agileforge/orchestrator": "workspace:*",
     "@agileforge/policy": "workspace:*",
     "@agileforge/shared": "workspace:*",

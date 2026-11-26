@@ -9,9 +9,14 @@ import { type PhaseRunner, transition } from "./lifecycle.ts";
 import { type PreflightOptions, runPreflight } from "./preflight.ts";
 import { ensureRepo } from "./single-task.ts";
 
+/** Delay before honouring a nudge that arrived mid-run. */
+export const RERUN_DELAY_MS = 50;
+
 export class LifecycleDriver {
   private runners = new Map<ProjectPhase, PhaseRunner>();
   private active = new Map<string, Promise<ProjectPhase>>();
+  /** Projects nudged while a run was in flight: run once more when it ends, so the nudge is not lost. */
+  private again = new Set<string>();
 
   register(...rs: PhaseRunner[]): this {
     for (const r of rs) this.runners.set(r.phase, r);
@@ -25,8 +30,21 @@ export class LifecycleDriver {
   /** Advance `rt` as far as registered runners allow. Concurrent calls for one project share a single run. */
   advance(rt: ProjectRuntime, signal: AbortSignal = new AbortController().signal): Promise<ProjectPhase> {
     const cur = this.active.get(rt.id);
-    if (cur) return cur;
-    const run = this.loop(rt, signal).finally(() => this.active.delete(rt.id));
+    if (cur) {
+      this.again.add(rt.id);
+      return cur;
+    }
+    // Start the loop after `active` is set: a runner that nudges synchronously from inside its run must be seen
+    // as "mid-run" (re-run later), not start a second, nested loop.
+    const run = Promise.resolve()
+      .then(() => this.loop(rt, signal))
+      .finally(() => {
+        this.active.delete(rt.id);
+        // Re-run on a timer tick, never a microtask: a runner whose round needs no real I/O (fake providers, quick
+        // ticks) must not be able to starve the HTTP server and timers by nudging itself.
+        if (this.again.delete(rt.id) && !signal.aborted)
+          setTimeout(() => void this.advance(rt, signal).catch(() => undefined), RERUN_DELAY_MS);
+      });
     this.active.set(rt.id, run);
     return run;
   }

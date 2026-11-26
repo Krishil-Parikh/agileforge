@@ -14,3 +14,16 @@ export {
 } from "./worktrees.ts";
 export const PACKAGE_NAME = "@agileforge/gitops";
 export { commitPathsOnto } from "./commit-onto.ts";
+export {
+  abortIntegration,
+  type ConflictBlock,
+  type ConflictFile,
+  continueIntegration,
+  formatConflictReport,
+  type IntegrationState,
+  isRebasing,
+  scanConflictLines,
+  scanFiles,
+  startIntegration,
+} from "./conflicts.ts";
+export { isAncestor, type RebaseResult, rebaseOnto } from "./rebase.ts";

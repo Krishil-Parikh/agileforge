@@ -1,3 +1,4 @@
+export { type A2aDeps, a2aRoutes, routerFor } from "./a2a-routes.ts";
 export { type DocumentsDeps, documentsRoutes } from "./documents.ts";
 export { errorResponse, fail, type Handler, HttpRouter, json } from "./http.ts";
 export { type RunningDaemon, type StartOptions, startDaemon, VERSION } from "./main.ts";

@@ -1,3 +1,4 @@
+export { type AssignOptions, type AssignResult, assignTask, MAX_HUMAN_ROUNDS } from "./a2a-ops.ts";
 export { type Decision as ApprovalDecision, requestApproval, resolveApproval, waitForApproval } from "./approvals.ts";
 export {
   agentCursors,
@@ -7,6 +8,7 @@ export {
   takeCheckpoint,
   writeSessionLeaf,
 } from "./checkpoint-service.ts";
+export { NO_WRITES, runContractReview } from "./contract-review.ts";
 export { isPaused, pauseProject, resumeProject, type WorkerControl } from "./control.ts";
 export { type NewProject, ProjectHub, ProjectRuntime } from "./hub.ts";
 export { type MergeOutcome, mergeQueue, requestMerge } from "./integrator.ts";
@@ -39,12 +41,22 @@ export {
   type SingleTaskResult,
   setStage,
 } from "./single-task.ts";
+export { seatFor } from "./sprints-run.ts";
 export { branchFor, parseTaskCard, type TaskCard, TaskCardSchema, taskCardYaml } from "./task-card.ts";
 export * from "./types.ts";
 export { agentView, approvalView, badgeFor, projectState, type RecoveryInfo, summary, taskView } from "./views.ts";
 export const PACKAGE_NAME = "@agileforge/orchestrator";
 export { ceremony, clearCeremonyCache, meetingMode, renderTemplate } from "./ceremony.ts";
 export * from "./complexity.ts";
+export {
+  acceptContract,
+  checkContract,
+  contractPath,
+  NEGOTIATION_ROUNDS,
+  proposeContract,
+  rejectContract,
+  type SyncDeps,
+} from "./contract-sync.ts";
 export {
   type DocsPhaseOptions,
   docsDraftRunner,

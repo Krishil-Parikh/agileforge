@@ -45,7 +45,17 @@ export interface TaskAssignment {
   reqIds: string[];
   /** Starting mode (TA §10.4): `planning` for tasks that must be planned first (plan mode). */
   mode?: Mode;
+  /**
+   * What the agent is asked to do with the card. Default: implement, test and git_commit. Runs that must not
+   * commit (contract sync review, P10-15) pass their own instructions.
+   */
+  instructions?: string;
 }
+
+export const IMPLEMENT_INSTRUCTIONS =
+  "Implement this task now using your tools. Nothing happens unless you call a tool: " +
+  "files are only written by write/edit, tests only run through run_tests, and work only counts once git_commit " +
+  "succeeds. Do not describe changes you have not made. When git_commit has succeeded, reply with a short report.";
 
 export interface AgentConfig {
   projectId: string;
@@ -259,6 +269,16 @@ export class AgentRuntime {
         taskId: t.taskId,
         spillDir: join(this.c.agentDir, "spill"),
         seenTags: new Map(),
+        // Contract tools bridge to the daemon ledger (P10-06).
+        contracts: {
+          propose: (o) => this.c.link.contracts("propose", o),
+          latest: (name) => this.c.link.contracts("latest", { name }),
+          accept: (id) => this.c.link.contracts("accept", { id, agentId: this.c.agentId }),
+          reject: (id, note) => this.c.link.contracts("reject", { id, note, agentId: this.c.agentId }),
+          check: (id) => this.c.link.contracts("check", { id, root: t.worktree }),
+        },
+        // Integration mode (P10-13): the daemon finishes the rebase it left stopped in this agent's worktree.
+        integration: { continue: () => this.c.link.integration("continue") },
         checkWrite: (abs) =>
           globs.length && !globs.some((g) => g.match(relPath(abs)))
             ? `${relPath(abs)} is outside this task's allowed paths`
@@ -271,16 +291,7 @@ export class AgentRuntime {
     });
     progress(`started ${t.taskId}`);
     try {
-      return await loop.run(
-        [
-          userText(
-            `${taskCardText(t)}\n\nImplement this task now using your tools. Nothing happens unless you call a tool: ` +
-              "files are only written by write/edit, tests only run through run_tests, and work only counts once git_commit " +
-              "succeeds. Do not describe changes you have not made. When git_commit has succeeded, reply with a short report.",
-          ),
-        ],
-        ac.signal,
-      );
+      return await loop.run([userText(`${taskCardText(t)}\n\n${t.instructions ?? IMPLEMENT_INSTRUCTIONS}`)], ac.signal);
     } finally {
       await killJobsOf(this.c.agentId);
       this.session.addMarker("task_end", { taskId: t.taskId });

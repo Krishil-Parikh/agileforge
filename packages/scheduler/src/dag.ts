@@ -94,16 +94,20 @@ export function pathsOverlap(a: string[], b: string[]): boolean {
  * The parallel batch the scheduler may start now (§16.2 step 3): greedy over DAG order — a task joins the
  * batch only if it shares no path with a member, and shares no *un-agreed* contract with one.
  * `contractState(id)` returns "agreed" | "proposed" | … for tasks that share a contract.
+ * `running` are tasks already in flight: they count as batch members, so a task started on a later tick is held to
+ * the same rules (without this, the second of a pair sharing an un-agreed contract started one tick later).
  */
 export function parallelBatch(
   dag: Dag,
   ready: string[],
   contractState: (id: string) => Record<string, string> = () => ({}),
+  running: string[] = [],
 ): string[] {
   const batch: string[] = [];
+  const members = (): string[] => [...running.filter((r) => dag.nodes.has(r)), ...batch];
   for (const id of dag.order.filter((x) => ready.includes(x))) {
     const task = dag.nodes.get(id)!;
-    const clash = batch.some((bid) => {
+    const clash = members().some((bid) => {
       const other = dag.nodes.get(bid)!;
       if (pathsOverlap(task.allowed_paths, other.allowed_paths)) return true;
       const shared = task.contracts.filter((c) => other.contracts.includes(c));

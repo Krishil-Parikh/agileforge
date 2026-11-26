@@ -27,6 +27,7 @@ import {
 } from "@agileforge/orchestrator";
 import { newId, randomToken, redact } from "@agileforge/shared";
 import { createDaemonLLM } from "./llm.ts";
+import { deliverNotices } from "./notices.ts";
 import { type DaemonContext, serve } from "./server.ts";
 import { WorkerSupervisor } from "./workers.ts";
 
@@ -147,6 +148,8 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
   };
   // graph_refresh + notify now run through the outbox (registerMergeEffects); mergeListeners stay available
   // for extra subscribers but the daemon no longer double-refreshes here.
+  // "integrated moved" / lease-request notices reach the addressed agent's live session (P10-10).
+  deliverNotices((fn) => hub.onEvent(fn), supervisor);
   const ctx: DaemonContext = {
     supervisor,
     driver,

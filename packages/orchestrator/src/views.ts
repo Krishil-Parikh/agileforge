@@ -169,6 +169,42 @@ export function projectState(rt: ProjectRuntime, recovery?: RecoveryInfo, budget
         deps.filter((d) => d.task_id === t.id).map((d) => d.depends_on),
       ),
     ),
+    contracts: rt.store
+      .all<{
+        id: string;
+        name: string;
+        kind: string;
+        version: number;
+        status: string;
+        owner_agent_id: string;
+        consumer_agent_ids_json: string;
+      }>(
+        `SELECT c.* FROM contracts c WHERE c.project_id=$p AND c.version =
+           (SELECT MAX(version) FROM contracts x WHERE x.project_id=c.project_id AND x.name=c.name) ORDER BY c.name`,
+        { p: p.id },
+      )
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        kind: c.kind,
+        version: c.version,
+        status: c.status,
+        ownerAgentId: c.owner_agent_id,
+        consumerAgentIds: parseJson<string[]>(c.consumer_agent_ids_json, []),
+      })),
+    leases: rt.store
+      .all<{ task_id: string; agent_id: string; pattern: string; mode: string; expires_at: number }>(
+        `SELECT l.task_id, l.agent_id, l.pattern, l.mode, l.expires_at FROM leases l JOIN tasks t ON t.id=l.task_id
+         WHERE t.project_id=$p AND l.released_at IS NULL AND l.expires_at > $now ORDER BY l.agent_id, l.pattern`,
+        { p: p.id, now: Date.now() },
+      )
+      .map((l) => ({
+        taskId: l.task_id,
+        agentId: l.agent_id,
+        pattern: l.pattern,
+        mode: l.mode,
+        expiresAt: l.expires_at,
+      })),
     approvals: rt.store
       .all<ApprovalRow>(
         "SELECT * FROM approvals WHERE project_id=$p ORDER BY status='pending' DESC, created_at DESC LIMIT 200",

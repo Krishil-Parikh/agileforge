@@ -23,12 +23,13 @@ import type { LLMClient } from "@agileforge/llm";
 import { buildDag, parallelBatch, readySet } from "@agileforge/scheduler";
 import { ceremony } from "./ceremony.ts";
 import { takeCheckpoint } from "./checkpoint-service.ts";
+import { runContractReview } from "./contract-review.ts";
 import { docsFs } from "./docs-phase.ts";
 import type { ProjectRuntime } from "./hub.ts";
 import { RuntimeMeetingHost, seatParticipant } from "./kickoff.ts";
 import type { PhaseOutcome, PhaseRunner } from "./lifecycle.ts";
 import { degradedModes } from "./preflight.ts";
-import { type AgentHost, runSingleTask, setStage } from "./single-task.ts";
+import { type AgentHost, ensureDeveloper, runSingleTask, setStage } from "./single-task.ts";
 import { sprintHistory } from "./sprints.ts";
 import { parseTaskCard, taskCardYaml } from "./task-card.ts";
 import { readProjectInput, type TeamProposal, writeProjectInput } from "./team.ts";
@@ -43,10 +44,20 @@ export interface SprintRunDeps {
 
 const dispatched = new Map<string, Set<string>>();
 
-const seatFor = (proposal: TeamProposal | null, n: number): string => {
+/** Contract reviews per project, keyed `${contractId}:${agentId}` (one review per contract version + consumer). */
+const reviews = new Map<string, { live: Map<string, string>; done: Set<string> }>();
+
+/**
+ * A free developer for a task (P10-15): never one already running a task or a contract review (two tasks in one
+ * worktree would clobber each other), preferring the seat whose lane matches the card, then a fullstack seat.
+ * Null when every developer is busy — the task waits for the next tick.
+ */
+export function seatFor(proposal: TeamProposal | null, lane: string, busy: Set<string>): string | null {
   const seats = (proposal?.roster.seats ?? []).filter((s) => s.role === "developer");
-  return (seats[n % Math.max(1, seats.length)] ?? { id: "dev-01" }).id;
-};
+  if (!seats.length) return busy.has("dev-01") ? null : "dev-01";
+  const free = seats.filter((s) => !busy.has(s.id));
+  return (free.find((s) => s.lane === lane) ?? free.find((s) => s.lane === "fullstack") ?? free[0])?.id ?? null;
+}
 
 const writeFileTo = (rt: ProjectRuntime, relPath: string, content: string): void => {
   const to = join(rt.project.repo_path, relPath);
@@ -150,17 +161,78 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
       );
       const state = new Map(allCards.map((x) => [x.row.id, x.row.stage as never]));
       const running = tasks.filter((x) => ["working", "merging", "qa_testing"].includes(x.row.stage)).length;
-      const fresh = parallelBatch(dag, readySet(dag, state)).filter(
+      // The parallel gate (§16.3): DAG-ready tasks with disjoint paths AND agreed shared contracts start;
+      // the human's reserved slot lets one human-flagged task exceed maxParallel (never queue behind agents).
+      const { ContractLedger } = await import("@agileforge/contracts");
+      const ledger = new ContractLedger(rt.store);
+      const contractState = (id: string): Record<string, string> => {
+        const card = allCards.find((x) => x.row.id === id)?.card;
+        const out: Record<string, string> = {};
+        for (const name of card?.contracts ?? []) out[name] = ledger.isAgreed(rt.id, name) ? "agreed" : "proposed";
+        return out;
+      };
+      const humanReserved = tasks.some((x) => x.card.acceptance.some((a) => a.startsWith("human:")));
+      const inFlight = allCards
+        .filter((x) => ["working", "merging", "qa_testing"].includes(x.row.stage))
+        .map((x) => x.row.id);
+      const fresh = parallelBatch(dag, readySet(dag, state), contractState, inFlight).filter(
         (id) => sprintIds.has(id) && !mine.has(id) && state.get(id) === "working_queued",
       );
-      let seatN = 0;
-      for (const id of fresh.slice(0, Math.max(0, maxParallel - running))) {
+      const cap = Math.max(0, maxParallel - running) + (humanReserved && running >= maxParallel ? 1 : 0);
+      const rv = reviews.get(rt.id) ?? { live: new Map<string, string>(), done: new Set<string>() };
+      reviews.set(rt.id, rv);
+      const busy = new Set<string>([
+        ...allCards
+          .filter((x) => x.row.assigned_agent_id && ["working", "merging", "qa_testing"].includes(x.row.stage))
+          .map((x) => x.row.assigned_agent_id!),
+        ...rv.live.values(),
+      ]);
+
+      // Contract sync (TA §16.7): a ready task held back only by a PROPOSED shared contract brings its consumer
+      // in to review it now, so the pair can run in parallel once it is agreed (instead of one after the other).
+      for (const id of readySet(dag, state)) {
+        if (fresh.includes(id) || !sprintIds.has(id) || mine.has(id) || state.get(id) !== "working_queued") continue;
+        const entry = tasks.find((x) => x.row.id === id);
+        if (!entry || entry.card.lane === "qa") continue;
+        for (const name of entry.card.contracts) {
+          const c = ledger.latest(rt.id, name);
+          if (!c || c.status !== "proposed") continue;
+          const agentId = seatFor(proposal, entry.card.lane, new Set([...busy, c.ownerAgentId]));
+          if (!agentId) continue;
+          const key = `${c.id}:${agentId}`;
+          if (rv.live.has(key) || rv.done.has(key)) continue;
+          rv.live.set(key, agentId);
+          busy.add(agentId);
+          void runContractReview(rt, deps.host, {
+            agentId,
+            card: entry.card,
+            contract: { id: c.id, name: c.name, version: c.version, ownerAgentId: c.ownerAgentId },
+            ...(signal ? { signal } : {}),
+          })
+            .catch(() => undefined)
+            .finally(() => {
+              rv.live.delete(key);
+              rv.done.add(key);
+              deps.onSettled?.(rt);
+            });
+        }
+      }
+
+      for (const id of fresh.slice(0, cap)) {
         const entry = tasks.find((x) => x.row.id === id)!;
-        const agentId = entry.card.lane === "qa" ? "qa-01" : seatFor(proposal, seatN++);
+        const agentId = entry.card.lane === "qa" ? "qa-01" : seatFor(proposal, entry.card.lane, busy);
+        if (!agentId) continue; // every developer is busy: try again next tick
+        busy.add(agentId);
         mine.add(id);
+        // Record the assignee now: the busy set of the next tick reads it (sprint rows start unassigned).
+        ensureDeveloper(rt, agentId, entry.card.lane);
+        rt.tx(() => rt.repos.tasks.update(id, { assigned_agent_id: agentId, updated_at: Date.now() }));
         setStage(rt, id, "working");
         void runSingleTask(rt, entry.card, deps.host, { agentId, ...(signal ? { signal } : {}) })
-          .catch(() => undefined)
+          // Never swallow a dispatch failure: block the task with the error so it is visible and retryable.
+          .catch((e) =>
+            setStage(rt, id, "blocked", `dispatch failed: ${String(e instanceof Error ? e.message : e).slice(0, 300)}`),
+          )
           .finally(() => {
             mine.delete(id);
             deps.onSettled?.(rt);
@@ -197,7 +269,8 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
         writeProjectInput(rt, "standup_state", { at: Date.now(), merges: doneCount, number: n });
         await takeCheckpoint(rt, "standup_complete", res.path).catch(() => undefined);
       }
-      deps.onSettled?.(rt);
+      // No self-nudge here: the runner is woken by task / contract-review settlement and ledger changes. (A nudge
+      // from inside its own run re-runs it once the run ends — doing that unconditionally loops forever.)
       return {
         detail: `${running}/${tasks.length} tasks dispatched, ${doneCount} done (velocity ${sprintHistory(rt).length})`,
       };

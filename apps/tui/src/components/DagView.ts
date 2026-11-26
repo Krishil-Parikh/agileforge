@@ -53,3 +53,62 @@ export function dagLines(nodes: DagNode[], maxWidth = 110): string[] {
   }
   return lines;
 }
+
+// ---- Parallel lanes + contract edges (design §6.8, plan P10-14) ----
+
+export interface LaneNode extends DagNode {
+  lane: string | null;
+  /** Contract names from the task card. */
+  contracts: string[];
+}
+
+export interface ContractEdgeInfo {
+  name: string;
+  version: number;
+  status: string;
+}
+
+const CONTRACT_MARK: Record<string, string> = {
+  proposed: "?",
+  agreed: "=",
+  fulfilled: "◐",
+  verified: "●",
+  broken: "✗",
+};
+
+/**
+ * One block per lane (parallel developers side by side in time, one lane per row group). A dependency on a task
+ * in another lane is shown as `↖T-001` so cross-lane waits stay visible.
+ */
+export function laneLines(nodes: LaneNode[], maxWidth = 110): string[] {
+  const lanes = [...new Set(nodes.map((n) => n.lane ?? "unassigned"))];
+  const laneOf = new Map(nodes.map((n) => [n.id, n.lane ?? "unassigned"]));
+  const out: string[] = [];
+  for (const lane of lanes) {
+    const mine = nodes.filter((n) => (n.lane ?? "unassigned") === lane);
+    out.push(`── ${lane} (${mine.length}) ${"─".repeat(Math.max(0, Math.min(60, maxWidth) - lane.length - 8))}`);
+    // In-lane layout; cross-lane deps become a marker on the cell instead of a column shift.
+    const local = mine.map((n) => {
+      const cross = n.dependsOn.filter((d) => laneOf.has(d) && laneOf.get(d) !== lane);
+      return {
+        ...n,
+        dependsOn: n.dependsOn.filter((d) => laneOf.get(d) === lane),
+        title: cross.length ? `${cross.map((d) => `↖${d}`).join(" ")} ${n.title}` : n.title,
+      };
+    });
+    for (const l of dagLines(local, maxWidth)) out.push(`  ${l}`);
+  }
+  return out;
+}
+
+/** `⇄ orders-api v2 = agreed: T-001 (backend) ↔ T-002 (frontend)` — tasks that share a contract (TA §16.4). */
+export function contractEdges(nodes: LaneNode[], contracts: ContractEdgeInfo[]): string[] {
+  const byName = new Map(contracts.map((c) => [c.name, c]));
+  const names = [...new Set(nodes.flatMap((n) => n.contracts))].sort();
+  return names.map((name) => {
+    const tasks = nodes.filter((n) => n.contracts.includes(name)).map((n) => `${n.id} (${n.lane ?? "-"})`);
+    const c = byName.get(name);
+    const state = c ? `v${c.version} ${CONTRACT_MARK[c.status] ?? "?"} ${c.status}` : "not proposed";
+    return `⇄ ${name} ${state}: ${tasks.join(" ↔ ")}`;
+  });
+}

@@ -1,6 +1,6 @@
 // Screen 14 (QA part) — QA & verification (design §6.14, plan P9-18): runs folded from qa.* events (newest
 // first), the failing tests of the selected run, and the flaky list (flaky-marked results from the P9-09
-// policy). Verification lands here fully in P11; this half is the QA board.
+// policy), plus (P11-11) the verifier's verdict and the RTM rebuilt from git on integrated.
 import type { AnyEvent } from "@agileforge/events";
 import { createSignal, For, Show } from "solid-js";
 import type { App } from "../app.ts";
@@ -67,6 +67,29 @@ export function foldQa(events: AnyEvent[]): { runs: QaRun[]; failures: Record<st
   return { runs: [...runs.values()].reverse(), failures, flaky: [...flaky] };
 }
 
+export interface RtmView {
+  req: string;
+  tasks: string[];
+  testFiles: string[];
+  status: "passing" | "failing" | "untested" | "unimplemented";
+}
+
+export interface VerificationView {
+  integratedSha: string | null;
+  verification: { sha: string; allMet: boolean; gaps: { req: string; reason: string }[] } | null;
+  rtm: RtmView[];
+  reviewFlags: { taskId: string; files: string[] }[];
+}
+
+/** One-line verdict for the panel header. */
+export function verdictLine(v: VerificationView | null): string {
+  if (!v?.verification) return "not verified yet — runs at the end of the last sprint";
+  const met = v.rtm.length - v.verification.gaps.length;
+  return v.verification.allMet
+    ? `ALL MET (${met}/${v.rtm.length}) at ${v.verification.sha.slice(0, 7)}`
+    : `${v.verification.gaps.length} NOT MET at ${v.verification.sha.slice(0, 7)}: ${v.verification.gaps.map((g) => g.req).join(", ")}`;
+}
+
 export function QAScreen(props: { app: App }) {
   const app = props.app;
   const t = () => app.theme();
@@ -74,10 +97,21 @@ export function QAScreen(props: { app: App }) {
   const fold = () => foldQa(app.state().events);
   const runs = () => fold().runs;
   const selected = () => runs()[sel()] ?? null;
+  const [ver, setVer] = createSignal<VerificationView | null>(null);
+  const load = () => {
+    const id = app.projectId();
+    if (id)
+      void app.api
+        .get<VerificationView>(`/projects/${id}/verification`)
+        .then(setVer)
+        .catch(() => setVer(null));
+  };
+  load();
 
   registerScreenKeys("qa", (k) => {
     if (k === "up" || k === "k") setSel((s) => Math.max(0, s - 1));
     else if (k === "down" || k === "j") setSel((s) => Math.min(Math.max(0, runs().length - 1), s + 1));
+    else if (k === "r") load();
     else return false;
     return true;
   });
@@ -123,9 +157,37 @@ export function QAScreen(props: { app: App }) {
           theme={t()}
           hints={[
             ["j/k", "run"],
-            ["(verification in P11)", ""],
+            ["r", "refresh RTM"],
           ]}
         />
+      </Panel>
+      <Panel theme={t()} title="Verification & RTM" width={58}>
+        <text fg={ver()?.verification?.allMet ? t().ok : ver()?.verification ? t().danger : t().muted}>
+          {verdictLine(ver())}
+        </text>
+        <Table<RtmView>
+          theme={t()}
+          rows={ver()?.rtm ?? []}
+          empty="No PRD requirements yet."
+          maxRows={14}
+          columns={[
+            { title: "REQ", width: 9, get: (r) => r.req },
+            {
+              title: "status",
+              width: 14,
+              get: (r) => r.status,
+              color: (r) => (r.status === "passing" ? t().ok : r.status === "failing" ? t().danger : t().warn),
+            },
+            { title: "tasks", width: 14, get: (r) => r.tasks.join(",") || "—" },
+            { title: "tests", width: 16, get: (r) => String(r.testFiles.length) },
+          ]}
+        />
+        <Show when={(ver()?.reviewFlags ?? []).length}>
+          <Badge theme={t()} text={`drift flags (${ver()!.reviewFlags.length})`} tone="warn" />
+          <For each={ver()!.reviewFlags.slice(0, 6)}>
+            {(f) => <text fg={t().warn}>{`${f.taskId}: ${f.files.slice(0, 3).join(", ")}`}</text>}
+          </For>
+        </Show>
       </Panel>
     </box>
   );

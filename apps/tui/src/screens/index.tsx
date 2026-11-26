@@ -15,6 +15,7 @@ import { MeetingRoom } from "./MeetingRoom.tsx";
 import { Meetings } from "./Meetings.tsx";
 import { Memory } from "./Memory.tsx";
 import { MissionControl } from "./MissionControl.tsx";
+import { Oversight } from "./Oversight.tsx";
 import { Placeholder } from "./Placeholder.tsx";
 import { QAScreen } from "./QAScreen.tsx";
 import { Roster } from "./Roster.tsx";
@@ -127,7 +128,14 @@ export const SCREENS: Record<string, ScreenDef> = {
   },
   environment: { title: "Environment", render: (app) => <Environment app={app} /> },
   preflight: { title: "Environment preflight", render: (app) => <Environment app={app} /> },
-  advisor: later("Advisor & supervisor", "No consultations yet."),
+  advisor: {
+    title: "Advisor & supervisor",
+    render: (app) => <Oversight app={app} />,
+    hints: [
+      ["c", "consult now"],
+      ["r", "refresh"],
+    ],
+  },
   costs: later("Costs & telemetry", "No spend yet."),
   wizard: { title: "New project", render: (app) => <Wizard app={app} /> },
 };

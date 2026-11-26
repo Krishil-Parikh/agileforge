@@ -60,9 +60,11 @@ export async function startWorker() {
         const t = message.data as unknown as TaskAssignment;
         const r = await runtime.runTask(t, progress, signal);
         const head = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: t.worktree }).stdout.toString().trim();
-        const ok = r.stopReason === "done";
+        // §18.2: running out of turns or budget is not a failure the agent can fix alone — it needs a human
+        // decision (more budget / guidance), so it ends the A2A task as INPUT_REQUIRED and becomes an approval.
+        const needsHuman = r.stopReason === "max_turns" || r.stopReason === "budget";
         return {
-          state: ok ? "completed" : "failed",
+          state: r.stopReason === "done" ? "completed" : needsHuman ? "input_required" : "failed",
           text: r.finalText || r.error || r.stopReason,
           data: { stopReason: r.stopReason, turns: r.turns, headSha: head, ...(r.error ? { error: r.error } : {}) },
         };

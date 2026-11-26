@@ -110,3 +110,39 @@ test("integration_continue speaks only through ctx.integration (P10-13)", async 
   expect([a.isError, a.content]).toEqual([true, "conflict markers remain; resolve them first:\nroutes.ts:2-6"]);
   expect((await invoke(integrationContinueTool, {}, ctx)).content).toContain("rebase finished");
 });
+
+test("ask_advisor packs errors + files as evidence; request_human returns the SME answer (P11-06)", async () => {
+  const { askAdvisorTool, requestHumanTool, invoke } = await import("../src/index.ts");
+  const { mkdtempSync: mk, writeFileSync: wf } = await import("node:fs");
+  const root = mk(join(tmpdir(), "af-adv-"));
+  wf(join(root, "orders.ts"), "export const x = y.z;");
+  let seen: unknown;
+  const base = { root, agentId: "dev-01", spillDir: join(root, ".s") } as never as Parameters<typeof invoke>[2];
+  expect((await invoke(askAdvisorTool, { question: "why does this crash?" }, base)).isError).toBe(true);
+  const ctx = {
+    ...base,
+    advisor: {
+      consult: async (o: unknown) => {
+        seen = o;
+        return { ok: true as const, text: "<advisory>init y first</advisory>", id: "adv-1" };
+      },
+    },
+    human: { ask: async () => ({ status: "approved", answer: "Use SQLite" }) },
+  } as typeof base;
+  const r = await invoke(
+    askAdvisorTool,
+    { question: "why does this crash?", errors: ["TypeError: y"], files: ["orders.ts", "missing.ts"] },
+    ctx,
+  );
+  expect(r.content).toBe("<advisory>init y first</advisory>");
+  expect(seen).toMatchObject({
+    topic: "debugging",
+    evidence: [
+      { kind: "error", ref: "error-1", text: "TypeError: y" },
+      { kind: "file", ref: "orders.ts", text: "export const x = y.z;" },
+    ],
+  });
+  expect((await invoke(requestHumanTool, { question: "Which database should orders use?" }, ctx)).content).toBe(
+    "SME answer: Use SQLite",
+  );
+});

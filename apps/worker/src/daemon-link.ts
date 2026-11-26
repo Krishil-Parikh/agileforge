@@ -95,6 +95,26 @@ export class DaemonLink {
     return this.post("/integration", { action });
   }
 
+  /** Advisor bridge (P11-05/06): daemon-side budget + repeat check (`admit`) and the advisor_calls record. */
+  advisor<T>(action: "admit" | "record", payload: Record<string, unknown>): Promise<T> {
+    return this.post<T>("/advisor", { action, ...payload });
+  }
+
+  /** request_human (P11-06): a custom_guidance approval; resolves with the SME's decision and note. */
+  async askHuman(title: string, payload: Record<string, unknown>): Promise<{ status: string; answer: string | null }> {
+    const r = await fetch(this.url("/approvals/wait"), {
+      method: "POST",
+      headers: this.headers(),
+      body: JSON.stringify({ agentId: this.env.agentId, kind: "custom_guidance", title, payload }),
+      timeout: false,
+    } as RequestInit).catch(() => null);
+    if (!r?.ok) return { status: "error", answer: null };
+    const j = (await r.json()) as { data?: { status?: string; response?: Record<string, unknown> | null } };
+    const resp = j.data?.response ?? null;
+    const answer = resp ? String(resp.text ?? resp.note ?? resp.option ?? resp.choice ?? "") || null : null;
+    return { status: j.data?.status ?? "error", answer };
+  }
+
   /** Raises an approval and waits for the human's answer (TA §9.2 step 4.2: only this agent pauses). */
   async ask(kind: string, title: string, payload: Record<string, unknown>): Promise<boolean> {
     const r = await fetch(this.url("/approvals/wait"), {

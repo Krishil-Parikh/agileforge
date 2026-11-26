@@ -1,4 +1,12 @@
-export { fetchAgentCard, sendTask, type TaskOutcome } from "./client.ts";
+export {
+  fetchAgentCard,
+  isFinal,
+  type SendTaskOptions,
+  sendTask,
+  subscribeTask,
+  type TaskOutcome,
+  type TaskState,
+} from "./client.ts";
 export {
   fromA2AMessage,
   ROLE_AGENT,

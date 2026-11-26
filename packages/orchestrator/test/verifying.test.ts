@@ -102,3 +102,28 @@ test("a failing requirement is NOT MET → backlog gap → sprint_planning", asy
   expect(gap.stories[0]!.tasks.map((t) => t.req_ids)).toEqual([["REQ-002"]]);
   expect(readFileSync(join(repo, ".team-memory", "verification.md"), "utf8")).toContain("❌ NOT MET");
 });
+
+test("merge_to_main fast-forwards a checked-out main around the daemon's untracked live team memory", async () => {
+  const { rt, repo } = project("0");
+  // integrated tracks a team-memory file that the main checkout also has, untracked and newer
+  const { writeFileSync: wf, mkdirSync: md } = await import("node:fs");
+  const tm = join(repo, ".team-memory", "hot.md");
+  git(repo, ["checkout", "-q", "-b", "tmp-int", INTEGRATED]);
+  md(join(repo, ".team-memory"), { recursive: true });
+  wf(tm, "hot v1\n");
+  git(repo, ["add", "-f", ".team-memory/hot.md"]);
+  git(repo, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "memory"]);
+  git(repo, ["branch", "-f", INTEGRATED, "HEAD"]);
+  const mainBranch = "main";
+  git(repo, ["checkout", "-q", mainBranch]);
+  wf(tm, "hot v2 (live)\n"); // untracked on main, newer than integrated's
+  const runner = verifyingRunner({ llm: llm([]) });
+  const ac = new AbortController();
+  await runner.run({ rt, signal: ac.signal });
+  const apr = rt.repos.approvals.where({ project_id: rt.id, kind: "merge_to_main" })[0]!;
+  resolveApproval(rt, apr.id, { status: "approved", response: null });
+  const out = await runner.run({ rt, signal: ac.signal });
+  expect(out.next).toBe("completed");
+  expect(revParse(repo, mainBranch)).toBe(revParse(repo, INTEGRATED));
+  expect(readFileSync(tm, "utf8")).toBe("hot v2 (live)\n"); // the live copy survived on top
+});

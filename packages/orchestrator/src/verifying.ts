@@ -4,7 +4,8 @@
 // `judge` profile. The report and RTM land in .team-memory/. All MET → `merge_to_main` approval → fast-forward the
 // default branch → completed. Any NOT MET → the gaps become backlog items → next sprint.
 // The pre_verification and completed checkpoints are taken by the lifecycle transitions (lifecycle.ts).
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type Backlog, flattenTasks } from "@agileforge/agile";
 import { extractRequirements, getDoc } from "@agileforge/docs";
@@ -240,10 +241,7 @@ function mergeToMain(rt: ProjectRuntime, v: StoredVerification): PhaseOutcome {
   if (a.status === "pending") return { detail: "all MET — awaiting merge_to_main approval" };
   if (a.status !== "approved") return { next: "completed", detail: `all MET; ${main} left as is (${a.status})` };
   const cur = gitRaw(repo, ["rev-parse", "--abbrev-ref", "HEAD"]).out.trim();
-  const r =
-    cur === main
-      ? gitRaw(repo, ["merge", "--ff-only", "-q", INTEGRATED])
-      : gitRaw(repo, ["fetch", "-q", ".", `${INTEGRATED}:${main}`]); // ff-only ref update when not checked out
+  const r = cur === main ? fastForwardCheckout(repo) : gitRaw(repo, ["fetch", "-q", ".", `${INTEGRATED}:${main}`]); // ff-only ref update when not checked out
   if (r.code !== 0) {
     rt.tx(() =>
       rt.emit({
@@ -258,4 +256,33 @@ function mergeToMain(rt: ProjectRuntime, v: StoredVerification): PhaseOutcome {
     return { detail: `merge_to_main approved but the fast-forward failed — see the alert` };
   }
   return { next: "completed", detail: `${main} fast-forwarded to ${v.sha.slice(0, 7)}` };
+}
+
+/**
+ * Fast-forward the checked-out default branch to integrated. The daemon keeps its live team memory in this checkout
+ * (untracked there, tracked on integrated), which makes a plain `merge --ff-only` refuse to overwrite it. Those files
+ * are moved aside, the branch is fast-forwarded, and the live copies are put back on top — identical ones end up
+ * clean, newer ones show as local modifications. Nothing the daemon wrote is lost.
+ */
+function fastForwardCheckout(repo: string) {
+  const lines = (out: string) => out.split(/\r?\n/).filter(Boolean);
+  const tracked = new Set(lines(gitRaw(repo, ["ls-tree", "-r", "--name-only", INTEGRATED]).out));
+  const clash = lines(gitRaw(repo, ["ls-files", "--others", "--exclude-standard"]).out).filter((f) => tracked.has(f));
+  const aside = mkdtempSync(join(tmpdir(), "af-ff-"));
+  for (const f of clash) {
+    const to = join(aside, f);
+    mkdirSync(dirname(to), { recursive: true });
+    renameSync(join(repo, f), to);
+  }
+  const r = gitRaw(repo, ["merge", "--ff-only", "-q", INTEGRATED]);
+  for (const f of clash) {
+    const from = join(aside, f);
+    if (r.code === 0) copyFileSync(from, join(repo, f));
+    else {
+      mkdirSync(dirname(join(repo, f)), { recursive: true });
+      renameSync(from, join(repo, f)); // merge refused: put everything back exactly as it was
+    }
+  }
+  rmSync(aside, { recursive: true, force: true });
+  return r;
 }

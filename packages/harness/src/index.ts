@@ -22,3 +22,4 @@ export {
 } from "./session.ts";
 export * from "./types.ts";
 export const PACKAGE_NAME = "@agileforge/harness";
+export { runSubagent, SUBAGENT_MAX_TURNS, type SubagentResult } from "./subagent.ts";

@@ -95,3 +95,18 @@ test("unwired runtime answers honestly", async () => {
   );
   expect([r.isError, r.content]).toEqual([true, "contracts are not wired in this runtime"]);
 });
+
+test("integration_continue speaks only through ctx.integration (P10-13)", async () => {
+  const { integrationContinueTool, invoke } = await import("../src/index.ts");
+  const base = { root: "/x", agentId: "dev-01", spillDir: "/x/.s" } as never as Parameters<typeof invoke>[2];
+  expect((await invoke(integrationContinueTool, {}, base)).isError).toBe(true);
+  const states = [
+    { status: "unresolved", report: "routes.ts:2-6" },
+    { status: "rebased", report: "" },
+  ] as const;
+  let i = 0;
+  const ctx = { ...base, integration: { continue: async () => states[i++]! } } as typeof base;
+  const a = await invoke(integrationContinueTool, {}, ctx);
+  expect([a.isError, a.content]).toEqual([true, "conflict markers remain; resolve them first:\nroutes.ts:2-6"]);
+  expect((await invoke(integrationContinueTool, {}, ctx)).content).toContain("rebase finished");
+});

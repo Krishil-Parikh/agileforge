@@ -4,6 +4,7 @@ import { hashlineTool } from "./edit/hashline.ts";
 import { editTool } from "./edit/replace.ts";
 import { globTool, grepTool, listTool, readTool, writeTool } from "./fs.ts";
 import { gitCommitTool, gitDiffTool, gitStatusTool } from "./git.ts";
+import { integrationContinueTool } from "./integration.ts";
 import { lspTools } from "./lsp/tools.ts";
 import { runTestsTool } from "./run-tests.ts";
 import { shellKillTool, shellStatusTool, shellTool } from "./shell.ts";
@@ -26,6 +27,7 @@ const BASE: Tool[] = [
   runTestsTool,
   ...contractTools,
   ...lspTools,
+  integrationContinueTool,
 ];
 
 export class ToolRegistry {

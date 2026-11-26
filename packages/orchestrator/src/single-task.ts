@@ -2,10 +2,11 @@
 // worktree from integrated HEAD → dispatch over A2A → developer edits/tests/commits → integrator merges → done.
 // Sprint planning, the DAG and parallel lanes come in P9/P10 and reuse these steps.
 import { existsSync } from "node:fs";
-import { sendTask, type TaskOutcome } from "@agileforge/a2a";
+import type { TaskOutcome } from "@agileforge/a2a";
 import { addWorktree, INTEGRATED, normaliseRepo, revParse, worktreeDir } from "@agileforge/gitops";
 import { LeaseManager } from "@agileforge/scheduler";
 import type { TaskStage } from "@agileforge/store";
+import { assignTask } from "./a2a-ops.ts";
 import type { ProjectRuntime } from "./hub.ts";
 import { requestMerge } from "./integrator.ts";
 import { agentPaths } from "./paths.ts";
@@ -156,7 +157,9 @@ export async function runSingleTask(
     // Workers run the developer *execution* profile (write/test/commit) for their lane; the role persona
     // (qa review, architect) is expressed through the task prompt and mode, not by swapping the tool profile.
     const worker = await host.ensureWorker(rt, agentId, { profile: "developer", displayName: agentId });
-    const outcome = await sendTask({
+    // assignTask records the a2a_tasks row, turns INPUT/AUTH_REQUIRED into approvals and continues as a
+    // referenced task once the human answers (§18.2).
+    const { outcome } = await assignTask(rt, {
       url: worker.url,
       token: worker.token,
       contextId: `task-${card.id}`,

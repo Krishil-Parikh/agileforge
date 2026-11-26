@@ -1,3 +1,4 @@
+export { type AssignOptions, type AssignResult, assignTask, MAX_HUMAN_ROUNDS } from "./a2a-ops.ts";
 export { type Decision as ApprovalDecision, requestApproval, resolveApproval, waitForApproval } from "./approvals.ts";
 export {
   agentCursors,

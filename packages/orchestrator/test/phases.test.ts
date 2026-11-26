@@ -249,3 +249,36 @@ test("docsDraftRunner: writes the three docs + registers rows, then smeReview ga
   const go = await smeReviewRunner().run({ rt, signal: new AbortController().signal });
   expect(go.next).toBe("sprint_planning");
 });
+
+test("driver: a nudge during a run is not lost — the runner runs once more (P10-15)", async () => {
+  const { LifecycleDriver, ProjectHub } = await import("../src/index.ts");
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const rt = new ProjectHub(mkdtempSync(join(tmpdir(), "af-drv-"))).create({
+    name: "a",
+    problemStatement: "x",
+    sourceType: "greenfield",
+    sourceUri: null,
+    workspaceMode: "isolated",
+  });
+  let runs = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  const d = new LifecycleDriver().register({
+    phase: rt.project.phase,
+    run: async () => {
+      runs++;
+      if (runs === 1) await gate;
+      return { detail: "waiting" };
+    },
+  });
+  const first = d.advance(rt);
+  void d.advance(rt); // nudged mid-run
+  release();
+  await first;
+  await Bun.sleep(20);
+  expect(runs).toBe(2);
+});

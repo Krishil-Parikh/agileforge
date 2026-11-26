@@ -24,6 +24,7 @@ import { integrationApiRoutes } from "./integration-api.ts";
 import { internalRoutes, type Who } from "./internal.ts";
 import { meetingRoutes } from "./meetings.ts";
 import { memoryRoutes } from "./memory.ts";
+import { oversightRoutes } from "./oversight-api.ts";
 import { taskControlRoutes } from "./task-control.ts";
 import { teamRoutes } from "./team-api.ts";
 import type { WorkerSupervisor } from "./workers.ts";
@@ -159,6 +160,11 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     hub: ctx.hub,
     who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
     budgets: () => ctx.llm.config.budgets,
+  });
+  oversightRoutes(r, {
+    hub: ctx.hub,
+    budgets: () => ctx.llm.config.budgets,
+    steer: (projectId, agentId, text) => ctx.supervisor.steer(projectId, agentId, text, false),
   });
   taskControlRoutes(r, {
     hub: ctx.hub,

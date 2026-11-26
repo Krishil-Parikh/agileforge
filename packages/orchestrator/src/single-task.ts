@@ -3,7 +3,19 @@
 // Sprint planning, the DAG and parallel lanes come in P9/P10 and reuse these steps.
 import { existsSync } from "node:fs";
 import type { TaskOutcome } from "@agileforge/a2a";
-import { addWorktree, INTEGRATED, normaliseRepo, rebaseOnto, revParse, worktreeDir } from "@agileforge/gitops";
+import {
+  addWorktree,
+  continueIntegration,
+  formatConflictReport,
+  INTEGRATED,
+  type IntegrationState,
+  isRebasing,
+  normaliseRepo,
+  rebaseOnto,
+  revParse,
+  startIntegration,
+  worktreeDir,
+} from "@agileforge/gitops";
 import { LeaseManager } from "@agileforge/scheduler";
 import type { TaskStage } from "@agileforge/store";
 import { assignTask } from "./a2a-ops.ts";
@@ -114,6 +126,8 @@ export async function runSingleTask(
   const branch = branchFor(card);
   const maxAttempts = opts.maxAttempts ?? 2;
   let feedback = "";
+  // Integration mode (P10-13; TA §17.2): set when the branch is mid-rebase with conflicts for the agent to resolve.
+  let mode: "integration" | undefined;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const base = revParse(repo, INTEGRATED);
     const wt = worktreeDir(repo, agentId);
@@ -181,6 +195,7 @@ export async function runSingleTask(
           allowedPaths: card.allowed_paths,
           acceptance: card.acceptance,
           reqIds: card.req_ids,
+          ...(mode ? { mode } : {}),
         },
       },
     });
@@ -189,7 +204,16 @@ export async function runSingleTask(
       setStage(rt, card.id, "blocked", `agent stopped: ${outcome.text.slice(0, 200)}`);
       return { taskId: card.id, stage: "blocked", outcome, detail: outcome.text };
     }
-    if (revParse(repo, branch) === base) {
+    if (mode === "integration" || isRebasing(info.path)) {
+      // The agent edited the conflicted files; finish the rebase (it may stop again on a later commit).
+      const c = continueIntegration(info.path);
+      if (c.status === "conflicts" || c.status === "unresolved") {
+        feedback = integrationFeedback(c);
+        continue;
+      }
+      mode = undefined;
+      rt.tx(() => rt.emit({ type: "git.rebased", agentId, taskId: card.id, payload: { branch, onto: INTEGRATED } }));
+    } else if (revParse(repo, branch) === base) {
       feedback = "You did not commit anything. Commit your changes with git_commit.";
       leases.touch(card.id); // activity renews the lease (§16.5)
       continue;
@@ -203,12 +227,27 @@ export async function runSingleTask(
     }
     setStage(rt, card.id, "merging");
     setStage(rt, card.id, "qa_testing");
-    const merge = await requestMerge(rt, {
+    const mergeArgs = {
       taskId: card.id,
       branch,
       agentId,
       ...(card.test_command ? { testCommand: card.test_command } : {}),
-    });
+    };
+    let merge = await requestMerge(rt, mergeArgs);
+    if (merge.status === "conflict") {
+      // Enter integration mode: rebase onto integrated in the worktree and leave any conflict for the agent.
+      const s = startIntegration(info.path, INTEGRATED);
+      if (s.status === "rebased") {
+        // git resolved it on a replay (e.g. the conflicting change was already upstream): try once more now.
+        rt.tx(() => rt.emit({ type: "git.rebased", agentId, taskId: card.id, payload: { branch, onto: INTEGRATED } }));
+        merge = await requestMerge(rt, mergeArgs);
+      } else if (s.status === "conflicts") {
+        mode = "integration";
+        feedback = integrationFeedback(s);
+        setStage(rt, card.id, "working", "integration mode: resolve conflicts");
+        continue;
+      }
+    }
     if (merge.status === "merged") {
       rt.tx(() => {
         rt.repos.tasks.update(card.id, { merge_sha: merge.integratedSha, updated_at: Date.now() });
@@ -231,4 +270,14 @@ export async function runSingleTask(
   }
   setStage(rt, card.id, "blocked", feedback);
   return { taskId: card.id, stage: "blocked", detail: feedback };
+}
+
+/** What the agent is told in integration mode: the conflict report and how to finish (TA §17.2). */
+function integrationFeedback(s: Extract<IntegrationState, { status: "conflicts" | "unresolved" }>): string {
+  return [
+    `INTEGRATION MODE: your branch is being rebased onto integrated and stopped on conflicts in ${s.files.map((f) => f.path).join(", ")}.`,
+    "Edit each file to keep BOTH sides' intent and remove every conflict marker, run the tests, then call",
+    "integration_continue (do not git_commit; the rebase commits for you). Conflict report:",
+    formatConflictReport(s.files),
+  ].join("\n");
 }

@@ -72,3 +72,4 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/oh-my-pi/packages/coding-agent/src/jsonrpc/message-framing.ts | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/jsonrpc/message-framing.ts | MIT | none |
 | vendor/oh-my-pi/packages/coding-agent/src/tools/conflict-detect.ts | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/tools/conflict-detect.ts | MIT | none |
 | vendor/oh-my-pi/packages/tui/src/tools/conflict-detect.ts | can1357/oh-my-pi | 2843591798 | packages/tui/src/tools/conflict-detect.ts | MIT | none |
+| vendor/oh-my-pi/packages/tui/src/lang-from-path.ts | can1357/oh-my-pi | 2843591798 | packages/tui/src/lang-from-path.ts | MIT | none |

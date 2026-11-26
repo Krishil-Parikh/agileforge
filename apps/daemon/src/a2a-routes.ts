@@ -26,8 +26,25 @@ const ROLE_MAP: Record<string, "sm" | "architect" | "dev" | "qa" | "verifier" | 
   advisor: "advisor",
 };
 
+/** The sprint an agent is working in: its most recently updated active task's sprint (null = none). */
+function activeSprint(rt: ProjectRuntime, agentId: string): string | null {
+  const live = rt.repos.tasks
+    .where({ project_id: rt.id, assigned_agent_id: agentId })
+    .filter((t) => t.sprint_id && t.stage !== "done")
+    .sort((x, y) => y.updated_at - x.updated_at);
+  return live[0]?.sprint_id ?? null;
+}
+
 export function routerFor(rt: ProjectRuntime, deps: A2aDeps): A2ARouter {
   const ports: RouterDeps = {
+    // §16.3 heads-ups go to the sender's sprint mates; with no sprint (or from the SME), to every agent.
+    broadcastTargets: (from) => {
+      const sprint = from === "human" || from === "sme" ? null : activeSprint(rt, from);
+      return rt.repos.agents
+        .where({ project_id: rt.id })
+        .map((a) => a.id)
+        .filter((id) => !sprint || activeSprint(rt, id) === sprint);
+    },
     roleOf: (id) => {
       if (id === "human" || id === "sme") return "human";
       const a = rt.repos.agents.get(id);

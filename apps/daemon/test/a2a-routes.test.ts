@@ -113,3 +113,55 @@ test("oversized body lands as a vault artifact referenced in the wire message", 
   expect(JSON.stringify(wires)).toContain(".team-memory/messages/");
   expect(wires[0].parts[0].text.length).toBeLessThan(1000);
 });
+
+test("broadcast heads-up reaches the sender's sprint mates only, through the matrix (P10-10)", async () => {
+  const { rt, steered, call } = setup();
+  const now = Date.now();
+  rt.tx(() => {
+    for (const [n, id] of [
+      [1, "s1"],
+      [2, "s2"],
+    ] as const)
+      rt.repos.sprints.insert({
+        id,
+        project_id: rt.id,
+        number: n,
+        goal: "g",
+        status: "active",
+        base_integrated_sha: "x",
+        final_integrated_sha: null,
+        started_at: now,
+        completed_at: null,
+      });
+    for (const [id, sprint, agent] of [
+      ["T-1", "s1", "dev-be-01"],
+      ["T-2", "s1", "dev-fe-01"],
+      ["T-3", "s1", "ver-01"],
+      ["T-4", "s2", "sm-01"],
+    ] as const)
+      rt.repos.tasks.insert({
+        id,
+        project_id: rt.id,
+        sprint_id: sprint,
+        title: id,
+        spec_yaml: "",
+        lane: null,
+        stage: "working",
+        assigned_agent_id: agent,
+        branch: null,
+        merge_sha: null,
+        attempts: 0,
+        created_at: now,
+        updated_at: now,
+      });
+  });
+  const res = await call(
+    `/internal/projects/${rt.id}/messages`,
+    { message: { ...message, to: "broadcast" }, contextId: "sprint-1" },
+    "dev-be-01",
+  );
+  const body = (await res!.json()) as { data: { ok: boolean; deliveredTo: string[] } };
+  // dev-fe-01 is a sprint mate; ver-01 is too but a dev may not message a verifier; sm-01 is in sprint 2.
+  expect(body.data).toMatchObject({ ok: true, deliveredTo: ["dev-fe-01"] });
+  expect(steered.map((s) => s.agent)).toEqual(["dev-fe-01"]);
+});

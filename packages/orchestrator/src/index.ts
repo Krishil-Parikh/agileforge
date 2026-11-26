@@ -88,4 +88,12 @@ export {
   superviseTick,
 } from "./supervisor.ts";
 export * from "./team.ts";
+export {
+  classifyFailure,
+  classifyFailureByRules,
+  FAILURE_KINDS,
+  type FailureClassification,
+  type FailureKind,
+  summarize,
+} from "./utility.ts";
 export { addGapsToBacklog, PROBE_DIR, VERIFIER_ID, type VerifyingDeps, verifyingRunner } from "./verifying.ts";

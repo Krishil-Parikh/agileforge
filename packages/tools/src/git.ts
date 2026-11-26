@@ -1,6 +1,7 @@
 // git_status / git_diff / git_commit. No push, no merge: the daemon's integrator merges (TA §9.3, §22.5).
 // Commits carry the §17.3 trailers so the RTM can be rebuilt from git alone.
 import { z } from "zod";
+import { newDiagnosticsGate } from "./lsp/gate.ts";
 import { capTail } from "./truncate.ts";
 import { defineTool, type ToolContext, ToolError } from "./types.ts";
 
@@ -71,6 +72,14 @@ export const gitCommitTool = defineTool({
   async run(a, ctx) {
     if (git(ctx, ["add", "-A"]).code) throw new ToolError("git add failed");
     if (!git(ctx, ["diff", "--staged", "--quiet"]).code) return { content: "nothing to commit", isError: true };
+    // TA §8.3: no commit may add language-server errors (compared with each file's HEAD version).
+    const gate = await newDiagnosticsGate(ctx.root, (args) => git(ctx, args));
+    if (!gate.ok)
+      return {
+        content: `commit refused: ${gate.newErrors.length} new error diagnostic(s). Fix them first:\n${gate.newErrors.slice(0, 30).join("\n")}`,
+        isError: true,
+        details: { newDiagnostics: gate.newErrors },
+      };
     const msg = commitMessage(
       a.type,
       a.summary,
@@ -89,6 +98,7 @@ export const gitCommitTool = defineTool({
     ]);
     if (r.code) throw new ToolError(r.err || r.out);
     const sha = git(ctx, ["rev-parse", "HEAD"]).out.trim();
-    return { content: `committed ${sha.slice(0, 7)} ${a.type}: ${a.summary}`, details: { sha } };
+    const note = gate.degraded.length ? ` (diagnostics not checked: ${gate.degraded.join(", ")})` : "";
+    return { content: `committed ${sha.slice(0, 7)} ${a.type}: ${a.summary}${note}`, details: { sha, lsp: gate } };
   },
 });

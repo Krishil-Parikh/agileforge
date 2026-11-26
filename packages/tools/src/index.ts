@@ -19,4 +19,14 @@ export {
 export { capTail, MAX_BYTES, MAX_LINES, spill } from "./truncate.ts";
 export * from "./types.ts";
 export const PACKAGE_NAME = "@agileforge/tools";
+export { newDiagnosticsGate } from "./lsp/gate.ts";
+export { defaultServers, diagnosticIdentity, LspManager, lspFor, setLspManager } from "./lsp/manager.ts";
+export {
+  lspDefinitionTool,
+  lspDiagnosticsTool,
+  lspMoveFileTool,
+  lspReferencesTool,
+  lspRenameTool,
+  lspTools,
+} from "./lsp/tools.ts";
 export { McpConnection, type McpServerSpec } from "./mcp.ts";

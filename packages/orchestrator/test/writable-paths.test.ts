@@ -7,15 +7,25 @@ test("test files named by test_command become writable; nothing else does", () =
     allowed_paths: ["backend/database.py", "backend/seed.py"],
     test_command: "pytest tests/test_seed.py -q",
   };
-  expect(writablePaths(card)).toEqual(["backend/database.py", "backend/seed.py", "tests/test_seed.py"]);
+  expect(writablePaths(card)).toEqual([
+    "backend/database.py",
+    "backend/seed.py",
+    "tests/test_seed.py",
+    // pytest support files so the project's own package imports from the root (live run)
+    "conftest.py",
+    "backend/__init__.py",
+    "backend/conftest.py",
+    "tests/__init__.py",
+    "tests/conftest.py",
+  ]);
   expect(writablePaths({ allowed_paths: ["src/**"], test_command: "bun test src/a.test.ts test/b.spec.ts" })).toEqual([
     "src/**",
     "src/a.test.ts",
     "test/b.spec.ts",
   ]);
-  expect(writablePaths({ allowed_paths: [], test_command: "pytest tests/test_api.py::test_create" })).toEqual([
+  expect(writablePaths({ allowed_paths: [], test_command: "pytest tests/test_api.py::test_create" })).toContain(
     "tests/test_api.py",
-  ]);
+  );
   // never: flags, absolute or parent paths, plain words, non-test sources
   for (const cmd of [
     "pytest -k seed",
@@ -24,6 +34,24 @@ test("test files named by test_command become writable; nothing else does", () =
     "make test",
     "python backend/main.py",
   ])
-    expect(writablePaths({ allowed_paths: ["a"], test_command: cmd })).toEqual(["a"]);
+    expect(
+      writablePaths({ allowed_paths: ["a"], test_command: cmd }).filter(
+        (p) => !/(^|\/)(conftest|__init__)\.py$/.test(p),
+      ),
+    ).toEqual(["a"]);
   expect(writablePaths({ allowed_paths: ["a"] })).toEqual(["a"]);
+});
+
+test("QA feedback names the exact gate command and spots the project's own package", async () => {
+  const { qaRunHint } = await import("../src/single-task.ts");
+  const { mkdtempSync, mkdirSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const wt = mkdtempSync(join(tmpdir(), "af-hint-"));
+  mkdirSync(join(wt, "backend"));
+  const own = qaRunHint("pytest tests/test_seed.py", "E   ModuleNotFoundError: No module named 'backend'", wt);
+  expect(own).toContain("`pytest tests/test_seed.py`");
+  expect(own).toContain("own package");
+  const dep = qaRunHint("pytest", "E   ModuleNotFoundError: No module named 'fastapi'", wt);
+  expect(dep).not.toContain("own package");
 });

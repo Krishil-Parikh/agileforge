@@ -2,6 +2,7 @@
 // worktree from integrated HEAD → dispatch over A2A → developer edits/tests/commits → integrator merges → done.
 // Sprint planning, the DAG and parallel lanes come in P9/P10 and reuse these steps.
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { TaskOutcome } from "@agileforge/a2a";
 import {
   addWorktree,
@@ -267,7 +268,7 @@ export async function runSingleTask(
               .slice(0, 10)
               .map((t) => `${t.id}${t.message ? `: ${t.message}` : ""}`)
               .join("; ") || merge.qa.output.slice(-1500)
-          }`;
+          }${qaRunHint(card.test_command, merge.qa.output, info.path)}`;
     setStage(rt, card.id, "working", "reopened by QA");
   }
   setStage(rt, card.id, "blocked", feedback);
@@ -282,6 +283,27 @@ function integrationFeedback(s: Extract<IntegrationState, { status: "conflicts" 
     "integration_continue (do not git_commit; the rebase commits for you). Conflict report:",
     formatConflictReport(s.files),
   ].join("\n");
+}
+
+/**
+ * How QA ran the gate, and the fix when the "missing module" is the project's own package. Live run: the developer's
+ * own runs injected `sys.path.insert(0, '.')`, QA ran plain `pytest tests/test_seed.py` at the repo root, got
+ * "No module named 'backend'" twice, and the task blocked labelled env_missing.
+ */
+export function qaRunHint(testCommand: string | undefined, output: string, worktree: string): string {
+  const lines = [
+    `\nQA runs exactly \`${testCommand ?? "the project's default test command"}\` from the repository root, with no extra`,
+    "PYTHONPATH/NODE_PATH or sys.path changes: make that exact command pass.",
+  ];
+  const mod =
+    /No module named ['"]([A-Za-z_][\w]*)/.exec(output)?.[1] ??
+    /Cannot find module ['"]\.{0,2}\/?([\w-]+)/.exec(output)?.[1];
+  if (mod && existsSync(join(worktree, mod)))
+    lines.push(
+      `\`${mod}\` is this project's own package, not a missing dependency: make it importable from the root (for`,
+      "pytest an empty `conftest.py` at the repository root, plus `__init__.py` in the package), then rerun.",
+    );
+  return lines.join("\n");
 }
 
 const classifyLine = (output: string): string => {

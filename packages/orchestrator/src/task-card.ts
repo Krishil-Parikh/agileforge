@@ -48,5 +48,12 @@ export function writablePaths(c: Pick<TaskCard, "allowed_paths" | "test_command"
     if (!/(^|\/)(tests?|__tests__|spec)(\/|$)|(^|\/)test_[^/]+$|[._-](test|spec)\.[a-z]+$/i.test(p)) continue;
     if (!out.includes(p)) out.push(p);
   }
+  // pytest needs a root conftest.py / package __init__.py to import the project's own package from the repo root
+  // (live run: "No module named 'backend'" twice, then blocked — the developer could not write either file).
+  if (/\bpytest\b/.test(c.test_command ?? "")) {
+    const dirs = new Set(out.map((p) => p.split("/")[0]!).filter((d) => d && !d.includes("*") && !d.includes(".")));
+    for (const p of ["conftest.py", ...[...dirs].flatMap((d) => [`${d}/__init__.py`, `${d}/conftest.py`])])
+      if (!out.includes(p)) out.push(p);
+  }
   return out;
 }

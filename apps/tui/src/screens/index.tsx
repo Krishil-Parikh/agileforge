@@ -17,6 +17,7 @@ import { Meetings } from "./Meetings.tsx";
 import { Memory } from "./Memory.tsx";
 import { MissionControl } from "./MissionControl.tsx";
 import { Oversight } from "./Oversight.tsx";
+import { Palette } from "./Palette.tsx";
 import { Placeholder } from "./Placeholder.tsx";
 import { QAScreen } from "./QAScreen.tsx";
 import { Roster } from "./Roster.tsx";
@@ -147,4 +148,12 @@ export const SCREENS: Record<string, ScreenDef> = {
     ],
   },
   wizard: { title: "New project", render: (app) => <Wizard app={app} /> },
+  palette: {
+    title: "Command palette",
+    render: (app) => <Palette app={app} />,
+    hints: [
+      ["tab", "complete"],
+      ["esc", "close"],
+    ],
+  },
 };

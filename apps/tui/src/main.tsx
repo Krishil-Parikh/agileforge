@@ -40,6 +40,11 @@ function Root(props: { app: App }) {
       if (id === "escape") setMode("none");
       return;
     }
+    // The palette owns the keyboard while open: typed letters go to its input, never to global shortcuts.
+    if (app.screen() === "palette") {
+      dispatchScreenKey("palette", id);
+      return;
+    }
     if (dispatchScreenKey(app.screen(), id)) return;
     const action = resolveKey(k, keymap, false);
     if (!action) return;
@@ -48,7 +53,7 @@ function Root(props: { app: App }) {
         if (app.projectId() || ["environment", "wizard"].includes(action.screen)) app.navigate(action.screen);
         break;
       case "palette":
-        app.navigate("palette" as ScreenId);
+        app.navigate("palette");
         break;
       case "command_mode":
         setMode("command");

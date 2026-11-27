@@ -26,7 +26,8 @@ export type ScreenId =
   | "ingestion"
   | "roster"
   | "meeting_room"
-  | "agent_detail";
+  | "agent_detail"
+  | "palette";
 
 export type Action =
   | { kind: "screen"; screen: ScreenId }

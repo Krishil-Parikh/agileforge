@@ -89,10 +89,25 @@ export function applyEdits(base: Roster, edits: TeamEdit[] = []): Roster {
   return roster;
 }
 
-/** Compute + propose once; afterwards serve the stored proposal so edits/approvals survive re-runs. */
+/** In-flight proposal computations, one per project: concurrent callers share it (the LLM step can take minutes). */
+const inflight = new Map<string, Promise<TeamProposal>>();
+
+/**
+ * Compute + propose once; afterwards serve the stored proposal so edits/approvals survive re-runs. Concurrent calls
+ * (the lifecycle runner and GET /team) share one computation, and a proposal stored while it ran wins — so an SME
+ * approval made meanwhile is never overwritten by a slower, unapproved computation.
+ */
 export async function proposeTeam(rt: ProjectRuntime, opts: TeamFormingOptions = {}): Promise<TeamProposal> {
   const prev = readProjectInput<TeamProposal | null>(rt, "team_proposal", null);
   if (prev) return prev;
+  const running = inflight.get(rt.id);
+  if (running) return running;
+  const p = computeProposal(rt, opts).finally(() => inflight.delete(rt.id));
+  inflight.set(rt.id, p);
+  return p;
+}
+
+async function computeProposal(rt: ProjectRuntime, opts: TeamFormingOptions): Promise<TeamProposal> {
   const wiz = readProjectInput<{ constraints?: string; maxDevelopers?: number }>(rt, "wizard", {});
   const report = ingestReport(rt);
   const complexity = await computeComplexity({
@@ -115,6 +130,9 @@ export async function proposeTeam(rt: ProjectRuntime, opts: TeamFormingOptions =
     ...(wiz.maxDevelopers ? { developers: wiz.maxDevelopers } : {}),
   });
   const proposal: TeamProposal = { complexity, roster: base, approved: !!opts.autoApprove, edits: [] };
+  // First writer wins: someone may have stored (and approved) a proposal while the LLM step ran.
+  const stored = readProjectInput<TeamProposal | null>(rt, "team_proposal", null);
+  if (stored) return stored;
   writeProjectInput(rt, "team_proposal", proposal);
   return proposal;
 }

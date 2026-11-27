@@ -4,7 +4,10 @@ import type { Theme } from "../theme/tokens.ts";
 import { formatDuration, trunc } from "../util/format.ts";
 
 export interface StreamRow {
-  kind: "text" | "tool";
+  kind: "text" | "tool" | "message";
+  /** message rows (P12-06): who sent it ("you", "supervisor", another agent) and whether it was a follow-up. */
+  from?: string;
+  followUp?: boolean;
   text?: string;
   tool?: string;
   args?: string;
@@ -25,8 +28,10 @@ export function StreamView(props: { theme: Theme; rows: StreamRow[]; width: numb
           <Show
             when={r.kind === "tool"}
             fallback={
-              <text fg={t().fg} wrapMode="word">
-                {trunc(r.text ?? "", props.width * 4)}
+              <text fg={r.kind === "message" ? t().accent : t().fg} wrapMode="word">
+                {r.kind === "message"
+                  ? `${r.followUp ? "⤷" : "▸"} ${r.from ?? "you"}: ${trunc(r.text ?? "", props.width * 2)}`
+                  : trunc(r.text ?? "", props.width * 4)}
               </text>
             }
           >

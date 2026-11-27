@@ -63,11 +63,24 @@ export function AgentDetail(props: { app: App }) {
   const agent = () => app.state().snapshot?.agents.find((a) => a.id === id());
   const rows = (): StreamRow[] => {
     const s = app.state();
-    const out: StreamRow[] = [];
+    const out: Array<StreamRow & { at: number }> = [];
     const text = s.streams.get(id() ?? "");
+    // P12-06: what you (or the supervisor / other agents) sent this agent, in time order with its tool calls.
+    for (const e of s.events) {
+      if (e.type !== "agent.message" || e.agentId !== id()) continue;
+      const p = e.payload as { from?: string; body?: string; kind?: string };
+      out.push({
+        at: e.ts,
+        kind: "message",
+        from: p.from ?? "you",
+        text: p.body ?? "",
+        followUp: p.kind === "follow_up",
+      });
+    }
     for (const tr of s.tools.values()) {
       if (tr.agentId !== id()) continue;
       out.push({
+        at: tr.startedAt,
         kind: "tool",
         tool: tr.tool,
         args: tr.argsSummary,
@@ -78,8 +91,10 @@ export function AgentDetail(props: { app: App }) {
         ...(tr.summary ? { summary: tr.summary } : {}),
       });
     }
-    if (text) out.push({ kind: "text", text: text.slice(-600) });
-    return out;
+    out.sort((a, b) => a.at - b.at);
+    const rowsOut: StreamRow[] = out.map(({ at: _at, ...r }) => r);
+    if (text) rowsOut.push({ kind: "text", text: text.slice(-600) });
+    return rowsOut;
   };
   const lastDiff = () => [...app.state().diffs].reverse().find((d) => d.agentId === id());
   registerScreenKeys("agent_detail", (k) => {

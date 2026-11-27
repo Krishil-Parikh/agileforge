@@ -50,13 +50,14 @@ export const AUTO = "auto";
 
 export const DEFAULT_LLM_YAML = `# AgileForge LLM profiles (TA §7.3). Providers enabled for now: ollama, google (Gemini).
 # "auto" picks the best installed Ollama model. Gemini entries are skipped when GEMINI_API_KEY is not set.
+# gemini-2.5-* is closed to new API users; pro models may have no free-tier quota, so each profile falls back to flash.
 profiles:
-  dev:       { primary: { provider: ollama, model: auto },             fallbacks: [ { provider: google, model: gemini-2.5-flash } ] }
-  architect: { primary: { provider: google, model: gemini-2.5-pro },   fallbacks: [ { provider: ollama, model: auto } ] }
-  judge:     { primary: { provider: google, model: gemini-2.5-pro },   fallbacks: [ { provider: ollama, model: auto } ] }
-  advisor:   { primary: { provider: google, model: gemini-2.5-pro },   fallbacks: [ { provider: ollama, model: auto } ], reasoning: high }
-  cheap:     { primary: { provider: google, model: gemini-2.5-flash }, fallbacks: [ { provider: ollama, model: auto } ] }
-  utility:   { primary: { provider: google, model: gemini-2.5-flash }, fallbacks: [ { provider: ollama, model: auto } ] }
+  dev:       { primary: { provider: ollama, model: auto },                 fallbacks: [ { provider: google, model: gemini-3.5-flash }, { provider: google, model: gemini-3.5-flash-lite } ] }
+  architect: { primary: { provider: google, model: gemini-3.1-pro-preview }, fallbacks: [ { provider: google, model: gemini-3.5-flash }, { provider: ollama, model: auto } ] }
+  judge:     { primary: { provider: google, model: gemini-3.1-pro-preview }, fallbacks: [ { provider: google, model: gemini-3.5-flash }, { provider: ollama, model: auto } ] }
+  advisor:   { primary: { provider: google, model: gemini-3.1-pro-preview }, fallbacks: [ { provider: google, model: gemini-3.5-flash }, { provider: ollama, model: auto } ], reasoning: high }
+  cheap:     { primary: { provider: google, model: gemini-3.5-flash-lite },  fallbacks: [ { provider: google, model: gemini-3.5-flash }, { provider: ollama, model: auto } ] }
+  utility:   { primary: { provider: google, model: gemini-3.5-flash-lite },  fallbacks: [ { provider: google, model: gemini-3.5-flash }, { provider: ollama, model: auto } ] }
 embed:
   primary:   { provider: ollama, model: auto }
   fallbacks:

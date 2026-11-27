@@ -191,3 +191,12 @@ test("proxy mode round-trips through the daemon handler without keys in the work
     server.stop(true);
   }
 });
+
+test("Gemini 3+ with no reasoning asks for the minimal thinking level, never a zero budget (live-run fix)", async () => {
+  const { thinkingOffAsMinimal } = await import("../src/providers/pi-provider.ts");
+  expect(thinkingOffAsMinimal("google-generative-ai", "gemini-3.5-flash-lite", true)).toEqual({ reasoning: "minimal" });
+  expect(thinkingOffAsMinimal("google-generative-ai", "gemini-3.6-flash", true)).toEqual({ reasoning: "minimal" });
+  expect(thinkingOffAsMinimal("google-generative-ai", "gemini-2.5-flash", true)).toEqual({});
+  expect(thinkingOffAsMinimal("google-generative-ai", "gemini-3.6-flash", false)).toEqual({});
+  expect(thinkingOffAsMinimal("openai-completions", "gemini-3.6-flash", true)).toEqual({});
+});

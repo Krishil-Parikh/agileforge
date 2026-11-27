@@ -50,7 +50,9 @@ export async function* piBackedStream(cfg: PiBackedConfig, req: ProviderStreamRe
       ...(req.signal ? { signal: req.signal } : {}),
       ...(req.maxOutputTokens ? { maxTokens: req.maxOutputTokens } : {}),
       ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
-      ...(req.reasoning && req.reasoning !== "off" && info.reasoning ? { reasoning: req.reasoning } : {}),
+      ...(req.reasoning && req.reasoning !== "off" && info.reasoning
+        ? { reasoning: req.reasoning }
+        : thinkingOffAsMinimal(cfg.api, ref.model, info.reasoning)),
       sessionId: `${req.attribution.projectId}:${req.attribution.agentId}`,
     });
     yield* normalizePi(events, {
@@ -67,4 +69,20 @@ export async function* piBackedStream(cfg: PiBackedConfig, req: ProviderStreamRe
   } catch (e) {
     yield { type: "error", error: classifyError(ref.provider, e) };
   }
+}
+
+/**
+ * Gemini 3+ models take `thinkingLevel`, not a token budget. With no reasoning requested pi-ai's adapter sends its
+ * "disabled" config, which for some of them (e.g. gemini-3.5-flash-lite) is `thinkingBudget: 0` — rejected with
+ * 400 INVALID_ARGUMENT. Asking for the lowest level ("minimal") is accepted by all of them and is the closest to off.
+ * Found on a live run; budget-based models (Gemini 2.5) keep pi-ai's behaviour.
+ */
+export function thinkingOffAsMinimal(
+  api: string,
+  model: string,
+  reasoning: boolean | undefined,
+): { reasoning?: "minimal" } {
+  return api === "google-generative-ai" && reasoning && /^gemini-(?:[3-9]|\d{2,})/.test(model)
+    ? { reasoning: "minimal" }
+    : {};
 }

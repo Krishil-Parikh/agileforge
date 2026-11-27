@@ -11,6 +11,7 @@ import {
   ProviderRegistry,
 } from "@agileforge/llm";
 import { effectiveBudgets, type ProjectHub, spend, sprintStartedAt } from "@agileforge/orchestrator";
+import { composeDaemonKernel, daemonKernel } from "./kernel.ts";
 
 /**
  * Test/eval hook: AGILEFORGE_FAKE_SCRIPT=<recording.jsonl> makes a real daemon process answer every profile from a
@@ -30,9 +31,13 @@ export function createDaemonLLM(hub: ProjectHub): DirectLLM {
   const override = fakeOverride(base);
   const config = override?.config ?? base;
   const rt = (projectId: string) => (hub.has(projectId) ? hub.get(projectId) : undefined);
+  // P12-15: providers, keys and catalog come from the kernel (the fake override is a provider swap).
+  const k = override ? composeDaemonKernel({ providers: () => override.registry }) : daemonKernel();
   const llm = createLLM({
     config,
-    ...(override ? { registry: override.registry } : {}),
+    registry: k.get("llm.providers"),
+    keys: k.get("llm.keys"),
+    catalog: k.get("llm.catalog"),
     sink: {
       usage({ attribution, profile, model, usage }) {
         const p = rt(attribution.projectId);

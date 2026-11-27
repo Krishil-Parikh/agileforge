@@ -29,9 +29,10 @@ import {
 import type { LLMClient, Profile as LLMProfile } from "@agileforge/llm";
 import { MemoryRouter, privateMemoryRules } from "@agileforge/memory";
 import { kindForTool, mergeRulesets, toRuleset } from "@agileforge/policy";
-import { agentPolicy, createSandbox, type SandboxKind } from "@agileforge/sandbox";
+import { agentPolicy, type SandboxKind } from "@agileforge/sandbox";
 import { builtinTools, killJobsOf } from "@agileforge/tools";
 import type { DaemonLink } from "./daemon-link.ts";
+import { composeKernel } from "./kernel.ts";
 import { PauseGate } from "./pause.ts";
 import { permissionHook } from "./permissions.ts";
 
@@ -170,6 +171,15 @@ export class AgentRuntime {
     const p = this.c.profile;
     this.currentTask = t;
     const memory = this.memoryFor(t.worktree);
+    // P12-15: sandbox + shell/PTY/LSP launchers composed through the kernel registry, per task (policy is per worktree).
+    const kernel = composeKernel(
+      this.c.sandboxKind ?? "none",
+      agentPolicy({
+        worktree: t.worktree,
+        privateDir: join(this.c.agentDir, "private"),
+        otherPrivateDirs: siblingPrivateDirs(this.c.agentDir),
+      }),
+    );
     const skills = mountSkills(this.c.skills ?? [], { repo: this.c.repo });
     // Same session, new mode: a `mode` entry plus agent.mode_changed, never a new session (TA §10.4).
     const modes = new ModeController(this.session, (e) =>
@@ -258,14 +268,8 @@ export class AgentRuntime {
         ),
       toolContext: {
         root: t.worktree,
-        sandbox: createSandbox(
-          this.c.sandboxKind ?? "none",
-          agentPolicy({
-            worktree: t.worktree,
-            privateDir: join(this.c.agentDir, "private"),
-            otherPrivateDirs: siblingPrivateDirs(this.c.agentDir),
-          }),
-        ),
+        sandbox: kernel.get("sandbox"),
+        shell: kernel.get("shell"),
         agentId: this.c.agentId,
         taskId: t.taskId,
         spillDir: join(this.c.agentDir, "spill"),
@@ -321,6 +325,7 @@ export class AgentRuntime {
       this.session.addMarker("task_end", { taskId: t.taskId });
       await this.c.link.flush();
       this.current = null;
+      kernel.dispose();
     }
   }
 }

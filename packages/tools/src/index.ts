@@ -21,6 +21,7 @@ export * from "./types.ts";
 export const PACKAGE_NAME = "@agileforge/tools";
 export { askAdvisorTool, consultTools, requestHumanTool } from "./consult.ts";
 export { integrationContinueTool } from "./integration.ts";
+export { setLspLauncher } from "./lsp/client.ts";
 export { newDiagnosticsGate } from "./lsp/gate.ts";
 export { defaultServers, diagnosticIdentity, LspManager, lspFor, setLspManager } from "./lsp/manager.ts";
 export {
@@ -32,3 +33,4 @@ export {
   lspTools,
 } from "./lsp/tools.ts";
 export { McpConnection, type McpServerSpec } from "./mcp.ts";
+export { editPlugin, lspPlugin, ptyPlugin, registerToolPlugins, shellPlugin } from "./plugins.ts";

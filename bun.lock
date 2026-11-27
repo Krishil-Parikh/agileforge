@@ -67,6 +67,7 @@
         "@agileforge/agents": "workspace:*",
         "@agileforge/events": "workspace:*",
         "@agileforge/harness": "workspace:*",
+        "@agileforge/kernel": "workspace:*",
         "@agileforge/llm": "workspace:*",
         "@agileforge/memory": "workspace:*",
         "@agileforge/policy": "workspace:*",

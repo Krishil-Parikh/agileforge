@@ -19,6 +19,7 @@ import { actionsRoutes } from "./actions-api.ts";
 import { advisorRoutes } from "./advisor-api.ts";
 import { contractApiRoutes } from "./contract-api.ts";
 import { costsRoutes } from "./costs-api.ts";
+import { diffsRoutes } from "./diffs-api.ts";
 import { documentsRoutes } from "./documents.ts";
 import { durabilityRoutes } from "./durability.ts";
 import { envReport } from "./env-report.ts";
@@ -176,6 +177,7 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     steer: (projectId, agentId, text) => ctx.supervisor.steer(projectId, agentId, text, false),
   });
   costsRoutes(r, { hub: ctx.hub, defaults: () => ctx.llm.config.budgets });
+  diffsRoutes(r, { hub: ctx.hub });
   oversightRoutes(r, {
     hub: ctx.hub,
     budgets: (rt) => effectiveBudgets(rt, ctx.llm.config.budgets),

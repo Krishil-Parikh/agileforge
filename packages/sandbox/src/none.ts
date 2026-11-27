@@ -45,7 +45,11 @@ export function killTree(pid: number | undefined, signal: "SIGTERM" | "SIGKILL" 
   if (!pid) return;
   try {
     if (process.platform === "win32")
-      Bun.spawnSync(["taskkill", "/PID", String(pid), "/T", "/F"], { stdout: "ignore", stderr: "ignore" });
+      Bun.spawnSync(["taskkill", "/PID", String(pid), "/T", "/F"], {
+        windowsHide: true,
+        stdout: "ignore",
+        stderr: "ignore",
+      });
     else process.kill(-pid, signal);
   } catch {
     try {

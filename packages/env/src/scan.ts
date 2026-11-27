@@ -13,6 +13,7 @@ export const defaultRunner: Runner = (cmd, timeoutMs = 8000) => {
   if (!bin) return null;
   try {
     const p = Bun.spawnSync([bin, ...cmd.slice(1)], {
+      windowsHide: true,
       stdout: "pipe",
       stderr: "pipe",
       timeout: timeoutMs,

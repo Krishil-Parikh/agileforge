@@ -26,7 +26,12 @@ export const graphPath = (repo: string) => join(graphDir(repo), "graph.json");
 export const graphWorkDir = (repo: string) => join(repo, ".agileforge", "cache", "graphify");
 
 function headCommit(repo: string): string | null {
-  const r = Bun.spawnSync(["git", "rev-parse", "integrated"], { cwd: repo, stdout: "pipe", stderr: "pipe" });
+  const r = Bun.spawnSync(["git", "rev-parse", "integrated"], {
+    windowsHide: true,
+    cwd: repo,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   return r.exitCode === 0 ? r.stdout.toString().trim() : null;
 }
 

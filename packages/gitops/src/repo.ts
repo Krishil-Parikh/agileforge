@@ -43,6 +43,7 @@ export function normaliseRepo(source: RepoSource, target: string): RepoInfo {
             process.platform === "win32"
               ? ["robocopy", source.path, target, "/E", "/NFL", "/NDL", "/NJH", "/NJS", "/XD", "node_modules"]
               : ["cp", "-R", `${source.path}/.`, target],
+            { windowsHide: true },
           );
           git(target, ["init", "-q", "-b", "main"]);
           baselineCommit(target, "chore: baseline import");

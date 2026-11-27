@@ -7,7 +7,7 @@ import { capTail } from "./truncate.ts";
 import { defineTool, type ToolContext, ToolError } from "./types.ts";
 
 export function git(ctx: Pick<ToolContext, "root">, args: string[]): { code: number; out: string; err: string } {
-  const p = Bun.spawnSync(["git", ...args], { cwd: ctx.root, stdout: "pipe", stderr: "pipe" });
+  const p = Bun.spawnSync(["git", ...args], { windowsHide: true, cwd: ctx.root, stdout: "pipe", stderr: "pipe" });
   return { code: p.exitCode ?? 1, out: p.stdout.toString(), err: p.stderr.toString() };
 }
 

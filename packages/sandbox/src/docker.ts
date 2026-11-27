@@ -12,6 +12,7 @@ export function dockerAvailable(): { available: boolean; reason?: string } {
   if (!bin) return { available: false, reason: "docker not installed" };
   // Linux containers are required (a Windows-containers engine cannot run the Linux sandbox image).
   const r = Bun.spawnSync([bin, "info", "--format", "{{.OSType}}"], {
+    windowsHide: true,
     stdout: "pipe",
     stderr: "pipe",
     timeout: 8000,

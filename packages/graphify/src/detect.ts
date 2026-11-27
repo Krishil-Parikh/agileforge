@@ -52,6 +52,7 @@ function globToRe(g: string): RegExp {
 function listFiles(root: string): string[] {
   if (existsSync(join(root, ".git"))) {
     const r = Bun.spawnSync(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+      windowsHide: true,
       cwd: root,
       stdout: "pipe",
       stderr: "pipe",

@@ -312,6 +312,7 @@ function taskPaths(spec: string | undefined): string[] {
 /** Files of the task's commits on integrated (Task: trailer). */
 function changedFiles(rt: ProjectRuntime, taskId: string): string[] {
   const p = Bun.spawnSync(["git", "log", "integrated", `--grep=^Task: ${taskId}$`, "--name-only", "--format="], {
+    windowsHide: true,
     cwd: rt.project.repo_path,
     stdout: "pipe",
   });

@@ -21,6 +21,7 @@ const IDENTITY = ["-c", "user.name=agileforge", "-c", "user.email=agileforge@loc
 
 export function gitRaw(cwd: string, args: string[], env: Record<string, string> = {}, input?: string): GitResult {
   const p = Bun.spawnSync(["git", ...IDENTITY, ...args], {
+    windowsHide: true,
     cwd,
     stdout: "pipe",
     stderr: "pipe",

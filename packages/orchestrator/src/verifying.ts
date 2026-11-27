@@ -49,6 +49,8 @@ export interface VerifyingDeps {
   llm: LLMClient;
   /** Override the suite command (tests). Default: the project's detected runner. */
   testCommand?: string;
+  /** `/verify` on demand: write the report + RTM only — no merge_to_main approval, no backlog gaps, no transition. */
+  reportOnly?: boolean;
 }
 
 const say = (text: string) => [{ role: "user" as const, content: [{ type: "text" as const, text }] }];
@@ -62,7 +64,7 @@ export function verifyingRunner(deps: VerifyingDeps): PhaseRunner {
       const prev = readProjectInput<StoredVerification | null>(rt, "verification", null);
 
       // Already verified this SHA and all MET: we are waiting on (or acting on) the merge_to_main approval.
-      if (prev && prev.sha === sha && prev.allMet) return mergeToMain(rt, prev);
+      if (!deps.reportOnly && prev && prev.sha === sha && prev.allMet) return mergeToMain(rt, prev);
 
       const reqs: RequirementSpec[] = extractRequirements(getDoc(docsFs(rt), "PRD.md") ?? "").map((r) => ({
         id: r.id,
@@ -162,6 +164,10 @@ export function verifyingRunner(deps: VerifyingDeps): PhaseRunner {
           },
         }),
       );
+      if (deps.reportOnly)
+        return {
+          detail: `verification report written: ${report.gaps.length ? `${report.gaps.length} NOT MET` : "all MET"}`,
+        };
       const stored: StoredVerification = { sha, allMet: report.allMet, gaps: report.gaps, at: Date.now() };
       writeProjectInput(rt, "verification", stored);
       if (report.allMet) return mergeToMain(rt, stored);

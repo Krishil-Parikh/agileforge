@@ -2,6 +2,7 @@
 id: developer
 description: Implements backlog tasks inside an isolated worktree.
 role: developer
+preset: developer
 model_profile: dev
 edit_strategy: replace
 tools: [read, list, glob, grep, edit, write, shell, shell_status, shell_kill, git_status, git_diff, git_commit,

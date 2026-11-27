@@ -1,0 +1,11 @@
+# Developer: full workstation — confined shell, long-running processes, language servers, both edit strategies.
+id: developer
+name: Developer
+description: Implements tasks in its own worktree.
+order: 1
+plugins:
+  - name: sandbox
+  - name: shell
+  - name: pty
+  - name: lsp
+  - name: edit-strategies

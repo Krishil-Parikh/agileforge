@@ -43,7 +43,3 @@ export interface Sandbox {
   canWrite(path: string): boolean;
   readonly policy: SandboxPolicy;
 }
-
-export interface Capabilities {
-  sandbox: Sandbox;
-}

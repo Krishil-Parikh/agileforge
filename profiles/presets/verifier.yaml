@@ -1,0 +1,13 @@
+# Verifier: probes the running product against the PRD; starts it (pty) and runs commands, writes nothing.
+id: verifier
+name: Verifier
+description: Checks PRD requirements against real behaviour.
+order: 4
+plugins:
+  - name: sandbox
+  - name: shell
+  - name: pty
+  - name: lsp
+    disabled: true
+  - name: edit-strategies
+    disabled: true

@@ -6,6 +6,7 @@
 // the headless answers. Left out (AgileForge does not use them): the shared-LSP daemon tunnel, lspmux, idle
 // reaping, watched-file forwarding, workspace-folder juggling, rust-analyzer/clangd specifics and pull
 // diagnostics. `ptree.spawn` → Bun.spawn; logger → silent.
+import type { LspLauncher } from "@agileforge/kernel";
 import { applyWorkspaceEdit } from "./edits.ts";
 import { encodeMessageFrame, MessageFramer } from "./framing.ts";
 import { detectLanguageId } from "./lang.ts";
@@ -280,8 +281,15 @@ export function sendRequest(
 }
 
 /** Spawn + initialize handshake (upstream getOrCreateClient, without the shared/mux transports). */
+/** The kernel's LSP launcher (P12-15); null = launch the server's own argv (unchanged behaviour). */
+let launcher: LspLauncher | null = null;
+export function setLspLauncher(l: LspLauncher | null): void {
+  launcher = l;
+}
+
 export async function startClient(config: ServerConfig, cwd: string, initTimeoutMs = 15_000): Promise<LspClient> {
-  const proc = Bun.spawn([config.command, ...(config.args ?? [])], {
+  const argv = launcher ? launcher.argv(config.command, config.args ?? []) : [config.command, ...(config.args ?? [])];
+  const proc = Bun.spawn(argv, {
     cwd,
     stdin: "pipe",
     stdout: "pipe",

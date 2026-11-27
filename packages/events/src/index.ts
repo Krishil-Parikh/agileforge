@@ -21,3 +21,11 @@ export {
 export { frame, readSse, type SseOptions, SUBSCRIBER_CAPACITY, sseResponse } from "./sse.ts";
 export * from "./types.ts";
 export const PACKAGE_NAME = "@agileforge/events";
+export {
+  COMMAND_SPECS,
+  type CommandOutcome,
+  type CommandSpec,
+  commandSpec,
+  matchCommand,
+  tokenizeCommand,
+} from "./commands.ts";

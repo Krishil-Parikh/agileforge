@@ -166,3 +166,15 @@ test("the loop reports a repeated call to the supervisor (supervisor.alert, dete
   expect(alert?.payload).toMatchObject({ detector: "loop", severity: "warn" });
   expect((alert!.payload as { message: string }).message).toContain("read called 3×");
 });
+
+test("steering sent mid-run and follow-ups are stored in the session as user messages (P12-06)", async () => {
+  const s = setup([fake.toolCall("read", { path: "a.txt" }, "r1"), fake.text("ack steer"), fake.text("ack follow-up")]);
+  // steer before the first tool result is consumed; follow-up runs after the main input settles
+  s.queue.steer(userText("[from SME] use the v2 schema"));
+  s.queue.followUp(userText("[from SME] then summarise"));
+  await s.loop().run([userText("go")]);
+  const lines = readFileSync(join(s.dir, "session.jsonl"), "utf8");
+  expect(lines).toContain("use the v2 schema");
+  expect(lines).toContain("then summarise");
+  expect(lines.indexOf("use the v2 schema")).toBeLessThan(lines.indexOf("then summarise"));
+});

@@ -66,3 +66,32 @@ test("inspector: own leases with time left; owned vs consumed contracts", () => 
   expect(contractLines("dev-fe", cs)).toEqual(["← orders-api v2 agreed · from dev-be"]);
   expect(contractLines("qa-01", cs)).toEqual([]);
 });
+
+test("agent detail helpers: mode history, in-flight tools, timers, guarded kill (P12-07)", async () => {
+  const { elapsed, inFlightTools, killDecision, modeHistory, KILL_CONFIRM_MS } = await import(
+    "../src/util/agent-work.ts"
+  );
+  const evs = [
+    {
+      type: "agent.mode_changed",
+      agentId: "dev-01",
+      ts: 1,
+      payload: { from: "development", to: "debugging", reason: "loop" },
+    },
+    { type: "agent.mode_changed", agentId: "dev-02", ts: 2, payload: { from: "development", to: "review" } },
+    { type: "agent.mode_changed", agentId: "dev-01", ts: 3, payload: { from: "debugging", to: "development" } },
+  ];
+  expect(modeHistory(evs, "dev-01").map((m) => m.mode)).toEqual(["debugging", "development"]);
+  const tools = [
+    { agentId: "dev-01", tool: "shell", startedAt: 0 },
+    { agentId: "dev-01", tool: "read", startedAt: 0, ok: true },
+    { agentId: "dev-01", tool: "write", startedAt: 0, denied: "lease" },
+    { agentId: "dev-02", tool: "shell", startedAt: 0 },
+  ];
+  expect(inFlightTools(tools, "dev-01").map((x) => x.tool)).toEqual(["shell"]);
+  expect([elapsed(12_000), elapsed(185_000)]).toEqual(["12s", "3m 05s"]);
+  expect(killDecision({ inFlight: 0, lastPressAt: null, now: 10 })).toBe("restart");
+  expect(killDecision({ inFlight: 1, lastPressAt: null, now: 10 })).toBe("confirm");
+  expect(killDecision({ inFlight: 1, lastPressAt: 10, now: 10 + KILL_CONFIRM_MS - 1 })).toBe("restart");
+  expect(killDecision({ inFlight: 1, lastPressAt: 10, now: 10 + KILL_CONFIRM_MS + 1 })).toBe("confirm");
+});

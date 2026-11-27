@@ -189,7 +189,7 @@ export function Memory(props: { app: App }) {
         <Show when={tab() === "tree"}>
           <Show
             when={rows().length}
-            fallback={<EmptyState theme={t()} message="Project memory is built during ingestion." />}
+            fallback={<EmptyState screen="memory" theme={t()} message="Project memory is built during ingestion." />}
           >
             <For each={rows().slice(Math.max(0, sel() - 20), Math.max(0, sel() - 20) + 40)}>
               {(r) => (
@@ -206,7 +206,7 @@ export function Memory(props: { app: App }) {
         <Show when={tab() === "proposals"}>
           <Show
             when={proposals().length}
-            fallback={<EmptyState theme={t()} message="No promotion requests waiting for review." />}
+            fallback={<EmptyState screen="memory" theme={t()} message="No promotion requests waiting for review." />}
           >
             <For each={proposals()}>
               {(p, i) => (
@@ -243,7 +243,10 @@ export function Memory(props: { app: App }) {
         />
       </Panel>
       <Panel theme={t()} title="Note" flexGrow={1}>
-        <Show when={note()} fallback={<EmptyState theme={t()} message="Select a note and press enter." />}>
+        <Show
+          when={note()}
+          fallback={<EmptyState screen="memory" theme={t()} message="Select a note and press enter." />}
+        >
           {(n: () => { title: string; meta: string; body: string }) => (
             <box flexDirection="column">
               <text fg={t().accent}>{n().title}</text>

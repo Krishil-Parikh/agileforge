@@ -1,8 +1,10 @@
 // Reusable widgets. No AgileForge concepts beyond props (design §10 rules).
 import { TextAttributes } from "@opentui/core";
 import { For, type JSX, Show } from "solid-js";
+import { borderProps } from "../theme/display.ts";
 import type { Theme } from "../theme/tokens.ts";
 import { bar, pad } from "../util/format.ts";
+import { emptyCopy } from "../util/screen-state.ts";
 
 export function Panel(props: {
   theme: Theme;
@@ -17,7 +19,7 @@ export function Panel(props: {
   return (
     <box
       border
-      borderStyle="rounded"
+      {...borderProps()}
       borderColor={props.focused ? props.theme.accent : props.theme.border}
       title={` ${props.title} `}
       titleColor={props.focused ? props.theme.accent : props.theme.fg}
@@ -117,12 +119,14 @@ export function KeyHints(props: { theme: Theme; hints: Array<[string, string]> }
   );
 }
 
-export function EmptyState(props: { theme: Theme; message: string; hint?: string }) {
+/** §7.5 empty state: why it is empty, and the key that fixes it (from EMPTY_COPY when `screen` is given). */
+export function EmptyState(props: { theme: Theme; message: string; hint?: string; screen?: string }) {
+  const hint = () => props.hint ?? (props.screen ? emptyCopy(props.screen).hint : undefined);
   return (
     <box flexDirection="column" paddingTop={1}>
       <text fg={props.theme.muted}>{props.message}</text>
-      <Show when={props.hint}>
-        <text fg={props.theme.accent}>{props.hint}</text>
+      <Show when={hint()}>
+        <text fg={props.theme.accent}>{hint()}</text>
       </Show>
     </box>
   );

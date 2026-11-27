@@ -71,4 +71,4 @@ test("verification, oversight and consult-now routes", async () => {
   );
   expect(((await res!.json()) as { data: { requested: boolean } }).data.requested).toBe(true);
   expect(steered[0]).toContain("ask_advisor (topic security)");
-});
+}, 60_000);

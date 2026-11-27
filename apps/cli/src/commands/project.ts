@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { AnyEvent, CreateProjectInput, ProjectSummary } from "@agileforge/events";
 import { register } from "../registry.ts";
-import { dim, green, red, yellow } from "../table.ts";
+import * as C from "../table.ts";
 
 export function flag(args: string[], name: string): string | undefined {
   const i = args.indexOf(`--${name}`);
@@ -12,7 +12,14 @@ export function flag(args: string[], name: string): string | undefined {
 export const has = (args: string[], name: string) => args.includes(`--${name}`);
 
 /** One readable line per event, used by `tail --plain` and `task run`. */
-export function plainLine(ev: AnyEvent): string | null {
+export function plainLine(ev: AnyEvent, o: { plain?: boolean } = {}): string | null {
+  // --plain (DESIGN §12, plan P12-11): no ANSI colour and words instead of glyphs, for screen readers and pipes.
+  const P = !!o.plain;
+  const green = (x: string) => (P ? x : C.green(x));
+  const red = (x: string) => (P ? x : C.red(x));
+  const yellow = (x: string) => (P ? x : C.yellow(x));
+  const dim = (x: string) => (P ? x : C.dim(x));
+  const g = (glyph: string, word: string) => (P ? word : glyph);
   const t = new Date(ev.ts).toISOString().slice(11, 19);
   const who = (ev.agentId ?? "daemon").padEnd(12);
   const p = ev.payload as Record<string, unknown>;
@@ -23,21 +30,21 @@ export function plainLine(ev: AnyEvent): string | null {
     case "agent.thinking_summary":
       return null;
     case "tool.started":
-      return `${t} ${who} ◐ ${p.tool} ${p.argsSummary}`;
+      return `${t} ${who} ${g("◐", "started")} ${p.tool} ${p.argsSummary}`;
     case "tool.completed":
-      return `${t} ${who} ${p.ok ? green("✓") : red("✕")} ${p.tool} ${p.summary} · ${p.durationMs}ms`;
+      return `${t} ${who} ${p.ok ? green(g("✓", "ok")) : red(g("✕", "FAILED"))} ${p.tool} ${p.summary} · ${p.durationMs}ms`;
     case "tool.denied":
-      return `${t} ${who} ${red("⊘")} ${p.tool} denied: ${p.reason}`;
+      return `${t} ${who} ${red(g("⊘", "DENIED"))} ${p.tool} denied: ${p.reason}`;
     case "file.changed":
-      return `${t} ${who} edit ${p.path} ${green(`+${p.added}`)} ${red(`−${p.removed}`)}`;
+      return `${t} ${who} edit ${p.path} ${green(`+${p.added}`)} ${red(`${g("−", "-")}${p.removed}`)}`;
     case "task.stage_changed":
-      return `${t} ${who} ${ev.taskId} ${p.from} → ${p.to}${p.reason ? dim(` (${p.reason})`) : ""}`;
+      return `${t} ${who} ${ev.taskId} ${p.from} ${g("→", "to")} ${p.to}${p.reason ? dim(` (${p.reason})`) : ""}`;
     case "git.merged":
-      return `${t} ${who} ${green("merged")} ${ev.taskId} → integrated ${String(p.integratedSha).slice(0, 7)}`;
+      return `${t} ${who} ${green("merged")} ${ev.taskId} ${g("→", "into")} integrated ${String(p.integratedSha).slice(0, 7)}`;
     case "qa.run_completed":
       return `${t} ${who} qa ${p.passed} passed · ${p.failed} failed`;
     case "approval.requested":
-      return `${t} ${who} ${yellow("⚑")} ${p.title}`;
+      return `${t} ${who} ${yellow(g("⚑", "APPROVAL"))} ${p.title}`;
     default:
       return `${t} ${who} ${ev.type}`;
   }
@@ -70,7 +77,7 @@ register("new", {
       workspaceMode: has(args, "in-place") ? "in_place" : "isolated",
     };
     const p = await client.post<ProjectSummary>("/projects", input);
-    out(`${green("created")} ${p.id} (${p.name})`);
+    out(`${C.green("created")} ${p.id} (${p.name})`);
     return 0;
   },
 });
@@ -92,7 +99,7 @@ register("task", {
       yaml: readFileSync(file, "utf8"),
       ...(agent ? { agentId: agent } : {}),
     });
-    out(`${dim("started")} ${started.taskId}`);
+    out(`${C.dim("started")} ${started.taskId}`);
     const ac = new AbortController();
     let code = 1;
     await client.follow(
@@ -121,11 +128,13 @@ register("tail", {
   async run({ client, args, out }) {
     const project = args[0];
     if (!project) {
-      out("usage: agileforge tail <project> [--after <seq>]");
+      out("usage: agileforge tail <project> [--plain] [--after <seq>]");
       return 2;
     }
+    // Plain when asked, when NO_COLOR is set, or when stdout is not a terminal (piped to a screen reader / file).
+    const plain = args.includes("--plain") || !!process.env.NO_COLOR || !process.stdout.isTTY;
     await client.follow(project, Number(flag(args, "after") ?? 0), (ev) => {
-      const line = plainLine(ev);
+      const line = plainLine(ev, { plain });
       if (line) out(line);
     });
     return 0;

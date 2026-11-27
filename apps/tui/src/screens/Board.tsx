@@ -23,7 +23,9 @@ export function Board(props: { app: App }) {
   const dims = useTerminalDimensions();
   const [view, setView] = createSignal<"kanban" | "dag" | "list">("kanban");
   const [sel, setSel] = createSignal(0);
-  const [tasks, setTasks] = createSignal<TaskView[]>([]);
+  // /tasks includes the backlog; until it answers (or while offline) show the snapshot's tasks (§7.5).
+  const [fetched, setTasks] = createSignal<TaskView[] | null>(null);
+  const tasks = () => fetched() ?? app.state().snapshot?.tasks ?? [];
   const [plan, setPlan] = createSignal<{ taskIds: string[] } | null>(null);
 
   const load = () => {

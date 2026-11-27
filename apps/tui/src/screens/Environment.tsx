@@ -64,7 +64,7 @@ export function Environment(props: { app: App }) {
   return (
     <box flexDirection="row" flexGrow={1} gap={1}>
       <Panel theme={t()} title={`Checks · ${summary()}`} flexGrow={1}>
-        <Show when={app.env()} fallback={<EmptyState theme={t()} message="Scanning…" />}>
+        <Show when={app.env()} fallback={<EmptyState screen="environment" theme={t()} message="Scanning…" />}>
           <Table<EnvCheck>
             theme={t()}
             selected={sel()}

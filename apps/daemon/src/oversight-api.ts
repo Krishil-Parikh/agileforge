@@ -14,7 +14,10 @@ import { json } from "./http.ts";
 
 export interface OversightDeps {
   hub: ProjectHub;
-  budgets: () => { advisor_calls_per_sprint: number; per_sprint_usd: number };
+  budgets: (rt: import("@agileforge/orchestrator").ProjectRuntime) => {
+    advisor_calls_per_sprint: number;
+    per_sprint_usd: number;
+  };
   steer: (projectId: string, agentId: string, text: string) => Promise<boolean>;
 }
 
@@ -72,7 +75,7 @@ export function oversightRoutes(r: HttpRouter, deps: OversightDeps): void {
         { p: rt.id },
       )
       .map((a) => ({ agentId: a.agent_id, taskId: a.task_id, ...JSON.parse(a.payload_json), at: a.ts }));
-    const b = deps.budgets();
+    const b = deps.budgets(rt);
     return json({
       calls,
       usage: advisorUsage(rt),

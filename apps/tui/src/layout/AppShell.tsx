@@ -1,8 +1,11 @@
 // Global layout skeleton (design §3): header · nav | main | inspector · live events · command bar.
 // Responsive rules from design §11.
 import { useTerminalDimensions } from "@opentui/solid";
-import { type JSX, Show } from "solid-js";
+import { For, type JSX, Show } from "solid-js";
 import type { App } from "../app.ts";
+import { integratedHealth } from "../store/selectors.ts";
+import { agentColor } from "../theme/agent-colors.ts";
+import { shellState, skeletonRows } from "../util/screen-state.ts";
 import { CommandBar, type InputMode } from "./CommandBar.tsx";
 import { EventStream } from "./EventStream.tsx";
 import { Header } from "./Header.tsx";
@@ -33,6 +36,8 @@ export function AppShell(props: {
   const L = () => layoutFor(dims().width, dims().height);
   const snap = () => app.state().snapshot;
   const t = () => app.theme();
+  const shell = () =>
+    shellState({ projectId: app.projectId(), hasSnapshot: !!app.state().snapshot, online: app.online() });
   return (
     <box flexDirection="column" width="100%" height="100%" backgroundColor={t().bg}>
       <Show
@@ -47,6 +52,7 @@ export function AppShell(props: {
         <Header
           theme={t()}
           screen={props.screenTitle}
+          compact={dims().width < 140}
           online={app.online()}
           {...(snap()
             ? {
@@ -56,6 +62,16 @@ export function AppShell(props: {
                 spent: snap()!.project.spentUsd,
                 budget: snap()!.project.budgetUsd,
                 approvals: snap()!.project.pendingApprovals,
+                integrated: integratedHealth(app.state().events, snap()!.project.integratedSha),
+                ...(L().navCompact
+                  ? {
+                      agentDots: snap()!.agents.map((a) => ({
+                        id: a.id,
+                        color: agentColor(a.role, a.lane),
+                        status: a.status,
+                      })),
+                    }
+                  : {}),
                 ...(snap()!.project.sprint ? { sprint: `sprint ${snap()!.project.sprint!.number}` } : {}),
               }
             : {})}
@@ -65,7 +81,20 @@ export function AppShell(props: {
             <Nav theme={t()} screen={app.screen()} agents={snap()?.agents ?? []} compact={L().navCompact} />
           </Show>
           <box flexDirection="column" flexGrow={1} minWidth={0} paddingLeft={1} paddingRight={1}>
-            {props.main}
+            <Show when={shell() === "offline"}>
+              <text fg={t().warn}>{`OFFLINE — reconnecting… (showing state as of seq ${app.state().lastSeq})`}</text>
+            </Show>
+            <Show
+              when={shell() !== "loading"}
+              fallback={
+                <box flexDirection="column" paddingTop={1}>
+                  <text fg={t().muted}>{"loading project…"}</text>
+                  <For each={skeletonRows(8, dims().width - 70)}>{(r) => <text fg={t().border}>{r}</text>}</For>
+                </box>
+              }
+            >
+              {props.main}
+            </Show>
           </box>
           <Show when={props.inspector && (L().inspector > 0 || props.inspectorOverlay)}>
             <box

@@ -43,6 +43,7 @@ import { parseJson } from "@agileforge/store";
 import { z } from "zod";
 import { fail, type HttpRouter, json } from "./http.ts";
 import type { Who } from "./internal.ts";
+import { daemonKernel } from "./kernel.ts";
 
 const ProposalBody = z.object({
   path: z.string().min(4).max(200),
@@ -81,7 +82,10 @@ export function memoryRoutes(
     }
     return s;
   };
-  const graph = (rt: ProjectRuntime) => CodeGraph.load(join(vaultDir(rt), "graph", "graph.json"));
+  const graph = (rt: ProjectRuntime) =>
+    daemonKernel()
+      .get("graph")
+      .load(join(vaultDir(rt), "graph", "graph.json"));
   const promoter = (rt: ProjectRuntime) => new Promoter(vaultDir(rt), store(rt));
 
   r.get("/projects/:id/ingest", (_q, p) => {

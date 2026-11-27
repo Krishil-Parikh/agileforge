@@ -182,7 +182,7 @@ export function Meetings(props: { app: App }) {
       <Panel theme={t()} title={`Transcript — ${meetings()[sel()]?.id ?? "…"}`} flexGrow={1}>
         <Show
           when={merged().length}
-          fallback={<EmptyState theme={t()} message="No turns recorded for this meeting." />}
+          fallback={<EmptyState screen="meetings" theme={t()} message="No turns recorded for this meeting." />}
         >
           <For each={merged().slice(-Math.max(4, h()))}>
             {(x) => (

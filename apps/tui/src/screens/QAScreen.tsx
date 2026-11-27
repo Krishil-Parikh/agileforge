@@ -139,7 +139,7 @@ export function QAScreen(props: { app: App }) {
         />
       </Panel>
       <Panel theme={t()} title="Latest failures" flexGrow={1}>
-        <Show when={selected()} fallback={<EmptyState theme={t()} message="Select a run." />}>
+        <Show when={selected()} fallback={<EmptyState screen="qa" theme={t()} message="Select a run." />}>
           <For each={(fold().failures[selected()!.runId] ?? []).slice(0, 24)}>
             {(f) => <text fg={t().danger}>{f}</text>}
           </For>

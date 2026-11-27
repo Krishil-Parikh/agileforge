@@ -21,6 +21,8 @@ export const ProfileSchema = z.object({
   sandbox: z.enum(["srt", "docker", "none"]).default("srt"),
   max_turns_per_task: z.number().int().positive().default(120),
   mode: z.string().default("development"),
+  /** Kernel plugin bundle from profiles/presets/ (P12-16); unset = the full developer set. */
+  preset: z.string().optional(),
 });
 
 export type ProfileMeta = z.infer<typeof ProfileSchema>;

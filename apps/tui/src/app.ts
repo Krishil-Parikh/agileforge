@@ -1,11 +1,12 @@
 // App-level state: connection, project list, the open project's store, routing, toasts.
 // Screens only read from here and call commands; they never call the API directly (design §10).
-import type { DaemonClient, EnvReport, ProjectState, ProjectSummary } from "@agileforge/events";
+import type { AnyEvent, DaemonClient, EnvReport, ProjectState, ProjectSummary } from "@agileforge/events";
 import { batch, createSignal } from "solid-js";
 import type { CommandContext } from "./keys/commands.ts";
 import type { ScreenId } from "./keys/keymap.ts";
-import { type ClientState, emptyState, fromSnapshot, reduce } from "./store/project-store.ts";
-import { pickTheme, type Theme } from "./theme/tokens.ts";
+import { type ClientState, emptyState, fromSnapshot, reduceAll } from "./store/project-store.ts";
+import { display, frameBatcher, themeFor } from "./theme/display.ts";
+import type { Theme } from "./theme/tokens.ts";
 
 export interface Toast {
   msg: string;
@@ -16,7 +17,7 @@ export interface Toast {
 const BELL = String.fromCharCode(7);
 
 export function createApp(api: DaemonClient, quit: () => void) {
-  const [theme, setTheme] = createSignal<Theme>(pickTheme());
+  const [theme, setTheme] = createSignal<Theme>(themeFor());
   const [online, setOnline] = createSignal(true);
   const [projects, setProjects] = createSignal<ProjectSummary[]>([]);
   const [projectId, setProjectId] = createSignal<string | null>(null);
@@ -27,6 +28,8 @@ export function createApp(api: DaemonClient, quit: () => void) {
   const [env, setEnv] = createSignal<EnvReport | null>(null);
   const [eventsExpanded, setEventsExpanded] = createSignal(false);
   const [selectedAgent, setSelectedAgent] = createSignal<string | null>(null);
+  /** What `y` copies (P12-11): screens set their selected item's id / path / SHA / message. */
+  const [copyTarget, setCopyTarget] = createSignal<string | null>(null);
   let follow: AbortController | null = null;
   let refetchTimer: ReturnType<typeof setTimeout> | null = null;
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -86,11 +89,13 @@ export function createApp(api: DaemonClient, quit: () => void) {
     });
     const ac = new AbortController();
     follow = ac;
+    // P12-10: one state update per frame however fast events arrive.
+    const evBatch = frameBatcher<AnyEvent>((evs) => setState((s) => reduceAll(s, evs)), display().fps);
     void api.follow(
       id,
       snap.lastSeq,
       (ev) => {
-        setState((s) => reduce(s, ev));
+        evBatch.push(ev);
         // Quiet by default (design §7.1): only blocking approvals toast and ring the bell.
         if (ev.type === "approval.requested" && ev.payload.blocking) {
           notify(`⚑ ${ev.payload.title}`, "warn");
@@ -119,7 +124,19 @@ export function createApp(api: DaemonClient, quit: () => void) {
     void refreshProjects();
   }
 
-  const commandContext = (): CommandContext => ({ api, projectId: projectId(), navigate, notify, quit });
+  const commandContext = (): CommandContext => ({
+    api,
+    projectId: projectId(),
+    navigate,
+    notify,
+    quit,
+    // /open accepts an id or a project name.
+    open: (q) => {
+      const hit = projects().find((x) => x.id === q || x.name === q);
+      if (!hit) return notify(`no project "${q}"`, "warn");
+      void openProject(hit.id);
+    },
+  });
 
   return {
     api,
@@ -144,6 +161,8 @@ export function createApp(api: DaemonClient, quit: () => void) {
     setEventsExpanded,
     selectedAgent,
     setSelectedAgent,
+    copyTarget,
+    setCopyTarget,
     commandContext,
     quit,
   };

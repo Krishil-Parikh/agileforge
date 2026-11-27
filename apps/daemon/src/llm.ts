@@ -10,7 +10,8 @@ import {
   PROFILES,
   ProviderRegistry,
 } from "@agileforge/llm";
-import type { ProjectHub } from "@agileforge/orchestrator";
+import { effectiveBudgets, type ProjectHub, spend, sprintStartedAt } from "@agileforge/orchestrator";
+import { composeDaemonKernel, daemonKernel } from "./kernel.ts";
 
 /**
  * Test/eval hook: AGILEFORGE_FAKE_SCRIPT=<recording.jsonl> makes a real daemon process answer every profile from a
@@ -30,9 +31,13 @@ export function createDaemonLLM(hub: ProjectHub): DirectLLM {
   const override = fakeOverride(base);
   const config = override?.config ?? base;
   const rt = (projectId: string) => (hub.has(projectId) ? hub.get(projectId) : undefined);
+  // P12-15: providers, keys and catalog come from the kernel (the fake override is a provider swap).
+  const k = override ? composeDaemonKernel({ providers: () => override.registry }) : daemonKernel();
   const llm = createLLM({
     config,
-    ...(override ? { registry: override.registry } : {}),
+    registry: k.get("llm.providers"),
+    keys: k.get("llm.keys"),
+    catalog: k.get("llm.catalog"),
     sink: {
       usage({ attribution, profile, model, usage }) {
         const p = rt(attribution.projectId);
@@ -61,11 +66,8 @@ export function createDaemonLLM(hub: ProjectHub): DirectLLM {
               ...usage,
             },
           });
-          const spent =
-            p.store.get<{ s: number | null }>("SELECT SUM(cost_usd) AS s FROM agents WHERE project_id=$p", {
-              p: attribution.projectId,
-            })?.s ?? 0;
-          const budget = config.budgets.project_usd;
+          const spent = spend(p).projectUsd;
+          const budget = effectiveBudgets(p, config.budgets).project_usd;
           if (spent >= budget * 0.8 && spent - usage.costUsd < budget * 0.8) {
             p.emit({ type: "cost.budget_warning", payload: { scope: "project", spentUsd: spent, budgetUsd: budget } });
           }
@@ -96,12 +98,14 @@ export function createDaemonLLM(hub: ProjectHub): DirectLLM {
       check({ attribution }) {
         const p = rt(attribution.projectId);
         if (!p) return { ok: true };
-        const spent =
-          p.store.get<{ s: number | null }>("SELECT SUM(cost_usd) AS s FROM agents WHERE project_id=$p", {
-            p: attribution.projectId,
-          })?.s ?? 0;
-        const budget = config.budgets.project_usd;
-        return spent >= budget ? { ok: false, scope: "project", spentUsd: spent, budgetUsd: budget } : { ok: true };
+        // Per-project caps (wizard / `/budget set`), project first, then the open sprint (TA §7.3).
+        const b = effectiveBudgets(p, config.budgets);
+        const s = spend(p);
+        if (s.projectUsd >= b.project_usd)
+          return { ok: false, scope: "project", spentUsd: s.projectUsd, budgetUsd: b.project_usd };
+        if (sprintStartedAt(p) && s.sprintUsd >= b.per_sprint_usd)
+          return { ok: false, scope: "sprint", spentUsd: s.sprintUsd, budgetUsd: b.per_sprint_usd };
+        return { ok: true };
       },
     },
   });

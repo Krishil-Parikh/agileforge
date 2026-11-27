@@ -5,9 +5,14 @@ import { discover, readService, stop } from "@agileforge/events";
 import "./commands/project.ts";
 import "./commands/durability.ts";
 import "./commands/memory.ts";
+import { registerCatalog } from "./commands/catalog.ts";
 import { doctor } from "./commands/doctor.ts";
 import { connect, daemonCommand } from "./connect.ts";
 import { COMMANDS, type CommandContext } from "./registry.ts";
+
+// After the hand-written commands: the shared §5.2 catalog fills in every other command (P12-05).
+registerCatalog();
+
 import { dim, green, red } from "./table.ts";
 
 const HELP = `agileforge — an autonomous Agile software team
@@ -57,11 +62,14 @@ async function daemonCmd(sub: string | undefined): Promise<number> {
   }
 }
 
+const DISPLAY_FLAGS = /^--(theme|ascii|reduced-motion|no-color)(=|$)/;
+
 export async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
-  if (!cmd) {
+  // Bare `agileforge` (or only display flags: --theme light --ascii --reduced-motion --no-color) opens the TUI.
+  if (!cmd || DISPLAY_FLAGS.test(cmd)) {
     const { runTui } = await import("@agileforge/tui");
-    await runTui({ connect: () => connect({ quiet: true }) });
+    await runTui({ connect: () => connect({ quiet: true }), argv });
     return 0;
   }
   if (cmd === "help" || cmd === "--help" || cmd === "-h") {

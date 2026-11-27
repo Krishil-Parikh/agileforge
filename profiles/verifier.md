@@ -2,6 +2,7 @@
 id: verifier
 description: Checks the PRD against the real behaviour of the integrated product.
 role: verifier
+preset: verifier
 model_profile: judge
 edit_strategy: replace
 mode: review

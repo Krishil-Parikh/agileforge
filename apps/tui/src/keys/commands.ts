@@ -1,6 +1,6 @@
 // /command registry shared by the command palette and the command bar (design §5.2, §10).
 // Commands call the daemon API only through the context's `api`; they never mutate client state themselves.
-import type { DaemonClient } from "@agileforge/events";
+import { COMMAND_SPECS, type DaemonClient } from "@agileforge/events";
 import type { ScreenId } from "./keymap.ts";
 
 export interface CommandContext {
@@ -9,6 +9,8 @@ export interface CommandContext {
   navigate: (s: ScreenId) => void;
   notify: (msg: string, level?: "info" | "warn" | "error") => void;
   quit: () => void;
+  /** Open a project by id or name (TUI only). */
+  open?: (idOrName: string) => void;
 }
 
 export interface Command {
@@ -68,54 +70,24 @@ export function parseMessageLine(line: string): { agentId: string; text: string;
   return { agentId: m[1]!, followUp: !!m[2], text: m[3]!.trim() };
 }
 
-const p = (id: string | null) => `/projects/${encodeURIComponent(id ?? "")}`;
-
-// ---- built-in commands (more are registered by later screens) ----
-defineCommand({ name: "help", summary: "show help", run: (c) => c.navigate("launcher") });
+// ---- every DESIGN §5.2 command, generated from the shared catalog (the CLI uses the same table) ----
+for (const spec of COMMAND_SPECS) {
+  defineCommand({
+    name: spec.name,
+    ...(spec.args ? { args: spec.args } : {}),
+    summary: spec.summary,
+    ...(spec.project ? { project: true } : {}),
+    run: async (c, args) => {
+      if (spec.name === "open") {
+        if (!args[0]) throw new Error("usage: /open <project>");
+        if (!c.open) throw new Error("opening projects is not available here");
+        c.open(args[0]);
+        return;
+      }
+      const out = spec.run ? await spec.run(c.api, c.projectId, args) : undefined;
+      if (out?.message) c.notify(out.message, "info");
+      if (spec.screen) c.navigate(spec.screen as ScreenId);
+    },
+  });
+}
 defineCommand({ name: "quit", summary: "quit the TUI (the daemon keeps running)", run: (c) => c.quit() });
-defineCommand({ name: "new", summary: "new project wizard", run: (c) => c.navigate("wizard") });
-defineCommand({ name: "timeline", summary: "checkpoint timeline", project: true, run: (c) => c.navigate("timeline") });
-defineCommand({ name: "team", summary: "team roster", project: true, run: (c) => c.navigate("roster") });
-defineCommand({ name: "costs", summary: "costs & telemetry", project: true, run: (c) => c.navigate("costs") });
-defineCommand({
-  name: "pause",
-  summary: "pause the project",
-  project: true,
-  run: async (c) => {
-    await c.api.post(`${p(c.projectId)}/pause`);
-  },
-});
-defineCommand({
-  name: "resume",
-  summary: "resume the project",
-  project: true,
-  run: async (c) => {
-    await c.api.post(`${p(c.projectId)}/resume`);
-  },
-});
-defineCommand({
-  name: "checkpoint",
-  args: '"<label>"',
-  summary: "create a manual checkpoint",
-  project: true,
-  run: async (c, a) => {
-    await c.api.post(`${p(c.projectId)}/checkpoints`, { label: a.join(" ") || "manual" });
-  },
-});
-defineCommand({
-  name: "agent message",
-  args: '<id> "…"',
-  summary: "send a steering message to an agent",
-  project: true,
-  run: async (c, [id, ...text]) => {
-    await c.api.post(`${p(c.projectId)}/agents/${id}/message`, { text: text.join(" "), followUp: false });
-  },
-});
-defineCommand({
-  name: "env check",
-  summary: "re-run the environment scan",
-  run: async (c) => {
-    await c.api.get("/env?fresh=1");
-    c.navigate("environment");
-  },
-});

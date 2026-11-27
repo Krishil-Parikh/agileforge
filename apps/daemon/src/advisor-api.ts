@@ -10,7 +10,7 @@ import { json } from "./http.ts";
 export interface AdvisorApiDeps {
   hub: ProjectHub;
   who: (req: Request) => { projectId: string; agentId: string } | undefined;
-  budgets: () => { advisor_calls_per_sprint: number; per_sprint_usd: number };
+  budgets: (rt: ProjectRuntime) => { advisor_calls_per_sprint: number; per_sprint_usd: number };
 }
 
 /** Start of the current sprint (calls before it belong to an earlier budget window); 0 without a sprint. */
@@ -55,7 +55,7 @@ export function advisorRoutes(r: HttpRouter, deps: AdvisorApiDeps): void {
           ok: false,
           reason: `already answered for this evidence (${seen.id}); attach new evidence — a new error, test result or diff`,
         });
-      const b = deps.budgets();
+      const b = deps.budgets(rt);
       const u = advisorUsage(rt);
       if (u.calls >= b.advisor_calls_per_sprint)
         return json({

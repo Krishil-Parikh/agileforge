@@ -1,7 +1,7 @@
 // Tool contract. A tool result is split (pattern copied from pi-agent-core, vendor/pi/packages/agent/src/types.ts
 // `AgentToolResult`): `content` goes to the model (short, cheap); `details` go to the UI only (full unified diffs,
 // shell output), so diffs reach the TUI without costing tokens (TA §25.2).
-import type { Sandbox } from "@agileforge/kernel";
+import type { Sandbox, ShellExecutor } from "@agileforge/kernel";
 import type { z } from "zod";
 
 export interface ToolDetails {
@@ -32,6 +32,8 @@ export interface ToolContext {
   /** The agent's workspace (its git worktree). Relative paths resolve against it. */
   root: string;
   sandbox: Sandbox;
+  /** The kernel's shell executor (P12-15); falls back to the sandbox directly when composed without a kernel. */
+  shell?: ShellExecutor;
   agentId: string;
   taskId?: string;
   signal?: AbortSignal;

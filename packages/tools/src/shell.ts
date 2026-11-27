@@ -66,7 +66,7 @@ export const shellTool = defineTool({
       output: "",
       status: "running",
       startedAt: Date.now(),
-      proc: ctx.sandbox.spawn(a.command, {
+      proc: (ctx.shell ?? ctx.sandbox).spawn(a.command, {
         cwd: ctx.root,
         timeoutMs: a.timeoutSec * 1000,
         ...(ctx.signal ? { signal: ctx.signal } : {}),

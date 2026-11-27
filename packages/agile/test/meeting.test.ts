@@ -94,7 +94,13 @@ test("extractEvidence collects typed references, deduped and punctuation-trimmed
 
 test("extractStance finds the first explicit position line, normalised", () => {
   expect(extractStance("Position: B\nbecause reasons")).toBe("B");
-  expect(extractStance("- **Stance:** option-2\nrest")).toBe("option-2");
+  expect(extractStance("- **Stance:** option-2\nrest")).toBe("2");
+  expect(extractStance("I maintain my position: **Option 1: Vanilla JavaScript + Plain HTML**.")).toBe("1");
+  expect(extractStance("**Position:** The implementation must use SQLite because it is one file.")).toBe(
+    "The implementation must use SQLite",
+  );
+  expect(extractStance("Position: FastAPI + SQLite since the brief says so")).toBe("FastAPI + SQLite");
+  expect(extractStance("Position: 2. sqlite")).toBe("2");
   expect(extractStance("I choose A")).toBe("A");
   expect(extractStance("verbose prose with the word position: not anchored")).toBeUndefined();
 });

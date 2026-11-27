@@ -49,16 +49,25 @@ export interface DebateResult {
   transcript: () => string;
 }
 
-/** A stance token → one of the question's options: 1-based index, exact, or unique substring match. */
+/**
+ * A stance → one of the question's options: 1-based index, exact, the one option the stance phrase names (longest
+ * wins), or the one option containing a short stance token. Anything else is unresolved (never a guess).
+ */
 export function resolveStance(stance: string | undefined, options: string[]): string | null {
   if (!stance) return null;
-  const s = stance.toLowerCase();
+  const s = stance.toLowerCase().trim();
   const idx = Number(s);
   if (Number.isInteger(idx) && idx >= 1 && idx <= options.length) return options[idx - 1]!;
   const exact = options.find((o) => o.toLowerCase() === s);
   if (exact) return exact;
-  const partial = options.filter((o) => o.toLowerCase().includes(s) || s.includes(o.toLowerCase()));
-  return partial.length === 1 ? partial[0]! : null;
+  const named = options.filter((o) => s.includes(o.toLowerCase())).sort((a, b) => b.length - a.length);
+  // "Postgres + pgvector" also names "postgres": the longest wins when it contains every other named option.
+  if (named.length && named.every((o) => named[0]!.toLowerCase().includes(o.toLowerCase()))) return named[0]!;
+  if (s.length < 3) return null;
+  // whole words only: "the" must not match "theme-free"
+  const word = new RegExp(`(^|[^a-z0-9])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`);
+  const within = options.filter((o) => word.test(o.toLowerCase()));
+  return within.length === 1 ? within[0]! : null;
 }
 
 function numberedList(items: string[]): string {
@@ -122,8 +131,13 @@ export async function runKickoffDebate(m: Meeting, input: KickoffInput): Promise
       const p = m.participant(t.speaker);
       const nudge = await m.turn(
         p,
-        `${unverifiedNote(best)}Your proposal cited no evidence. Restate your three strongest claims, each ` +
-          "anchored to file:/graph:/dataset:/constraint:/doc:/memory:. No citation, no line.",
+        evidenceNudge(
+          brief(p),
+          `Your proposal was:
+${best.text}`,
+          `${unverifiedNote(best)}It cited no evidence. Restate your three strongest claims, each anchored to ` +
+            "file:/graph:/dataset:/constraint:/doc:/memory:. No citation, no line.",
+        ),
         {
           round: 1,
           question: "evidence",
@@ -206,8 +220,17 @@ export async function runKickoffDebate(m: Meeting, input: KickoffInput): Promise
         if (!t.evidence.length) {
           const nudge = await m.turn(
             m.participant(t.speaker),
-            `${unverifiedNote(t)}Your position cited no evidence. Give the one ` +
-              "strongest evidence-backed reason (file:/graph:/dataset:/constraint:/doc:/memory:).",
+            evidenceNudge(
+              brief(m.participant(t.speaker)),
+              `Question ${q.id}: ${q.question}
+Options:
+${numberedList(q.options)}
+
+Your position was:
+${t.text}`,
+              `${unverifiedNote(t)}It cited no evidence. Give the one strongest evidence-backed reason for that ` +
+                "same position (file:/graph:/dataset:/constraint:/doc:/memory:). Keep your position; do not change topic.",
+            ),
             {
               round,
               question: `${q.id}/evidence`,
@@ -230,6 +253,21 @@ export async function runKickoffDebate(m: Meeting, input: KickoffInput): Promise
     round++;
   }
   return { agreed: cluster.agreed, questions, positions, convergence, evidenceless, transcript: () => m.render() };
+}
+
+/**
+ * A nudge is a fresh LLM call: without the brief, the question and the speaker's own answer the model invents a topic
+ * (live run: "migrate the legacy batch ingestion to the event-driven pipeline" in an empty book-tracker repo).
+ */
+function evidenceNudge(briefText: string, context: string, ask: string): string {
+  return (
+    `${briefText}
+
+${context}
+
+${ask} Cite only sources that exist in the brief above or the project; for ` +
+    "a requirement from the brief use constraint:<short name>."
+  );
 }
 
 /** Tell a debater which of its citations did not resolve, so the nudge corrects invented sources. */

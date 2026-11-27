@@ -97,13 +97,27 @@ export function extractEvidence(text: string): string[] {
   return [...new Set([...text.matchAll(EVIDENCE_RE)].map((m) => `${m[1]}:${m[2]!.replace(/[.:]+$/, "")}`))];
 }
 
-/** First explicit stance line ("Position: B", "Stance: option-2", "I choose A"), normalised to its token. */
+/**
+ * First explicit stance line, normalised: "Position: B" → "B", "- **Stance:** option-2" → "2",
+ * "I maintain my position: **Option 1: Vanilla JS**" → "1", "Position: Vanilla JS + plain HTML because…" → the phrase.
+ * Live run: models write "I maintain my position: …" and "**Position:** The …"; a first-word token missed the first
+ * and turned the second into "The", so no critique round could ever converge.
+ */
 export function extractStance(text: string): string | undefined {
   const m =
-    /^(?:\s*[-*]?\s*\**)(?:position|stance|choice|vote|i choose|i pick)\**\s*[:=-]?\s*\**\s*([A-Za-z0-9_-]+)/im.exec(
+    /^[ \t]*[-*]?[ \t]*\**[ \t]*(?:(?:i[ \t]+(?:maintain|keep|hold|stand[ \t]+by)[ \t]+)?(?:my[ \t]+)?(?:position|stance|choice|vote)|i[ \t]+(?:choose|pick|vote[ \t]+for))\**[ \t]*[:=-]?[ \t]*(.+)$/im.exec(
       text,
     );
-  return m?.[1];
+  if (!m) return undefined;
+  // citations are evidence, not part of the stance ("Position: postgres file:db/pg.sql")
+  const raw = m[1]!
+    .replace(/[*`_]/g, "")
+    .replace(/\b(?:file|doc|dataset|memory|graph|constraint|url):\S+/gi, "")
+    .trim();
+  const opt = /^(?:option|choice)?[ \t#-]*(\d+)(?![\d.,]\d)/i.exec(raw);
+  if (opt) return opt[1];
+  const phrase = raw.split(/\s+(?:because|since|as|—|--)\s+|[.;:(]\s|[.;]$/i)[0]!.trim();
+  return phrase ? phrase.slice(0, 80) : undefined;
 }
 
 export class MeetingAborted extends Error {}

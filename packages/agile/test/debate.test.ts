@@ -94,6 +94,11 @@ test("resolveStance maps tokens to options by index, exact or unique substring",
   expect(resolveStance("postgres", opts)).toBe("postgres");
   expect(resolveStance("custom", opts)).toBeNull();
   expect(resolveStance(undefined, opts)).toBeNull();
+  // phrases (live run): the option the phrase names; a stray word never resolves
+  expect(resolveStance("The implementation must use SQLite", opts)).toBe("sqlite");
+  expect(resolveStance("Postgres + pgvector for search", opts)).toBe("Postgres + pgvector");
+  expect(resolveStance("The", ["Vanilla JS + plain HTML (theme-free)", "React"])).toBeNull();
+  expect(resolveStance("postgres or sqlite", opts)).toBeNull();
 });
 
 test("happy path: rounds 0→2, clustering recorded, unanimous round 2 ends the critique loop", async () => {
@@ -234,4 +239,27 @@ test("resume: every turn and the cluster replay from the host store; no model ca
   expect(r.convergence.get("q1")).toBe("postgres");
   expect(m.turns.filter((t) => t.key === "2/cluster/sm")).toHaveLength(1);
   expect(h.events.filter((e) => e.type === "meeting.started")).toHaveLength(0);
+});
+
+test("evidence nudges carry the brief, the question and the speaker's own answer (live run: model changed topic)", async () => {
+  const { m } = mk();
+  const host = new DHost((pr, req) => {
+    if (req.purpose === "proposal" && pr.id === "dev-1") return "PROP-dev-1: use postgres because boring";
+    if (req.purpose === "critique" && pr.id === "dev-2") return "Position: sqlite since it is one file";
+    if (req.purpose === "ack") return "Position: ok memory:m1";
+    if (req.purpose === "proposal") return "PROP file:db/a";
+    if (req.purpose === "critique") return "Position: postgres file:db/a";
+    return "constraint:C-1";
+  });
+  const m2 = new Meeting(host, m.spec);
+  host.structuredQ.push({ questions: [q1], agreed: [] });
+  await runKickoffDebate(m2, input());
+  const pn = host.calls.find((c) => c.purpose === "proposal-evidence")!.prompt;
+  expect(pn).toContain("kickoff-brief::");
+  expect(pn).toContain("PROP-dev-1: use postgres because boring");
+  const cn = host.calls.find((c) => c.purpose === "critique-evidence")!.prompt;
+  expect(cn).toContain("kickoff-brief::");
+  expect(cn).toContain("Which database?");
+  expect(cn).toContain("Position: sqlite since it is one file");
+  expect(cn).toContain("do not change topic");
 });

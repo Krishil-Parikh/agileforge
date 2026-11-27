@@ -43,9 +43,10 @@ export interface Who {
   agentId: string;
 }
 
-const Resolve = z.object({
+export const Resolve = z.object({
   decision: z.enum(["approved", "rejected", "answered", "skipped"]),
-  response: z.record(z.string(), z.unknown()).optional(),
+  // nullable: the CLI's `approve <id>` sends `response: null` when no text follows (live run: 400 on every approve)
+  response: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 export function internalRoutes(

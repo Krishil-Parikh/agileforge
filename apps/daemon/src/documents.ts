@@ -35,6 +35,8 @@ const KINDS: Record<string, DocKind> = {
   DESIGN: "DESIGN",
   "DESIGN.md": "DESIGN",
 };
+/** "prd", "PRD", "prd.md", "technical_approach" … all resolve (the CLI and TUI say `prd`; live run 404). */
+const kindOf = (k: string | undefined): DocKind | undefined => KINDS[(k ?? "").toUpperCase().replace(/\.MD$/, ".md")];
 const FILE: Record<DocKind, string> = { PRD: "PRD.md", TA: "TECHNICAL_APPROACH.md", DESIGN: "DESIGN.md" };
 const SETKEY: Record<DocKind, keyof DocSet> = { PRD: "prd", TA: "ta", DESIGN: "design" };
 const ALL_DOCS: DocKind[] = ["PRD", "TA", "DESIGN"];
@@ -100,7 +102,7 @@ function loadDocs(fs: NodeFs): DocSet {
 
 export function documentsRoutes(r: HttpRouter, deps: DocumentsDeps): void {
   r.get("/projects/:id/documents/:kind", async (_req, p, url) => {
-    const kind = KINDS[p.kind ?? ""];
+    const kind = kindOf(p.kind);
     if (!kind) throw new NotFoundError("document kind", p.kind ?? "");
     const rt = deps.getRt(p.id!);
     const fs = docsFs(rt);
@@ -136,7 +138,7 @@ export function documentsRoutes(r: HttpRouter, deps: DocumentsDeps): void {
   });
 
   r.post("/projects/:id/documents/:kind/review", async (req, p) => {
-    const kind = KINDS[p.kind ?? ""];
+    const kind = kindOf(p.kind);
     if (!kind) throw new NotFoundError("document kind", p.kind ?? "");
     const rt = deps.getRt(p.id!);
     const fs = docsFs(rt);

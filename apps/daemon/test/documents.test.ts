@@ -86,6 +86,9 @@ test("edit → versions, comments → resolve, diff between versions", async () 
   const cid = (await data<{ id: string }>(res)).id;
   res = await call("GET", "/projects/proj-1/documents/PRD");
   expect((await data<{ comments: unknown[] }>(res)).comments).toHaveLength(1);
+  // kinds are case-insensitive: the CLI and TUI say "prd" (live run: 404 on lowercase)
+  for (const k of ["prd", "prd.md", "PRD.MD"])
+    expect((await call("GET", `/projects/proj-1/documents/${k}`))!.status).toBe(200);
 
   res = await call("POST", "/projects/proj-1/documents/PRD/review", { action: "resolve", id: cid });
   expect((await data<{ resolved: string }>(res)).resolved).toBe(cid);

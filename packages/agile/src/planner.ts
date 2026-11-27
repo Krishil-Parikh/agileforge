@@ -73,6 +73,16 @@ export function planSprint(o: {
       progressed = true;
     }
   }
+  // A ready task bigger than the whole capacity (one developer: 4 pts vs an L = 5) would otherwise never be planned
+  // and the project would stall for good (live run: T-002/T-003 were both L). It runs alone in an otherwise-empty sprint.
+  if (!picked.length) {
+    const big = sorted.find((t) => !done.has(t.id) && t.estimate !== "XL" && t.depends_on.every((d) => done.has(d)));
+    if (big) {
+      picked.push(big);
+      inSprint.add(big.id);
+      notes.push(`${big.id}: ${POINTS[big.estimate]} pts exceeds capacity ${capacity}; planned alone`);
+    }
+  }
   for (const task of sorted) {
     if (done.has(task.id) || inSprint.has(task.id)) continue;
     if (task.estimate === "XL") notes.push(`${task.id}: XL estimate — split before planning`);

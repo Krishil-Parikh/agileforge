@@ -75,3 +75,20 @@ test("editPlan: add/remove keeps deps consistent and flags capacity", () => {
 test("point table matches TA estimates", () => {
   expect([POINTS.XS, POINTS.S, POINTS.M, POINTS.L, POINTS.XL]).toEqual([1, 2, 3, 5, 8]);
 });
+
+test("a ready task bigger than capacity is planned alone, never starved (live run: one dev, two L tasks)", () => {
+  const live = [
+    task("T-001", { estimate: "M" }),
+    task("T-002", { depends_on: ["T-001"], estimate: "L" }),
+    task("T-003", { depends_on: ["T-002"], estimate: "L" }),
+  ];
+  const s1 = planSprint({ sprint: 1, tasks: live, developers: 1 });
+  expect(s1.taskIds).toEqual(["T-001"]);
+  const s2 = planSprint({ sprint: 2, tasks: live, developers: 1, done: ["T-001"] });
+  expect(s2.taskIds).toEqual(["T-002"]);
+  expect(s2.notes.some((n) => n.includes("planned alone"))).toBe(true);
+  const s3 = planSprint({ sprint: 3, tasks: live, developers: 1, done: ["T-001", "T-002"] });
+  expect(s3.taskIds).toEqual(["T-003"]);
+  // XL still needs a split, and an empty ready set stays empty
+  expect(planSprint({ sprint: 1, tasks: [task("X", { estimate: "XL" })], developers: 1 }).taskIds).toEqual([]);
+});

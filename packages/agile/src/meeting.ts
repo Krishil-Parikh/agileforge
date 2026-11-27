@@ -30,6 +30,8 @@ export interface Turn {
   stance?: string;
   text: string;
   evidence: string[];
+  /** Citations that did not resolve to anything real (dropped from `evidence`). */
+  unverified?: string[];
   ts: number;
 }
 
@@ -73,6 +75,11 @@ export interface MeetingHost {
   emit(ev: MeetingEvent): void;
   /** SME interjections queued from the Meeting Room since the last call (drained). */
   interjections?(meetingId: string): string[];
+  /**
+   * Does a citation (`file:x`, `doc:y`, …) point at something that exists? Unresolvable ones are not evidence — a
+   * model inventing `doc:architecture.md` must not satisfy "evidence required". Omitted = every citation counts.
+   */
+  verifyEvidence?(ref: string): boolean;
   signal?: AbortSignal;
 }
 
@@ -170,11 +177,21 @@ export class Meeting {
       ...(o.question ? { question: o.question } : {}),
       ...(stance ? { stance } : {}),
       text,
-      evidence: extractEvidence(text),
+      ...this.checkEvidence(text),
       ts: Date.now(),
     };
     if (o.record !== false) this.add(t);
     return t;
+  }
+
+  /** Split a turn's citations into verified evidence and unverified refs (see MeetingHost.verifyEvidence). */
+  checkEvidence(text: string): { evidence: string[]; unverified?: string[] } {
+    const all = extractEvidence(text);
+    const verify = this.host.verifyEvidence?.bind(this.host);
+    if (!verify) return { evidence: all };
+    const evidence = all.filter((r) => verify(r));
+    const unverified = all.filter((r) => !evidence.includes(r));
+    return { evidence, ...(unverified.length ? { unverified } : {}) };
   }
 
   /** Records an externally produced turn (chair summaries, SME interjections, judge decisions as text). */
@@ -223,7 +240,7 @@ export class Meeting {
         round,
         speaker: "sme",
         text,
-        evidence: extractEvidence(text),
+        ...this.checkEvidence(text),
         ts: Date.now(),
       };
       this.add(t);

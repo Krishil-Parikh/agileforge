@@ -24,6 +24,7 @@ import type { LLMClient, Profile } from "@agileforge/llm";
 import type { z } from "zod";
 import { requestApproval, waitForApproval } from "./approvals.ts";
 import { ceremony, meetingMode } from "./ceremony.ts";
+import { evidenceVerifier } from "./evidence.ts";
 import type { ProjectRuntime } from "./hub.ts";
 import { ingestReport, vaultDir } from "./ingesting.ts";
 import type { PhaseOutcome, PhaseRunner } from "./lifecycle.ts";
@@ -68,6 +69,22 @@ export class RuntimeMeetingHost implements MeetingHost {
     readonly llm: LLMClient,
     public signal?: AbortSignal,
   ) {}
+
+  private verifier: ((ref: string) => boolean) | null = null;
+  /** Citations must resolve to something in this project (see evidence.ts). */
+  verifyEvidence(ref: string): boolean {
+    if (!this.verifier) {
+      const wiz = readProjectInput<{ documents?: string[]; datasets?: string[] }>(this.rt, "wizard", {});
+      this.verifier = evidenceVerifier({
+        repo: this.rt.project.repo_path,
+        documents: wiz.documents ?? [],
+        datasets: wiz.datasets ?? [],
+        vault: vaultDir(this.rt),
+        graphFile: join(vaultDir(this.rt), "graph", "graph.json"),
+      });
+    }
+    return this.verifier(ref);
+  }
 
   private taskId(): string {
     return `mtg-${this.meetingId}`;
@@ -144,6 +161,7 @@ export class RuntimeMeetingHost implements MeetingHost {
           ...(turn.stance ? { stance: turn.stance } : {}),
           text: turn.text,
           ...(turn.evidence.length ? { evidence: turn.evidence } : {}),
+          ...(turn.unverified?.length ? { unverified: turn.unverified } : {}),
         },
       });
     });

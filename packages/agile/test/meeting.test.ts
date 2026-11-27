@@ -205,3 +205,16 @@ test("participant lookup rejects non-members; everyone is chair-first", () => {
   expect(m.participant("dev-2").displayName).toBe("DEV-2");
   expect(() => m.participant("ghost")).toThrow("not a participant: ghost");
 });
+
+test("with a verifier, invented citations are split off as unverified and don't count as evidence", async () => {
+  const host = new FakeHost() as FakeHost & { verifyEvidence(ref: string): boolean };
+  host.verifyEvidence = (ref) => ref === "file:api/books.py";
+  const m = new Meeting(host, spec());
+  host.answers.set("dev-1", "Stance: A\nsee file:api/books.py and doc:architecture.md and file:src/streamEngine.ts");
+  const t = await m.turn(p("dev-1"), "propose", { round: 1, purpose: "proposal" });
+  expect(t.evidence).toEqual(["file:api/books.py"]);
+  expect(t.unverified).toEqual(["doc:architecture.md", "file:src/streamEngine.ts"]);
+  host.answers.set("dev-2", "Stance: B\nper doc:architecture.md");
+  const u = await m.turn(p("dev-2"), "propose", { round: 1, purpose: "proposal" });
+  expect([u.evidence, u.unverified]).toEqual([[], ["doc:architecture.md"]]);
+});

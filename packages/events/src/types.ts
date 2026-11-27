@@ -57,6 +57,8 @@ export interface EventPayloads {
     stance?: string;
     text: string;
     evidence?: string[];
+    /** Citations that did not resolve to anything in the project. */
+    unverified?: string[];
   };
   "meeting.decision": {
     meetingId: string;

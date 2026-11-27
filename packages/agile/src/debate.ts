@@ -122,7 +122,7 @@ export async function runKickoffDebate(m: Meeting, input: KickoffInput): Promise
       const p = m.participant(t.speaker);
       const nudge = await m.turn(
         p,
-        "Your proposal cited no evidence. Restate your three strongest claims, each " +
+        `${unverifiedNote(best)}Your proposal cited no evidence. Restate your three strongest claims, each ` +
           "anchored to file:/graph:/dataset:/constraint:/doc:/memory:. No citation, no line.",
         {
           round: 1,
@@ -206,7 +206,7 @@ export async function runKickoffDebate(m: Meeting, input: KickoffInput): Promise
         if (!t.evidence.length) {
           const nudge = await m.turn(
             m.participant(t.speaker),
-            "Your position cited no evidence. Give the one " +
+            `${unverifiedNote(t)}Your position cited no evidence. Give the one ` +
               "strongest evidence-backed reason (file:/graph:/dataset:/constraint:/doc:/memory:).",
             {
               round,
@@ -230,4 +230,11 @@ export async function runKickoffDebate(m: Meeting, input: KickoffInput): Promise
     round++;
   }
   return { agreed: cluster.agreed, questions, positions, convergence, evidenceless, transcript: () => m.render() };
+}
+
+/** Tell a debater which of its citations did not resolve, so the nudge corrects invented sources. */
+function unverifiedNote(t: { unverified?: string[] }): string {
+  return t.unverified?.length
+    ? `These citations do not exist in this project: ${t.unverified.join(", ")}. Cite only what the brief and the project actually contain. `
+    : "";
 }

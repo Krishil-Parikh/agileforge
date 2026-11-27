@@ -26,3 +26,10 @@ test("plain lines: words instead of glyphs, no colour", () => {
   expect(lines[4]).toContain("APPROVAL install docker");
   expect(plainLine(ev("agent.text_delta", { text: "x" }), { plain: true })).toBeNull();
 });
+
+test("new: --doc / --dataset are repeatable and accept comma lists", async () => {
+  const { flags } = await import("../src/commands/project.ts");
+  expect(flags(["--doc", "a.md", "--dataset", "x.csv,y.jsonl", "--doc", "b.md"], "doc")).toEqual(["a.md", "b.md"]);
+  expect(flags(["--dataset", "x.csv, y.jsonl"], "dataset")).toEqual(["x.csv", "y.jsonl"]);
+  expect(flags(["--doc"], "doc")).toEqual([]);
+});

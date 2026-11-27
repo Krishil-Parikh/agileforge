@@ -1,5 +1,5 @@
 // `agileforge new`, `agileforge task run`, `agileforge tail` — CLI mirrors of TUI actions (design §12).
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { AnyEvent, CreateProjectInput, ProjectSummary } from "@agileforge/events";
 import { register } from "../registry.ts";
@@ -10,6 +10,19 @@ export function flag(args: string[], name: string): string | undefined {
   return i >= 0 ? args[i + 1] : undefined;
 }
 export const has = (args: string[], name: string) => args.includes(`--${name}`);
+/** Every value of a repeatable flag; each value may also be a comma-separated list. */
+export function flags(args: string[], name: string): string[] {
+  const out: string[] = [];
+  args.forEach((a, i) => {
+    if (a === `--${name}` && args[i + 1])
+      out.push(
+        ...args[i + 1]!.split(",")
+          .map((x) => x.trim())
+          .filter(Boolean),
+      );
+  });
+  return out;
+}
 
 /** One readable line per event, used by `tail --plain` and `task run`. */
 export function plainLine(ev: AnyEvent, o: { plain?: boolean } = {}): string | null {
@@ -51,7 +64,8 @@ export function plainLine(ev: AnyEvent, o: { plain?: boolean } = {}): string | n
 }
 
 register("new", {
-  usage: 'new --name <n> --problem "<text>" [--dir <path> [--in-place] | --github <url>]',
+  usage:
+    'new --name <n> --problem "<text>" | --problem-file <f.md> [--doc <f>]… [--dataset <f>]… [--dir <path> [--in-place] | --github <url>] [--start]',
   summary: "create a project",
   async run({ client, args, out }) {
     const name = flag(args, "name");
@@ -60,7 +74,7 @@ register("new", {
     const problem = problemFile ? readFileSync(problemFile, "utf8") : problemArg;
     if (!name || !problem) {
       out(
-        'usage: agileforge new --name <n> --problem "<text>" | --problem-file <f.md> [--dir <path> [--in-place] | --github <url>]',
+        'usage: agileforge new --name <n> --problem "<text>" | --problem-file <f.md> [--doc <f>]… [--dataset <f>]… [--dir <path> [--in-place] | --github <url>] [--start]',
       );
       return 2;
     }
@@ -76,8 +90,24 @@ register("new", {
           : { type: "greenfield" },
       workspaceMode: has(args, "in-place") ? "in_place" : "isolated",
     };
-    const p = await client.post<ProjectSummary>("/projects", input);
-    out(`${C.green("created")} ${p.id} (${p.name})`);
+    // Same inputs as the wizard's "Documents & datasets" step (P13: every TUI action is also a CLI command, §12).
+    const documents = flags(args, "doc").map((f) => resolve(f));
+    const datasets = flags(args, "dataset").map((f) => resolve(f));
+    const missing = [...documents, ...datasets].filter((f) => !existsSync(f));
+    if (missing.length) {
+      out(`${C.red("missing")} ${missing.join(", ")}`);
+      return 2;
+    }
+    const p = await client.post<ProjectSummary>("/projects", {
+      ...input,
+      ...(documents.length ? { documents } : {}),
+      ...(datasets.length ? { datasets } : {}),
+    });
+    out(`${C.green("created")} ${p.id} (${p.name}) · ${documents.length} documents · ${datasets.length} datasets`);
+    if (has(args, "start")) {
+      const r = await client.post<{ phase: string }>(`/projects/${p.id}/start`, {});
+      out(`${C.green("started")} phase ${r.phase} — follow with: agileforge tail ${p.id} --plain`);
+    }
     return 0;
   },
 });
@@ -126,11 +156,14 @@ register("tail", {
   usage: "tail <project> [--plain] [--after <seq>]",
   summary: "stream a project's events as plain lines (screen-reader friendly)",
   async run({ client, args, out }) {
-    const project = args[0];
-    if (!project) {
+    const want = args[0];
+    if (!want) {
       out("usage: agileforge tail <project> [--plain] [--after <seq>]");
       return 2;
     }
+    // Accept a project name as well as its id.
+    const all = await client.get<ProjectSummary[]>("/projects");
+    const project = all.find((p) => p.id === want || p.name === want)?.id ?? want;
     // Plain when asked, when NO_COLOR is set, or when stdout is not a terminal (piped to a screen reader / file).
     const plain = args.includes("--plain") || !!process.env.NO_COLOR || !process.stdout.isTTY;
     await client.follow(project, Number(flag(args, "after") ?? 0), (ev) => {

@@ -97,3 +97,4 @@ export {
   summarize,
 } from "./utility.ts";
 export { addGapsToBacklog, PROBE_DIR, VERIFIER_ID, type VerifyingDeps, verifyingRunner } from "./verifying.ts";
+export { type Budgets, effectiveBudgets, setBudgets, spend, sprintStartedAt } from "./budgets.ts";

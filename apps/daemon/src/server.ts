@@ -3,6 +3,7 @@ import { type CreateProjectInput, PROTOCOL_VERSION, sseResponse } from "@agilefo
 import { type DirectLLM, handleProxyRequest } from "@agileforge/llm";
 import type { Embedder } from "@agileforge/memory";
 import {
+  effectiveBudgets,
   type LifecycleDriver,
   type ProjectHub,
   projectState,
@@ -16,6 +17,7 @@ import { z } from "zod";
 import { a2aRoutes } from "./a2a-routes.ts";
 import { advisorRoutes } from "./advisor-api.ts";
 import { contractApiRoutes } from "./contract-api.ts";
+import { costsRoutes } from "./costs-api.ts";
 import { documentsRoutes } from "./documents.ts";
 import { durabilityRoutes } from "./durability.ts";
 import { envReport } from "./env-report.ts";
@@ -67,7 +69,6 @@ const CreateProject = z.object({
 
 export function buildRouter(ctx: DaemonContext): HttpRouter {
   const r = new HttpRouter();
-  const budget = ctx.llm.config.budgets.project_usd;
 
   r.get("/health", () =>
     Response.json({ ok: true, pid: process.pid, protocol: PROTOCOL_VERSION, version: ctx.version }),
@@ -79,7 +80,13 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
 
   r.get("/env", async (_q, _p, url) => json(await envReport(ctx.llm, { fresh: url.searchParams.has("fresh") })));
 
-  r.get("/projects", () => json(ctx.hub.all().map((rt) => summary(rt, recoveryInfo(rt), budget))));
+  r.get("/projects", () =>
+    json(
+      ctx.hub
+        .all()
+        .map((rt) => summary(rt, recoveryInfo(rt), effectiveBudgets(rt, ctx.llm.config.budgets).project_usd)),
+    ),
+  );
   r.post("/projects", async (req) => {
     const input = CreateProject.parse(await req.json()) as CreateProjectInput & {
       workspaceMode: "isolated" | "in_place";
@@ -105,12 +112,12 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
       });
     });
     ctx.onProjectCreated?.(rt.id);
-    return json(summary(rt, undefined, budget), 201);
+    return json(summary(rt, undefined, effectiveBudgets(rt, ctx.llm.config.budgets).project_usd), 201);
   });
 
   r.get("/projects/:id/state", (_q, p) => {
     const rt = ctx.hub.get(p.id!);
-    return json(projectState(rt, recoveryInfo(rt), budget));
+    return json(projectState(rt, recoveryInfo(rt), effectiveBudgets(rt, ctx.llm.config.budgets).project_usd));
   });
   r.get("/projects/:id/events", (_q, p, url) => {
     const rt = ctx.hub.get(p.id!);
@@ -159,11 +166,12 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
   advisorRoutes(r, {
     hub: ctx.hub,
     who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
-    budgets: () => ctx.llm.config.budgets,
+    budgets: (rt) => effectiveBudgets(rt, ctx.llm.config.budgets),
   });
+  costsRoutes(r, { hub: ctx.hub, defaults: () => ctx.llm.config.budgets });
   oversightRoutes(r, {
     hub: ctx.hub,
-    budgets: () => ctx.llm.config.budgets,
+    budgets: (rt) => effectiveBudgets(rt, ctx.llm.config.budgets),
     steer: (projectId, agentId, text) => ctx.supervisor.steer(projectId, agentId, text, false),
   });
   taskControlRoutes(r, {

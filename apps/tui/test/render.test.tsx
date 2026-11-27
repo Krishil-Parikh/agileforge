@@ -864,3 +864,19 @@ test("qa screen: folds runs, failures and flaky marks; frame lists them", async 
   expect(frame).toContain("flaky (1)");
   expect(frame).toContain("a > timing");
 });
+
+test("every DESIGN §11 breakpoint (P12-09)", async () => {
+  const { agentDot } = await import("../src/layout/Header.tsx");
+  // width
+  expect(layoutFor(160, 40)).toMatchObject({ tooSmall: false, navCompact: false, inspector: 44 });
+  expect(layoutFor(150, 40)).toMatchObject({ inspector: 36, navCompact: false });
+  expect(layoutFor(125, 40)).toMatchObject({ inspector: 0, navCompact: false });
+  expect(layoutFor(110, 40)).toMatchObject({ inspector: 0, navCompact: true, tooSmall: false });
+  expect(layoutFor(99, 40)).toMatchObject({ tooSmall: true });
+  // height
+  expect(layoutFor(170, 40).eventRows).toBe(5);
+  expect(layoutFor(170, 35).eventRows).toBe(2);
+  expect(layoutFor(170, 31).eventRows).toBe(0);
+  // header dots carry a glyph, not only a colour (§12)
+  expect(["working", "error", "paused", "waiting_input", "idle"].map(agentDot)).toEqual(["●", "✗", "‖", "?", "○"]);
+});

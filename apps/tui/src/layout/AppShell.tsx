@@ -3,6 +3,7 @@
 import { useTerminalDimensions } from "@opentui/solid";
 import { type JSX, Show } from "solid-js";
 import type { App } from "../app.ts";
+import { agentColor } from "../theme/agent-colors.ts";
 import { CommandBar, type InputMode } from "./CommandBar.tsx";
 import { EventStream } from "./EventStream.tsx";
 import { Header } from "./Header.tsx";
@@ -56,6 +57,15 @@ export function AppShell(props: {
                 spent: snap()!.project.spentUsd,
                 budget: snap()!.project.budgetUsd,
                 approvals: snap()!.project.pendingApprovals,
+                ...(L().navCompact
+                  ? {
+                      agentDots: snap()!.agents.map((a) => ({
+                        id: a.id,
+                        color: agentColor(a.role, a.lane),
+                        status: a.status,
+                      })),
+                    }
+                  : {}),
                 ...(snap()!.project.sprint ? { sprint: `sprint ${snap()!.project.sprint!.number}` } : {}),
               }
             : {})}

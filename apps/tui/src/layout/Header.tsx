@@ -1,5 +1,5 @@
 import { TextAttributes } from "@opentui/core";
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { Badge, type BadgeTone } from "../components/Panel.tsx";
 import type { Theme } from "../theme/tokens.ts";
 import { formatUsd } from "../util/format.ts";
@@ -26,6 +26,8 @@ export function Header(props: {
   budget?: number;
   approvals?: number;
   online: boolean;
+  /** Narrow terminals (§11, 100–119 cols): the agent list moves here as coloured dots with a status glyph. */
+  agentDots?: Array<{ id: string; color: string; status: string }>;
 }) {
   const t = () => props.theme;
   return (
@@ -39,6 +41,13 @@ export function Header(props: {
       <text fg={t().muted}>{props.screen}</text>
       <Show when={props.sprint}>
         <text fg={t().muted}>{props.sprint}</text>
+      </Show>
+      <Show when={props.agentDots?.length}>
+        <text>
+          <For each={props.agentDots ?? []}>
+            {(a) => <span style={{ fg: a.color }}>{`${agentDot(a.status)} `}</span>}
+          </For>
+        </text>
       </Show>
       <Show
         when={!props.online}
@@ -62,3 +71,15 @@ export function Header(props: {
     </box>
   );
 }
+
+/** Glyph per agent status — colour is never the only signal (§12). */
+export const agentDot = (status: string): string =>
+  status === "working"
+    ? "●"
+    : status === "error"
+      ? "✗"
+      : status === "paused"
+        ? "‖"
+        : status === "waiting_input"
+          ? "?"
+          : "○";

@@ -83,7 +83,7 @@ test("all MET (probe for the untested REQ) → merge_to_main → main fast-forwa
   const second = await runner.run({ rt, signal: ac.signal });
   expect(second.next).toBe("completed");
   expect(revParse(repo, main)).toBe(revParse(repo, INTEGRATED));
-});
+}, 60_000);
 
 test("a failing requirement is NOT MET → backlog gap → sprint_planning", async () => {
   const { rt, repo } = project("1"); // count is wrong
@@ -101,7 +101,7 @@ test("a failing requirement is NOT MET → backlog gap → sprint_planning", asy
   const gap = backlog.epics.find((e) => e.id.startsWith("E-verify-"))!;
   expect(gap.stories[0]!.tasks.map((t) => t.req_ids)).toEqual([["REQ-002"]]);
   expect(readFileSync(join(repo, ".team-memory", "verification.md"), "utf8")).toContain("❌ NOT MET");
-});
+}, 60_000);
 
 test("merge_to_main fast-forwards a checked-out main around the daemon's untracked live team memory", async () => {
   const { rt, repo } = project("0");

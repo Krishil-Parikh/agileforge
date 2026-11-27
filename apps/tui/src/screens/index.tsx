@@ -4,6 +4,7 @@ import type { App } from "../app.ts";
 import { AgentDetail, AgentInspector, Agents } from "./Agents.tsx";
 import { Approvals } from "./Approvals.tsx";
 import { Board } from "./Board.tsx";
+import { Costs } from "./Costs.tsx";
 import { Diffs } from "./Diffs.tsx";
 import { DocumentStudio } from "./DocumentStudio.tsx";
 import { Environment } from "./Environment.tsx";
@@ -136,6 +137,14 @@ export const SCREENS: Record<string, ScreenDef> = {
       ["r", "refresh"],
     ],
   },
-  costs: later("Costs & telemetry", "No spend yet."),
+  costs: {
+    title: "Costs & telemetry",
+    render: (app) => <Costs app={app} />,
+    hints: [
+      ["g", "group"],
+      ["t", "trace"],
+      ["x", "csv"],
+    ],
+  },
   wizard: { title: "New project", render: (app) => <Wizard app={app} /> },
 };

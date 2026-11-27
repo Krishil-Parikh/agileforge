@@ -134,18 +134,20 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     return sseResponse(rt.log, { projectId: rt.id, after, signal: req.signal, ...(types ? { types } : {}) });
   });
 
+  const nudgeIfStarted = (rt: Parameters<typeof ctx.driver.advance>[0]) => {
+    const started = rt.store.get<{ value_json: string }>("SELECT value_json FROM project_inputs WHERE key='started'");
+    if (started) void ctx.driver.advance(rt).catch(() => undefined);
+  };
   internalRoutes(r, {
     hub: ctx.hub,
     supervisor: ctx.supervisor,
     who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
     // Approvals resume waiting lifecycle phases — but only for projects that were ever started (a plain
     // /tasks/run project must not get its lifecycle advanced by an unrelated approval card).
-    nudge: (rt) => {
-      const started = rt.store.get<{ value_json: string }>("SELECT value_json FROM project_inputs WHERE key='started'");
-      if (started) void ctx.driver.advance(rt).catch(() => undefined);
-    },
+    nudge: nudgeIfStarted,
   });
-  durabilityRoutes(r, { hub: ctx.hub, supervisor: ctx.supervisor });
+  // Resume must re-drive the paused phase (live run: bt-live sat at kickoff forever after `resume`).
+  durabilityRoutes(r, { hub: ctx.hub, supervisor: ctx.supervisor, nudge: nudgeIfStarted });
   meetingRoutes(r, { getRt: (id) => ctx.hub.get(id) });
   a2aRoutes(r, {
     hub: ctx.hub,

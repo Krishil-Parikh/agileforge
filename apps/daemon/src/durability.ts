@@ -14,7 +14,15 @@ import type { WorkerSupervisor } from "./workers.ts";
 
 const Restart = z.object({ checkpointId: z.string(), confirm: z.string().optional() });
 
-export function durabilityRoutes(r: HttpRouter, ctx: { hub: ProjectHub; supervisor: WorkerSupervisor }) {
+export function durabilityRoutes(
+  r: HttpRouter,
+  ctx: {
+    hub: ProjectHub;
+    supervisor: WorkerSupervisor;
+    /** Re-drive the lifecycle after a resume (no-op for projects never started). */
+    nudge?: (rt: ReturnType<ProjectHub["get"]>) => void;
+  },
+) {
   r.post("/projects/:id/pause", async (req, p) => {
     const body = (await req.json().catch(() => ({}))) as { reason?: string };
     await pauseProject(ctx.hub.get(p.id!), ctx.supervisor, body.reason);
@@ -22,7 +30,9 @@ export function durabilityRoutes(r: HttpRouter, ctx: { hub: ProjectHub; supervis
   });
 
   r.post("/projects/:id/resume", async (_q, p) => {
-    await resumeProject(ctx.hub.get(p.id!), ctx.supervisor);
+    const rt = ctx.hub.get(p.id!);
+    await resumeProject(rt, ctx.supervisor);
+    ctx.nudge?.(rt);
     return json({ paused: false });
   });
 

@@ -192,11 +192,50 @@ test("proxy mode round-trips through the daemon handler without keys in the work
   }
 });
 
-test("Gemini 3+ with no reasoning asks for the minimal thinking level, never a zero budget (live-run fix)", async () => {
-  const { thinkingOffAsMinimal } = await import("../src/providers/pi-provider.ts");
-  expect(thinkingOffAsMinimal("google-generative-ai", "gemini-3.5-flash-lite", true)).toEqual({ reasoning: "minimal" });
-  expect(thinkingOffAsMinimal("google-generative-ai", "gemini-3.6-flash", true)).toEqual({ reasoning: "minimal" });
-  expect(thinkingOffAsMinimal("google-generative-ai", "gemini-2.5-flash", true)).toEqual({});
-  expect(thinkingOffAsMinimal("google-generative-ai", "gemini-3.6-flash", false)).toEqual({});
-  expect(thinkingOffAsMinimal("openai-completions", "gemini-3.6-flash", true)).toEqual({});
+test("Gemini 3+ with no reasoning asks for the low thinking level, never a zero budget or minimal (live-run fixes)", async () => {
+  const { thinkingOffAsLowest } = await import("../src/providers/pi-provider.ts");
+  expect(thinkingOffAsLowest("google-generative-ai", "gemini-3.5-flash-lite", true)).toEqual({ reasoning: "low" });
+  expect(thinkingOffAsLowest("google-generative-ai", "gemini-3.6-flash", true)).toEqual({ reasoning: "low" });
+  expect(thinkingOffAsLowest("google-generative-ai", "gemini-3.8-flash", true)).toEqual({ reasoning: "low" });
+  expect(thinkingOffAsLowest("google-generative-ai", "gemini-2.5-flash", true)).toEqual({});
+  expect(thinkingOffAsLowest("google-generative-ai", "gemini-3.6-flash", false)).toEqual({});
+  expect(thinkingOffAsLowest("openai-completions", "gemini-3.6-flash", true)).toEqual({});
+});
+
+test("Google 429s: a per-minute retryDelay is waited out on the same model, a daily one fails over (live run)", async () => {
+  const { classifyError, retryAfterSeconds } = await import("../src/reliability/classify.ts");
+  const { backoffMs, shouldRetry } = await import("../src/reliability/retry.ts");
+  const perMinute =
+    '{"error":{"code":429,"message":"You exceeded your current quota. Please retry in 33.517s.","details":[{"retryDelay": "33s"}]}}';
+  expect(retryAfterSeconds(perMinute)).toBe(33);
+  expect(retryAfterSeconds("Please retry in 13h56m2s")).toBe(13 * 3600 + 56 * 60 + 2);
+  expect(retryAfterSeconds("Retry-After: 7")).toBe(7);
+  expect(retryAfterSeconds("no hint")).toBeUndefined();
+  const e = classifyError("google", new Error(perMinute));
+  expect(e.kind).toBe("rate_limited");
+  expect(backoffMs(0, e)).toBe(33_250);
+  expect(shouldRetry(e, 0)).toBe(true);
+  const daily = classifyError("google", new Error("429 quota exceeded. Please retry in 13h56m2s."));
+  expect(shouldRetry(daily, 0)).toBe(false);
+});
+
+test("a daily-quota 429 parks the model for the stated wait: later calls skip straight to the fallback", async () => {
+  const daily = [
+    {
+      type: "error" as const,
+      error: {
+        kind: "rate_limited" as const,
+        message: "429 per day",
+        retryable: true,
+        provider: "fake",
+        retryAfter: 31_779,
+      },
+    },
+  ];
+  const p = new FakeProvider({ turns: [daily, fake.text("primary back")] });
+  const { llm, backup } = llmWith(p, new FakeProvider({ turns: [fake.text("b1"), fake.text("b2")] }, "backup"));
+  expect(textOf((await llm.complete({ profile: "dev", messages: [], attribution })).message)).toBe("b1");
+  expect(textOf((await llm.complete({ profile: "dev", messages: [], attribution })).message)).toBe("b2");
+  expect(p.requests.length).toBe(1); // no retries, and the second call never knocked on the parked model
+  expect(backup.requests.length).toBe(2);
 });

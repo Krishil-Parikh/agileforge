@@ -23,9 +23,29 @@ export function classifyError(provider: string, e: unknown): LLMError {
   const message = e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e);
   for (const [re, kind, retryable] of RULES) {
     if (re.test(message)) {
-      const m = /retry.?after[^0-9]{0,6}(\d+(?:\.\d+)?)/i.exec(message);
-      return { kind, message, retryable, provider, ...(m ? { retryAfter: Number(m[1]) } : {}) };
+      const retryAfter = retryAfterSeconds(message);
+      return { kind, message, retryable, provider, ...(retryAfter !== undefined ? { retryAfter } : {}) };
     }
   }
   return { kind: "unknown", message, retryable: false, provider };
+}
+
+/**
+ * Provider-suggested wait in seconds: "Retry-After: 12", Google's `"retryDelay": "33s"` and "Please retry in 33.5s",
+ * and long forms like "retry in 13h56m" (a daily quota — callers fail over instead of waiting). Live run: the free
+ * tier's 5 requests/minute 429 carried only Google's forms, so it was retried after 1-4 s and burned the fallback.
+ */
+export function retryAfterSeconds(message: string): number | undefined {
+  const plain = /retry.?after[^0-9]{0,6}(\d+(?:\.\d+)?)/i.exec(message);
+  if (plain) return Number(plain[1]);
+  const delay = /retryDelay[^0-9]{0,8}(\d+(?:\.\d+)?)s/i.exec(message);
+  if (delay) return Number(delay[1]);
+  const hms = /retry in ((?:\d+(?:\.\d+)?\s*[hms]\s*)+)/i.exec(message);
+  if (!hms) return undefined;
+  let total = 0;
+  for (const [, n, u] of hms[1]!.matchAll(/(\d+(?:\.\d+)?)\s*([hms])/gi)) {
+    const unit = u!.toLowerCase();
+    total += Number(n) * (unit === "h" ? 3600 : unit === "m" ? 60 : 1);
+  }
+  return total;
 }

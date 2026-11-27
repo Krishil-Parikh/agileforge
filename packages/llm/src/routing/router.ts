@@ -3,7 +3,7 @@ import type { ModelCatalog } from "../models/catalog.ts";
 import type { ProviderRegistry } from "../providers/provider.ts";
 import { Circuits } from "../reliability/circuit.ts";
 import { DEFAULT_LIMITS, Limiter } from "../reliability/limiter.ts";
-import { backoffMs, DEFAULT_RETRY, type RetryPolicy, shouldRetry } from "../reliability/retry.ts";
+import { backoffMs, DEFAULT_RETRY, MAX_WAIT_MS, type RetryPolicy, shouldRetry } from "../reliability/retry.ts";
 import type { ChatRequest, LLMError, ModelRef, Profile, StreamEvent, UsageSink, WireTool } from "../types.ts";
 import { handoff } from "./handoff.ts";
 import { AUTO, type LLMConfig, OLLAMA_AUTO_PREFERENCE } from "./profiles.ts";
@@ -183,6 +183,16 @@ export class Router {
         }
         if (failure.kind === "auth" || failure.kind === "unavailable") {
           circuit.trip();
+          break;
+        }
+        // A long provider-stated wait (daily quota: "retry in 8h49m") parks the model for that long, so later calls
+        // go straight to the fallback instead of spending a request on a known 429 (live run, gemini-3.8-flash).
+        if (
+          failure.kind === "rate_limited" &&
+          failure.retryAfter !== undefined &&
+          failure.retryAfter * 1000 > MAX_WAIT_MS
+        ) {
+          circuit.trip(failure.retryAfter * 1000);
           break;
         }
         if (!shouldRetry(failure, attempt, this.d.retry ?? DEFAULT_RETRY)) {

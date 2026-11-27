@@ -3,6 +3,8 @@
 export class Circuit {
   private failures = 0;
   private openedAt: number | null = null;
+  /** Provider-stated cooldown for the current opening (a daily quota says "retry in 8h49m"). */
+  private openFor: number | null = null;
 
   constructor(
     private readonly threshold = 3,
@@ -12,7 +14,7 @@ export class Circuit {
 
   get state(): "closed" | "open" | "half_open" {
     if (this.openedAt === null) return "closed";
-    return this.now() - this.openedAt >= this.cooldownMs ? "half_open" : "open";
+    return this.now() - this.openedAt >= (this.openFor ?? this.cooldownMs) ? "half_open" : "open";
   }
 
   allow(): boolean {
@@ -22,17 +24,22 @@ export class Circuit {
   success(): void {
     this.failures = 0;
     this.openedAt = null;
+    this.openFor = null;
   }
 
   failure(): void {
     this.failures++;
-    if (this.failures >= this.threshold || this.state === "half_open") this.openedAt = this.now();
+    if (this.failures >= this.threshold || this.state === "half_open") {
+      this.openedAt = this.now();
+      this.openFor = null;
+    }
   }
 
-  /** Force open (e.g. auth failure or provider not configured). */
-  trip(): void {
+  /** Force open (auth failure, provider not configured) — for `forMs` when the provider said how long. */
+  trip(forMs?: number): void {
     this.failures = this.threshold;
     this.openedAt = this.now();
+    this.openFor = forMs ?? null;
   }
 }
 

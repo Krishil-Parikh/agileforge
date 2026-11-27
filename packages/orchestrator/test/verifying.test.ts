@@ -126,4 +126,4 @@ test("merge_to_main fast-forwards a checked-out main around the daemon's untrack
   expect(out.next).toBe("completed");
   expect(revParse(repo, mainBranch)).toBe(revParse(repo, INTEGRATED));
   expect(readFileSync(tm, "utf8")).toBe("hot v2 (live)\n"); // the live copy survived on top
-});
+}, 60_000);

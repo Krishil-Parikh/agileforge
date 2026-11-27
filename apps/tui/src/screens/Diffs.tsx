@@ -3,7 +3,7 @@
 // reconstructed from model text. Keys: u/c/m/r state, a/t group by agent/task, ↑↓ file, j/k (n/N) hunk, s split,
 // f full file, b blame (agent + task per line).
 import { useTerminalDimensions } from "@opentui/solid";
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import type { App } from "../app.ts";
 import { DiffView, groupEntries, hunkStarts, parseUnified, SplitDiffView } from "../components/DiffView.tsx";
 import { Badge, EmptyState, Panel } from "../components/Panel.tsx";
@@ -78,6 +78,13 @@ export function Diffs(props: { app: App }) {
       .then((r) => setRemote(r.entries.map((e, i) => ({ ...e, key: `${s}-${e.sha}-${e.path}-${i}` }))))
       .catch(() => setRemote([]));
   };
+
+  // `y` copies the selected file path (and SHA when committed).
+  createEffect(() => {
+    const c = current();
+    app.setCopyTarget(c ? (c.sha ? `${c.sha} ${c.path}` : c.path) : null);
+  });
+  onCleanup(() => app.setCopyTarget(null));
 
   // The selected change's text: live diff, a commit's diff, the full file, or blame.
   createEffect(() => {

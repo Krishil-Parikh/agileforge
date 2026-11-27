@@ -44,6 +44,7 @@ export type Action =
   | { kind: "toggle_events" }
   | { kind: "filter" }
   | { kind: "help" }
+  | { kind: "copy" }
   | { kind: "quit" };
 
 export const DEFAULT_KEYS: Record<string, Action> = {
@@ -80,6 +81,7 @@ export const DEFAULT_KEYS: Record<string, Action> = {
   E: { kind: "toggle_events" },
   f: { kind: "filter" },
   "?": { kind: "help" },
+  y: { kind: "copy" },
   q: { kind: "quit" },
 };
 
@@ -101,14 +103,62 @@ export function keyId(k: KeyLike): string {
   return name;
 }
 
+const ACTION_KINDS = new Set<Action["kind"]>([
+  "screen",
+  "palette",
+  "command_mode",
+  "message_mode",
+  "toggle_pause",
+  "focus_next",
+  "focus_prev",
+  "up",
+  "down",
+  "open",
+  "back",
+  "toggle_events",
+  "filter",
+  "help",
+  "copy",
+  "quit",
+]);
+
+/**
+ * Merge user overrides from keys.json (P12-11): `"x": {"kind": "..."}` binds, `"x": null` unbinds, a bare string
+ * is shorthand for a screen (`"g": "graph"`). Invalid entries are skipped and reported, never fatal.
+ */
+export function mergeKeymap(
+  user: Record<string, unknown>,
+  screens: readonly string[] = [],
+): { keys: Record<string, Action>; warnings: string[] } {
+  const keys: Record<string, Action> = { ...DEFAULT_KEYS };
+  const warnings: string[] = [];
+  for (const [key, v] of Object.entries(user)) {
+    if (v === null) {
+      delete keys[key];
+      continue;
+    }
+    const a = (typeof v === "string" ? { kind: "screen", screen: v } : v) as { kind?: string; screen?: string };
+    if (!a || typeof a !== "object" || !ACTION_KINDS.has(a.kind as Action["kind"]))
+      warnings.push(`keys.json: "${key}" has unknown action ${JSON.stringify(v)}`);
+    else if (a.kind === "screen" && (!a.screen || (screens.length && !screens.includes(a.screen))))
+      warnings.push(`keys.json: "${key}" → unknown screen "${a.screen}"`);
+    else keys[key] = a as Action;
+  }
+  return { keys, warnings };
+}
+
 export function loadKeymap(
   path = join(process.env.AGILEFORGE_HOME ?? join(homedir(), ".agileforge"), "keys.json"),
+  screens: readonly string[] = [],
+  warn: (m: string) => void = () => {},
 ): Record<string, Action> {
   if (!existsSync(path)) return DEFAULT_KEYS;
   try {
-    const user = JSON.parse(readFileSync(path, "utf8")) as Record<string, Action>;
-    return { ...DEFAULT_KEYS, ...user };
-  } catch {
+    const { keys, warnings } = mergeKeymap(JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>, screens);
+    for (const w of warnings) warn(w);
+    return keys;
+  } catch (e) {
+    warn(`keys.json ignored: ${(e as Error).message}`);
     return DEFAULT_KEYS;
   }
 }

@@ -28,6 +28,8 @@ export function createApp(api: DaemonClient, quit: () => void) {
   const [env, setEnv] = createSignal<EnvReport | null>(null);
   const [eventsExpanded, setEventsExpanded] = createSignal(false);
   const [selectedAgent, setSelectedAgent] = createSignal<string | null>(null);
+  /** What `y` copies (P12-11): screens set their selected item's id / path / SHA / message. */
+  const [copyTarget, setCopyTarget] = createSignal<string | null>(null);
   let follow: AbortController | null = null;
   let refetchTimer: ReturnType<typeof setTimeout> | null = null;
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -159,6 +161,8 @@ export function createApp(api: DaemonClient, quit: () => void) {
     setEventsExpanded,
     selectedAgent,
     setSelectedAgent,
+    copyTarget,
+    setCopyTarget,
     commandContext,
     quit,
   };

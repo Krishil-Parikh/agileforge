@@ -10,11 +10,12 @@ import { dispatchScreenKey } from "./screen-keys.ts";
 import { SCREENS } from "./screens/index.tsx";
 import { parseDisplayFlags, setDisplay } from "./theme/display.ts";
 import type { TuiOptions } from "./types.ts";
+import { copyToClipboard } from "./util/clipboard.ts";
 
 function Root(props: { app: App }) {
   const app = props.app;
   const renderer = useRenderer();
-  const keymap = loadKeymap();
+  const keymap = loadKeymap(undefined, Object.keys(SCREENS), (w) => app.notify(w, "warn"));
   const [mode, setMode] = createSignal<InputMode>("none");
   const [inspectorOverlay, setInspectorOverlay] = createSignal(false);
 
@@ -75,6 +76,15 @@ function Root(props: { app: App }) {
         if (app.screen() === "mission" && app.projectId()) app.closeProject();
         else app.back();
         break;
+      case "copy": {
+        const text = app.copyTarget() ?? app.selectedAgent();
+        if (!text) app.notify("nothing selected to copy", "warn");
+        else {
+          copyToClipboard(text);
+          app.notify(`copied ${text.length > 40 ? `${text.slice(0, 40)}…` : text}`, "info");
+        }
+        break;
+      }
       case "toggle_events":
         app.setEventsExpanded((v) => !v);
         break;

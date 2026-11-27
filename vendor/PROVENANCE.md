@@ -76,3 +76,22 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/oh-my-pi/packages/coding-agent/src/advisor/ | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/advisor (whole module) | MIT | none |
 | vendor/oh-my-pi/packages/coding-agent/src/prompts/advisor/ | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/prompts/advisor | MIT | none |
 | vendor/oh-my-pi/packages/ai/src/utils/tool-call-loop-guard.ts | can1357/oh-my-pi | 2843591798 | packages/ai/src/utils/tool-call-loop-guard.ts | MIT | none |
+| vendor/deepseek-harness/packages/shell/shell/src/index.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/shell/shell/src/index.ts | MIT | none |
+| vendor/deepseek-harness/packages/shell/shell/src/types.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/shell/shell/src/types.ts | MIT | none |
+| vendor/deepseek-harness/packages/shell/shell/src/render.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/shell/shell/src/render.ts | MIT | none |
+| vendor/deepseek-harness/packages/sandbox/sandbox/src/index.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/sandbox/sandbox/src/index.ts | MIT | none |
+| vendor/deepseek-harness/packages/sandbox/sandbox/src/escalation.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/sandbox/sandbox/src/escalation.ts | MIT | none |
+| vendor/deepseek-harness/packages/sandbox/sandbox/src/roots.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/sandbox/sandbox/src/roots.ts | MIT | none |
+| vendor/deepseek-harness/packages/sandbox/sandbox/src/diagnostics.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/sandbox/sandbox/src/diagnostics.ts | MIT | none |
+| vendor/deepseek-harness/packages/sandbox/sandbox/src/locales.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/sandbox/sandbox/src/locales.ts | MIT | none |
+| vendor/deepseek-harness/packages/fs/fs/src/index.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/fs/fs/src/index.ts | MIT | none |
+| vendor/deepseek-harness/packages/fs/fs/src/types.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/fs/fs/src/types.ts | MIT | none |
+| vendor/deepseek-harness/packages/fs/fs/src/errno.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/fs/fs/src/errno.ts | MIT | none |
+| vendor/deepseek-harness/packages/lsp/lsp/src/index.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/lsp/lsp/src/index.ts | MIT | none |
+| vendor/deepseek-harness/packages/lsp/lsp/src/types.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/lsp/lsp/src/types.ts | MIT | none |
+| vendor/deepseek-harness/packages/lsp/lsp/src/brand.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/lsp/lsp/src/brand.ts | MIT | none |
+| vendor/deepseek-harness/packages/preset/agent-preset-registry/src/index.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/preset/agent-preset-registry/src/index.ts | MIT | none |
+| vendor/deepseek-harness/packages/preset/agent-preset-registry/src/preset.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/preset/agent-preset-registry/src/preset.ts | MIT | none |
+| vendor/deepseek-harness/packages/preset/agent-preset-registry/src/definition.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/preset/agent-preset-registry/src/definition.ts | MIT | none |
+| vendor/deepseek-harness/packages/preset/agent-preset-registry/src/types.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/preset/agent-preset-registry/src/types.ts | MIT | none |
+| vendor/deepseek-harness/.agents/notes/implemented/architecture/2026-06-13-capability-seams.md | deepseek-ai/deepseek-harness | 2e39e70496 | .agents/notes/implemented/architecture/2026-06-13-capability-seams.md | MIT | none |

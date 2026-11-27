@@ -6,6 +6,9 @@ Write `DESIGN.md` for {{project.name}}. It must be consistent with the PRD and t
 ## TECHNICAL_APPROACH
 {{ta}}
 
+## Repository and SME context (page layout and flows here are binding for Screens)
+{{context}}
+
 Required sections, in this order, as `##` headings:
 1. ER diagram — one ```mermaid erDiagram whose entities are exactly the tables in the TA DDL
 2. Flows — ```mermaid flowcharts for the main user flows

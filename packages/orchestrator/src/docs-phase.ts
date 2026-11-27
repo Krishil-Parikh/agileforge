@@ -79,6 +79,42 @@ export function saveReview(rt: ProjectRuntime, rv: DocReview): void {
   writeFileSync(to, JSON.stringify(rv.comments, null, 1), "utf8");
 }
 
+/**
+ * What the SME uploaded, as authors must read it: every source document (vault `sources/*.md`) and dataset profile
+ * (vault `datasets/*.md`), frontmatter stripped, each capped. Live run: authors only saw dataset *names*, so the PRD
+ * dropped every data rule from product-notes.md (empty status = want, DONE = done, empty pages = unknown, …).
+ */
+export function smeMaterials(rt: ProjectRuntime, perFile = 8_000, total = 32_000): string {
+  const out: string[] = [];
+  let used = 0;
+  for (const [dir, label] of [
+    ["sources", "SME document"],
+    ["datasets", "Dataset profile"],
+  ] as const) {
+    let files: string[] = [];
+    try {
+      files = readdirSync(join(vaultDir(rt), dir))
+        .filter((f) => f.endsWith(".md"))
+        .sort();
+    } catch {}
+    for (const f of files) {
+      if (used >= total) break;
+      let body = "";
+      try {
+        body = readFileSync(join(vaultDir(rt), dir, f), "utf8")
+          .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "")
+          .trim();
+      } catch {
+        continue;
+      }
+      const text = body.slice(0, Math.min(perFile, total - used));
+      used += text.length;
+      out.push(`### ${label}: ${f.replace(/\.md$/, "")}\n${text}${text.length < body.length ? "\n…(truncated)" : ""}`);
+    }
+  }
+  return out.join("\n\n");
+}
+
 /** One model call per draft/fix; the purpose ("doc-ta", "doc-consistency:TA"…) selects the author profile. */
 function makeAuthor(rt: ProjectRuntime, opts: DocsPhaseOptions, signal?: AbortSignal): DocAuthor {
   const profileFor = (purpose: string): Profile => {
@@ -141,6 +177,11 @@ export function docsDraftRunner(opts: DocsPhaseOptions): PhaseRunner {
           ? `stack: ${report.stack.tags.join(", ")}; ${report.graph.nodes} graph nodes; datasets: ${report.datasets.map((d) => d.name).join(", ") || "none"}`
           : "(no ingestion report)",
       };
+      const materials = smeMaterials(rt);
+      if (materials)
+        input.context +=
+          "\n\nSME materials (authoritative: every rule, data note and layout detail below must be reflected in the " +
+          `requirements, approach or design):\n\n${materials}`;
       const author = makeAuthor(rt, opts, signal);
       const fs = docsFs(rt);
       // Open SME comments steer this pass (a lightweight doc-revise: the authors regenerate with the asks listed).

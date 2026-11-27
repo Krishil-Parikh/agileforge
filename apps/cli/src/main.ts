@@ -62,11 +62,14 @@ async function daemonCmd(sub: string | undefined): Promise<number> {
   }
 }
 
+const DISPLAY_FLAGS = /^--(theme|ascii|reduced-motion|no-color)(=|$)/;
+
 export async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
-  if (!cmd) {
+  // Bare `agileforge` (or only display flags: --theme light --ascii --reduced-motion --no-color) opens the TUI.
+  if (!cmd || DISPLAY_FLAGS.test(cmd)) {
     const { runTui } = await import("@agileforge/tui");
-    await runTui({ connect: () => connect({ quiet: true }) });
+    await runTui({ connect: () => connect({ quiet: true }), argv });
     return 0;
   }
   if (cmd === "help" || cmd === "--help" || cmd === "-h") {

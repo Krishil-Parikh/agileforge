@@ -1,5 +1,6 @@
 // Assistant text + tool call rows (design §6.9): name, args summary, result glyph and timing.
 import { For, Show } from "solid-js";
+import { glyph } from "../theme/display.ts";
 import type { Theme } from "../theme/tokens.ts";
 import { formatDuration, trunc } from "../util/format.ts";
 
@@ -30,14 +31,14 @@ export function StreamView(props: { theme: Theme; rows: StreamRow[]; width: numb
             fallback={
               <text fg={r.kind === "message" ? t().accent : t().fg} wrapMode="word">
                 {r.kind === "message"
-                  ? `${r.followUp ? "⤷" : "▸"} ${r.from ?? "you"}: ${trunc(r.text ?? "", props.width * 2)}`
+                  ? `${glyph(r.followUp ? "follow" : "bullet")} ${r.from ?? "you"}: ${trunc(r.text ?? "", props.width * 2)}`
                   : trunc(r.text ?? "", props.width * 4)}
               </text>
             }
           >
             <text>
               <span style={{ fg: r.running ? t().warn : r.denied ? t().danger : r.ok ? t().ok : t().danger }}>
-                {r.running ? "◐ " : r.denied ? "⊘ " : r.ok ? "✓ " : "✕ "}
+                {`${glyph(r.running ? "running" : r.denied ? "blocked" : r.ok ? "ok" : "fail")} `}
               </span>
               <span style={{ fg: t().info }}>{r.tool}</span>
               <span style={{ fg: t().fg }}>{` ${trunc(r.args ?? "", Math.max(10, props.width - 40))}`}</span>

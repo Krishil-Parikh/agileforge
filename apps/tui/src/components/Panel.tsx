@@ -1,6 +1,7 @@
 // Reusable widgets. No AgileForge concepts beyond props (design §10 rules).
 import { TextAttributes } from "@opentui/core";
 import { For, type JSX, Show } from "solid-js";
+import { borderProps } from "../theme/display.ts";
 import type { Theme } from "../theme/tokens.ts";
 import { bar, pad } from "../util/format.ts";
 
@@ -17,7 +18,7 @@ export function Panel(props: {
   return (
     <box
       border
-      borderStyle="rounded"
+      {...borderProps()}
       borderColor={props.focused ? props.theme.accent : props.theme.border}
       title={` ${props.title} `}
       titleColor={props.focused ? props.theme.accent : props.theme.fg}

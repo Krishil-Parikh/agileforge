@@ -8,6 +8,7 @@ import { AppShell } from "./layout/AppShell.tsx";
 import type { InputMode } from "./layout/CommandBar.tsx";
 import { dispatchScreenKey } from "./screen-keys.ts";
 import { SCREENS } from "./screens/index.tsx";
+import { parseDisplayFlags, setDisplay } from "./theme/display.ts";
 import type { TuiOptions } from "./types.ts";
 
 function Root(props: { app: App }) {
@@ -115,6 +116,8 @@ function Root(props: { app: App }) {
 }
 
 export async function startApp(opts: TuiOptions): Promise<void> {
+  const disp = parseDisplayFlags(opts.argv ?? []);
+  setDisplay(disp);
   const api = await opts.connect();
   let resolveDone: () => void = () => {};
   const done = new Promise<void>((r) => {
@@ -122,6 +125,6 @@ export async function startApp(opts: TuiOptions): Promise<void> {
   });
   const app = createApp(api, () => resolveDone());
   if (opts.projectId) await app.openProject(opts.projectId).catch(() => {});
-  await render(() => <Root app={app} />, { exitOnCtrlC: true, targetFps: 30 });
+  await render(() => <Root app={app} />, { exitOnCtrlC: true, targetFps: disp.fps });
   await done;
 }

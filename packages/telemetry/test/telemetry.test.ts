@@ -110,7 +110,10 @@ test("trace: phase → task → turn → llm + tool with durations; OTLP spans a
   const ok = await exportOtlp(tree, {
     projectId: "p1",
     endpoint: "http://collector:4318",
-    fetchImpl: (async (u: string) => ((posted = u), new Response("{}"))) as never,
+    fetchImpl: (async (u: string) => {
+      posted = u;
+      return new Response("{}");
+    }) as never,
   });
   expect([ok, posted]).toEqual([true, "http://collector:4318/v1/traces"]);
   expect(await exportOtlp(tree, { projectId: "p1", endpoint: "" })).toBe(false);

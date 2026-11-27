@@ -5,9 +5,14 @@ import { discover, readService, stop } from "@agileforge/events";
 import "./commands/project.ts";
 import "./commands/durability.ts";
 import "./commands/memory.ts";
+import { registerCatalog } from "./commands/catalog.ts";
 import { doctor } from "./commands/doctor.ts";
 import { connect, daemonCommand } from "./connect.ts";
 import { COMMANDS, type CommandContext } from "./registry.ts";
+
+// After the hand-written commands: the shared §5.2 catalog fills in every other command (P12-05).
+registerCatalog();
+
 import { dim, green, red } from "./table.ts";
 
 const HELP = `agileforge — an autonomous Agile software team

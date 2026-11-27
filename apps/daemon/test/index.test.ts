@@ -40,9 +40,13 @@ test("create project → list → state → events → live stream", async () =>
 });
 
 test("unimplemented TA §26 routes answer 501, unknown routes 404, bad input 400", async () => {
-  // /git landed in P9-13 (404 for unknown projects); /costs is still a later-phase stub.
-  const r1 = await fetch(`${d.info.url}/projects/x/costs`, { headers: { authorization: `Bearer ${d.info.token}` } });
+  // /git landed in P9-13 and /costs in P12-02 (404 for unknown projects); /graph/query is still a stub.
+  const r1 = await fetch(`${d.info.url}/projects/x/graph/query`, {
+    headers: { authorization: `Bearer ${d.info.token}` },
+  });
   expect(r1.status).toBe(501);
+  const r1c = await fetch(`${d.info.url}/projects/x/costs`, { headers: { authorization: `Bearer ${d.info.token}` } });
+  expect(r1c.status).toBe(404);
   const r1b = await fetch(`${d.info.url}/projects/x/git`, { headers: { authorization: `Bearer ${d.info.token}` } });
   expect(r1b.status).toBe(404);
   const r2 = await fetch(`${d.info.url}/nope`, { headers: { authorization: `Bearer ${d.info.token}` } });

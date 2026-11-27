@@ -119,7 +119,19 @@ export function createApp(api: DaemonClient, quit: () => void) {
     void refreshProjects();
   }
 
-  const commandContext = (): CommandContext => ({ api, projectId: projectId(), navigate, notify, quit });
+  const commandContext = (): CommandContext => ({
+    api,
+    projectId: projectId(),
+    navigate,
+    notify,
+    quit,
+    // /open accepts an id or a project name.
+    open: (q) => {
+      const hit = projects().find((x) => x.id === q || x.name === q);
+      if (!hit) return notify(`no project "${q}"`, "warn");
+      void openProject(hit.id);
+    },
+  });
 
   return {
     api,

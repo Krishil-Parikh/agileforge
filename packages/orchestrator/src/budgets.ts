@@ -45,7 +45,8 @@ export function sprintStartedAt(rt: ProjectRuntime): number {
 
 export function spend(rt: ProjectRuntime): { projectUsd: number; sprintUsd: number } {
   const projectUsd =
-    rt.store.get<{ s: number | null }>("SELECT SUM(cost_usd) AS s FROM agents WHERE project_id=$p", { p: rt.id })?.s ?? 0;
+    rt.store.get<{ s: number | null }>("SELECT SUM(cost_usd) AS s FROM agents WHERE project_id=$p", { p: rt.id })?.s ??
+    0;
   const since = sprintStartedAt(rt);
   const sprintUsd = since
     ? (rt.store.get<{ s: number | null }>(

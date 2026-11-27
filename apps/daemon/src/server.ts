@@ -15,6 +15,7 @@ import {
 import { AppError } from "@agileforge/shared";
 import { z } from "zod";
 import { a2aRoutes } from "./a2a-routes.ts";
+import { actionsRoutes } from "./actions-api.ts";
 import { advisorRoutes } from "./advisor-api.ts";
 import { contractApiRoutes } from "./contract-api.ts";
 import { costsRoutes } from "./costs-api.ts";
@@ -168,6 +169,12 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     who: (req) => ctx.workerTokens.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")),
     budgets: (rt) => effectiveBudgets(rt, ctx.llm.config.budgets),
   });
+  actionsRoutes(r, {
+    hub: ctx.hub,
+    llm: ctx.llm,
+    nudge: (rt) => void ctx.driver.advance(rt).catch(() => undefined),
+    steer: (projectId, agentId, text) => ctx.supervisor.steer(projectId, agentId, text, false),
+  });
   costsRoutes(r, { hub: ctx.hub, defaults: () => ctx.llm.config.budgets });
   oversightRoutes(r, {
     hub: ctx.hub,
@@ -213,7 +220,7 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
   ctx.extend?.(r);
 
   // Everything else in TA §26 is registered by later phases; until then it answers 501, not 404.
-  for (const path of ["/projects/:id/memory/search", "/projects/:id/graph/query", "/projects/:id/costs"]) {
+  for (const path of ["/projects/:id/graph/query"]) {
     r.get(path, () => notImplemented(path));
   }
   return r;

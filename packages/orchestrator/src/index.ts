@@ -46,6 +46,7 @@ export { branchFor, parseTaskCard, type TaskCard, TaskCardSchema, taskCardYaml }
 export * from "./types.ts";
 export { agentView, approvalView, badgeFor, projectState, type RecoveryInfo, summary, taskView } from "./views.ts";
 export const PACKAGE_NAME = "@agileforge/orchestrator";
+export { type Budgets, effectiveBudgets, setBudgets, spend, sprintStartedAt } from "./budgets.ts";
 export { ceremony, clearCeremonyCache, meetingMode, renderTemplate } from "./ceremony.ts";
 export * from "./complexity.ts";
 export {
@@ -97,4 +98,3 @@ export {
   summarize,
 } from "./utility.ts";
 export { addGapsToBacklog, PROBE_DIR, VERIFIER_ID, type VerifyingDeps, verifyingRunner } from "./verifying.ts";
-export { type Budgets, effectiveBudgets, setBudgets, spend, sprintStartedAt } from "./budgets.ts";

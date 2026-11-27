@@ -88,3 +88,25 @@ export function describe(ev: AnyEvent): string {
 export function eventActor(ev: AnyEvent): string {
   return ev.agentId ?? (ev.type.startsWith("env.") || ev.type.startsWith("supervisor.") ? "system" : "daemon");
 }
+
+/**
+ * Integrated-branch health for the header (DESIGN §13 "integrated health always in the header area"): the latest
+ * QA run on `integrated@…` wins; otherwise integrated only ever moves after a green candidate run, so it is gated.
+ */
+export function integratedHealth(
+  events: readonly AnyEvent[],
+  sha: string | null | undefined,
+): { label: string; tone: "ok" | "danger" | "muted" } {
+  if (!sha) return { label: "integrated —", tone: "muted" };
+  const short = sha.slice(0, 7);
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]!;
+    if (e.type !== "qa.run_completed") continue;
+    const p = e.payload as { target: string; passed: number; failed: number };
+    if (!p.target.startsWith("integrated")) continue;
+    return p.failed
+      ? { label: `integrated ${short} ✕ ${p.failed} failing`, tone: "danger" }
+      : { label: `integrated ${short} ✓ ${p.passed} passing`, tone: "ok" };
+  }
+  return { label: `integrated ${short} ✓ gated`, tone: "ok" };
+}

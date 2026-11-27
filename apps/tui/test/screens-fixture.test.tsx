@@ -78,3 +78,45 @@ for (const [id, def] of Object.entries(SCREENS)) {
     if (EXPECT[id]) expect(frame).toContain(EXPECT[id]!);
   });
 }
+
+test("integrated health: latest integrated QA run wins, otherwise gated; no sha → dash", async () => {
+  const { integratedHealth } = await import("../src/store/selectors.ts");
+  const run = (target: string, failed: number) =>
+    ({ type: "qa.run_completed", payload: { runId: "r", target, passed: 9, failed, durationMs: 1 } }) as never;
+  expect(integratedHealth([], null).label).toBe("integrated —");
+  expect(integratedHealth([], "abc1234ff").label).toBe("integrated abc1234 ✓ gated");
+  expect(integratedHealth([run("integrated@abc1234", 2), run("af/T-9", 5)], "abc1234")).toEqual({
+    label: "integrated abc1234 ✕ 2 failing",
+    tone: "danger",
+  });
+});
+
+test("the full shell works at 120 × 36 from the fixture: header health, nav, main, command bar", async () => {
+  const { AppShell } = await import("../src/layout/AppShell.tsx");
+  const app = createApp(fixtureApi, () => {});
+  await app.openProject("p1");
+  await Bun.sleep(60);
+  const t = await testRender(
+    () => (
+      <AppShell
+        app={app}
+        screenTitle="Mission control"
+        main={SCREENS.mission!.render(app) as JSX.Element}
+        inspectorOverlay={false}
+        mode="none"
+        hints={[["q", "quit"]]}
+        onSubmit={() => {}}
+        onCancel={() => {}}
+      />
+    ),
+    { width: 120, height: 36 },
+  );
+  await Bun.sleep(30);
+  await t.renderOnce();
+  const frame = t.captureCharFrame();
+  t.renderer.destroy();
+  expect(frame).not.toContain("Terminal too small");
+  expect(frame).toContain("integrated abc1234");
+  expect(frame).toContain("commerce-insights");
+  expect(frame).toContain("T-002");
+});

@@ -3,6 +3,7 @@
 import { useTerminalDimensions } from "@opentui/solid";
 import { For, type JSX, Show } from "solid-js";
 import type { App } from "../app.ts";
+import { integratedHealth } from "../store/selectors.ts";
 import { agentColor } from "../theme/agent-colors.ts";
 import { shellState, skeletonRows } from "../util/screen-state.ts";
 import { CommandBar, type InputMode } from "./CommandBar.tsx";
@@ -51,6 +52,7 @@ export function AppShell(props: {
         <Header
           theme={t()}
           screen={props.screenTitle}
+          compact={dims().width < 140}
           online={app.online()}
           {...(snap()
             ? {
@@ -60,6 +62,7 @@ export function AppShell(props: {
                 spent: snap()!.project.spentUsd,
                 budget: snap()!.project.budgetUsd,
                 approvals: snap()!.project.pendingApprovals,
+                integrated: integratedHealth(app.state().events, snap()!.project.integratedSha),
                 ...(L().navCompact
                   ? {
                       agentDots: snap()!.agents.map((a) => ({

@@ -3,6 +3,7 @@ import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   composeMiddleware,
+  consultAdvisor,
   MemoryReader,
   type Mode,
   ModeController,
@@ -276,6 +277,29 @@ export class AgentRuntime {
           accept: (id) => this.c.link.contracts("accept", { id, agentId: this.c.agentId }),
           reject: (id, note) => this.c.link.contracts("reject", { id, note, agentId: this.c.agentId }),
           check: (id) => this.c.link.contracts("check", { id, root: t.worktree }),
+        },
+        // P11-06: advise-only consultations (daemon-budgeted) and questions to the SME.
+        advisor: {
+          consult: (o) =>
+            consultAdvisor({
+              llm: this.c.llm,
+              projectId: this.c.projectId,
+              agentId: this.c.agentId,
+              topic: o.topic,
+              pack: { question: o.question, taskId: t.taskId, items: o.evidence },
+              ledger: {
+                admit: (a) => this.c.link.advisor("admit", a),
+                record: (rec) => this.c.link.advisor("record", rec),
+              },
+            }).then((r) => (r.ok ? { ok: true as const, text: r.text, id: r.id } : r)),
+        },
+        human: {
+          ask: (o) =>
+            this.c.link.askHuman(`${this.c.agentId} on ${t.taskId}: ${o.question.slice(0, 120)}`, {
+              why: o.why || o.question,
+              ...(o.options?.length ? { options: o.options.map((x, i) => ({ id: `o${i + 1}`, label: x })) } : {}),
+              taskId: t.taskId,
+            }),
         },
         // Integration mode (P10-13): the daemon finishes the rebase it left stopped in this agent's worktree.
         integration: { continue: () => this.c.link.integration("continue") },

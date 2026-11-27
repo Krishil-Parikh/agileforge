@@ -16,6 +16,7 @@ import { invoke, type Tool, type ToolContext, type ToolResult } from "@agileforg
 import { type CompactionConfig, compact, DEFAULT_COMPACTION, needsCompaction } from "./compaction.ts";
 import { type Hooks, runAfterTool, runBeforeTool } from "./hooks.ts";
 import type { Ledger } from "./ledger.ts";
+import { LoopGuard } from "./loop-guard.ts";
 import { MiddlewareChain, type TurnRequest } from "./middleware.ts";
 import type { MessageQueue } from "./queue.ts";
 import type { Session } from "./session.ts";
@@ -63,6 +64,7 @@ const summarizeArgs = (args: unknown) => {
 
 export class AgentLoop {
   private chain: MiddlewareChain;
+  private loopGuard = new LoopGuard();
   constructor(private readonly d: LoopDeps) {
     this.chain = d.chain ?? new MiddlewareChain();
   }
@@ -171,6 +173,23 @@ export class AgentLoop {
             results.push(await this.runTool(byName, call, signal));
           }
           this.d.session.addMessage({ role: "tool", content: results });
+          // TA §20.2 loop detector: reported to the supervisor, whose ladder acts (debugging → advisor → human).
+          const loop = this.loopGuard.recordTurn(
+            calls,
+            results.filter((r): r is Extract<ContentPart, { type: "tool_result" }> => r.type === "tool_result"),
+          );
+          if (loop)
+            this.emit({
+              type: "supervisor.alert",
+              payload: {
+                detector: "loop",
+                severity: "warn",
+                message:
+                  loop.kind === "repeated_tool_call"
+                    ? `${loop.toolName} called ${loop.count}× with the same arguments (${loop.argumentsSummary.slice(0, 160)})`
+                    : `${loop.toolName} failed ${loop.count}× with the same error: ${loop.error.slice(0, 160)}`,
+              },
+            });
         }
         pending = this.d.queue.takeSteering();
       }

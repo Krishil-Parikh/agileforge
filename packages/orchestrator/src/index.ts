@@ -80,4 +80,20 @@ export { checkpointTaskMerged, type MergeEffectsDeps, queueMerge, registerMergeE
 export * from "./roster.ts";
 export { type SprintDeps, sprintHistory, sprintPlanningRunner, sprintPlanRow } from "./sprints.ts";
 export { retroRunner, type SprintRunDeps, sprintActiveRunner, sprintReviewRunner } from "./sprints-run.ts";
+export {
+  DEFAULT_SUPERVISOR,
+  type Finding,
+  type SupervisorActions,
+  type SupervisorConfig,
+  superviseTick,
+} from "./supervisor.ts";
 export * from "./team.ts";
+export {
+  classifyFailure,
+  classifyFailureByRules,
+  FAILURE_KINDS,
+  type FailureClassification,
+  type FailureKind,
+  summarize,
+} from "./utility.ts";
+export { addGapsToBacklog, PROBE_DIR, VERIFIER_ID, type VerifyingDeps, verifyingRunner } from "./verifying.ts";

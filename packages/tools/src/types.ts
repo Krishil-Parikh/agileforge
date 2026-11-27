@@ -45,6 +45,10 @@ export interface ToolContext {
   contracts?: ContractAccess;
   /** Integration mode bridge (P10-13): finish the stopped rebase in this worktree. Absent = not wired. */
   integration?: IntegrationAccess;
+  /** Advisor bridge (P11-06): one advise-only consultation. Absent = not wired. */
+  advisor?: AdvisorAccess;
+  /** Ask the SME (P11-06): raises a custom_guidance approval and waits for the answer. Absent = not wired. */
+  human?: HumanAccess;
   /** Tags handed out by `read` (hashline), keyed by absolute path. */
   seenTags?: Map<string, string>;
 }
@@ -67,6 +71,18 @@ export interface ContractAccess {
 export interface IntegrationAccess {
   /** Refuses while conflict markers remain; otherwise stages and continues the rebase. */
   continue(): Promise<{ status: "rebased" | "conflicts" | "unresolved" | "not_integrating"; report: string }>;
+}
+
+export interface AdvisorAccess {
+  consult(o: {
+    topic: "debugging" | "architecture" | "security" | "performance";
+    question: string;
+    evidence: Array<{ kind: "error" | "test" | "diff" | "file" | "log" | "note" | "graph"; ref: string; text: string }>;
+  }): Promise<{ ok: true; text: string; id: string } | { ok: false; reason: string }>;
+}
+
+export interface HumanAccess {
+  ask(o: { question: string; options?: string[]; why?: string }): Promise<{ status: string; answer: string | null }>;
 }
 
 export interface Tool<A extends z.ZodTypeAny = z.ZodTypeAny> {

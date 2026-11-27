@@ -157,3 +157,12 @@ test("a fresh task branch hides earlier tasks' turns from the model", () => {
   expect(s.messages().map((m) => (m.content[0] as { text: string }).text)).toEqual(["task 2"]);
   expect(s.size).toBe(4);
 });
+
+test("the loop reports a repeated call to the supervisor (supervisor.alert, detector loop)", async () => {
+  const same = () => fake.toolCall("read", { path: "missing.ts" }, `r${Math.random()}`);
+  const { loop, events } = setup([same(), same(), same(), fake.text("giving up")]);
+  await loop().run([userText("go")]);
+  const alert = events.find((e) => e.type === "supervisor.alert");
+  expect(alert?.payload).toMatchObject({ detector: "loop", severity: "warn" });
+  expect((alert!.payload as { message: string }).message).toContain("read called 3×");
+});

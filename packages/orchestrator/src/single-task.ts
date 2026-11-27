@@ -23,6 +23,7 @@ import type { ProjectRuntime } from "./hub.ts";
 import { requestMerge } from "./integrator.ts";
 import { agentPaths } from "./paths.ts";
 import { branchFor, type TaskCard, taskCardYaml } from "./task-card.ts";
+import { classifyFailureByRules } from "./utility.ts";
 
 /** Spawns/locates the worker process for an agent; implemented by the daemon's supervisor. */
 export interface AgentHost {
@@ -259,7 +260,8 @@ export async function runSingleTask(
     feedback =
       merge.status === "conflict"
         ? `Your branch conflicts with integrated in: ${merge.files.join(", ")}. Rebase onto integrated and resolve.`
-        : `QA failed on the candidate (${merge.qa.failed} failing): ${
+        : // P11-10: lead with the classified cause (a collection crash reports "0 failing" but is not a pass).
+          `QA failed on the candidate (${merge.qa.failed} failing) — ${classifyLine(merge.qa.output)}\n${
             merge.qa.tests
               .filter((t) => t.status === "failed")
               .slice(0, 10)
@@ -281,3 +283,8 @@ function integrationFeedback(s: Extract<IntegrationState, { status: "conflicts" 
     formatConflictReport(s.files),
   ].join("\n");
 }
+
+const classifyLine = (output: string): string => {
+  const c = classifyFailureByRules(output);
+  return `${c.kind}: ${c.summary}`;
+};

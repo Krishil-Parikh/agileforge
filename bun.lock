@@ -30,6 +30,7 @@
         "agileforged": "./src/main.ts",
       },
       "dependencies": {
+        "@agileforge/docs": "workspace:*",
         "@agileforge/env": "workspace:*",
         "@agileforge/events": "workspace:*",
         "@agileforge/gitops": "workspace:*",
@@ -38,6 +39,7 @@
         "@agileforge/memory": "workspace:*",
         "@agileforge/orchestrator": "workspace:*",
         "@agileforge/policy": "workspace:*",
+        "@agileforge/qa": "workspace:*",
         "@agileforge/shared": "workspace:*",
         "@agileforge/store": "workspace:*",
         "yaml": "2.8.1",

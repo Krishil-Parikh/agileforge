@@ -23,7 +23,9 @@ import {
   sprintActiveRunner,
   sprintPlanningRunner,
   sprintReviewRunner,
+  superviseTick,
   teamFormingRunner,
+  verifyingRunner,
 } from "@agileforge/orchestrator";
 import { newId, randomToken, redact } from "@agileforge/shared";
 import { createDaemonLLM } from "./llm.ts";
@@ -46,6 +48,8 @@ export interface StartOptions {
   llm?: (hub: ProjectHub) => DirectLLM;
   /** Auto-approve `ask` permissions in workers (tests / unattended evals). */
   autoApprove?: boolean;
+  /** Supervisor tick interval (default 30 s). */
+  superviseEveryMs?: number;
   /** Force a sandbox kind for all workers. */
   sandbox?: "srt" | "docker" | "none";
   /** Resolve preflight install prompts without a human (tests/evals). */
@@ -130,6 +134,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     }),
     sprintReviewRunner({ llm, host: supervisor, onSettled: nudge }),
     retroRunner({ llm, host: supervisor, onSettled: nudge }),
+    verifyingRunner({ llm }),
   );
   // Post-merge effects run through the outbox (P9-06): git_merge / graph_refresh / notify handlers registered
   // per project before the outbox starts; the listener hook stays for tests and extra subscribers.
@@ -150,6 +155,22 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
   // for extra subscribers but the daemon no longer double-refreshes here.
   // "integrated moved" / lease-request notices reach the addressed agent's live session (P10-10).
   deliverNotices((fn) => hub.onEvent(fn), supervisor);
+  // Supervisor (TA §20.2, P11-09): rule-based detectors every 30 s over each open project.
+  let supervising = false;
+  const superviseTimer = setInterval(() => {
+    if (supervising) return;
+    supervising = true;
+    void (async () => {
+      for (const rt of hub.all())
+        await superviseTick(rt, {
+          steer: (agentId, text) => supervisor.steer(rt.id, agentId, text, false),
+          restart: (agentId) => supervisor.restartAgent(rt.id, agentId),
+          pause: (agentId) => supervisor.pauseAgent(rt.id, agentId),
+        }).catch((e) => log(`supervisor ${rt.id}: ${e instanceof Error ? e.message : String(e)}`));
+    })().finally(() => {
+      supervising = false;
+    });
+  }, opts.superviseEveryMs ?? 30_000);
   const ctx: DaemonContext = {
     supervisor,
     driver,
@@ -193,6 +214,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     if (stopping) return stopping;
     stopping = (async () => {
       log("stopping");
+      clearInterval(superviseTimer);
       await supervisor.stopAll();
       for (const rt of hub.all()) await rt.outbox.drain();
       server.stop(true);

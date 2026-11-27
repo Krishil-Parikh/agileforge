@@ -73,3 +73,6 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/oh-my-pi/packages/coding-agent/src/tools/conflict-detect.ts | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/tools/conflict-detect.ts | MIT | none |
 | vendor/oh-my-pi/packages/tui/src/tools/conflict-detect.ts | can1357/oh-my-pi | 2843591798 | packages/tui/src/tools/conflict-detect.ts | MIT | none |
 | vendor/oh-my-pi/packages/tui/src/lang-from-path.ts | can1357/oh-my-pi | 2843591798 | packages/tui/src/lang-from-path.ts | MIT | none |
+| vendor/oh-my-pi/packages/coding-agent/src/advisor/ | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/advisor (whole module) | MIT | none |
+| vendor/oh-my-pi/packages/coding-agent/src/prompts/advisor/ | can1357/oh-my-pi | 2843591798 | packages/coding-agent/src/prompts/advisor | MIT | none |
+| vendor/oh-my-pi/packages/ai/src/utils/tool-call-loop-guard.ts | can1357/oh-my-pi | 2843591798 | packages/ai/src/utils/tool-call-loop-guard.ts | MIT | none |

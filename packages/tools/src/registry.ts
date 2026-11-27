@@ -1,4 +1,5 @@
 // Tools are registered per role, never all at once (TA §9.3).
+import { consultTools } from "./consult.ts";
 import { contractTools } from "./contracts.ts";
 import { hashlineTool } from "./edit/hashline.ts";
 import { editTool } from "./edit/replace.ts";
@@ -28,6 +29,7 @@ const BASE: Tool[] = [
   ...contractTools,
   ...lspTools,
   integrationContinueTool,
+  ...consultTools,
 ];
 
 export class ToolRegistry {

@@ -1,8 +1,8 @@
 // Ingestion pipeline (TA §12.4): vault skeleton → stack → code graph → datasets → documents → index + embed →
 // index.md/hot.md → lint. Progress is reported per stage (the TUI Ingestion screen renders it). The orchestrator
 // runs this in the `Ingesting` phase, then emits `ingest.completed` and takes the `post_ingestion` checkpoint.
-import { existsSync, statSync, writeFileSync } from "node:fs";
-import { extname, isAbsolute, join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { basename, extname, isAbsolute, join, relative } from "node:path";
 import type { SemanticLLM } from "@agileforge/graphify";
 import {
   type Embedder,
@@ -20,6 +20,25 @@ import { type Describe, ingestDocument } from "./docs.ts";
 import { repoFiles } from "./files.ts";
 import { buildGraph } from "./graph.ts";
 import { detectStack, type StackReport } from "./stack.ts";
+
+/** Where uploaded datasets that live outside the project are copied (committed with the vault after ingestion). */
+export const DATASETS_DIR = "datasets";
+
+/**
+ * An uploaded dataset as the project sees it. A file outside the repo is copied to `datasets/<name>` so profiles,
+ * dataset_query and the developers' code all use a repo-relative path. Live run: the profile pointed at the SME's
+ * own folder and the developer hard-coded `C:/Users/<sme>/…/seed_books.csv` into the app.
+ */
+export function importDataset(repo: string, f: string): { abs: string; rel: string } {
+  const abs = isAbsolute(f) ? f : join(repo, f);
+  const inside = relative(repo, abs);
+  if (inside && !inside.startsWith("..") && !isAbsolute(inside)) return { abs, rel: inside.replace(/\\/g, "/") };
+  const rel = `${DATASETS_DIR}/${basename(abs)}`;
+  const dest = join(repo, rel);
+  mkdirSync(join(repo, DATASETS_DIR), { recursive: true });
+  if (!existsSync(dest)) copyFileSync(abs, dest);
+  return { abs: dest, rel };
+}
 
 export const STAGES = ["vault", "stack", "graph", "datasets", "documents", "index", "embed", "lint"] as const;
 export type Stage = (typeof STAGES)[number];
@@ -112,7 +131,7 @@ export async function runIngestion(o: IngestOptions): Promise<IngestReport> {
 
   p("datasets", 0);
   const dsFiles = [
-    ...(o.datasets ?? []).map((f) => ({ abs: isAbsolute(f) ? f : join(o.repo, f), rel: f })),
+    ...(o.datasets ?? []).map((f) => importDataset(o.repo, f)),
     ...(o.scanRepoDatasets === false
       ? []
       : files

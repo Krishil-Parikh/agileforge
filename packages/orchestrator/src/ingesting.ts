@@ -2,10 +2,12 @@
 // wizard's inputs, stream `ingest.progress`, record degraded modes and the report, commit the vault onto
 // `integrated` (so every worktree sees the same project memory), emit `ingest.completed`, then → team_forming
 // (whose 📍 checkpoint is `post_ingestion`). Also: the post-merge refresh hook used by the integrator.
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { commitPathsOnto, INTEGRATED } from "@agileforge/gitops";
 import type { SemanticLLM } from "@agileforge/graphify";
 import {
+  DATASETS_DIR,
   type Describe,
   type IngestReport,
   refreshAfterMerge,
@@ -86,7 +88,9 @@ export function ingestingRunner(deps: IngestDeps = {}): PhaseRunner {
               : "no embedding model",
           );
         else clearDegradedMode(rt, m);
-      commitPathsOnto(repo, INTEGRATED, [".team-memory"], "chore(memory): ingestion — graph, profiles, sources, index");
+      // Uploaded datasets copied into the repo ship with the vault, so every worktree sees the same relative path.
+      const paths = [".team-memory", ...(existsSync(join(repo, DATASETS_DIR)) ? [DATASETS_DIR] : [])];
+      commitPathsOnto(repo, INTEGRATED, paths, "chore(memory): ingestion — graph, profiles, sources, datasets, index");
       rt.tx(() => {
         rt.store.run("INSERT OR REPLACE INTO project_inputs (key, value_json) VALUES ('ingest_report', $v)", {
           v: JSON.stringify(report),

@@ -10,6 +10,15 @@ export {
 export * from "./instructions.ts";
 export * from "./modes.ts";
 export {
+  applyPreset,
+  entryListProblem,
+  loadPresets,
+  type PresetDefinition,
+  type PresetRow,
+  parsePreset,
+  REQUIRED_ROWS,
+} from "./presets.ts";
+export {
   loadProfile,
   loadProfiles,
   type Profile,

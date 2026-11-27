@@ -1,0 +1,11 @@
+# QA: writes tests (hashline/replace edits), runs suites, starts the app under test (pty), uses language servers.
+id: qa
+name: QA
+description: Tests and gates integrated states.
+order: 3
+plugins:
+  - name: sandbox
+  - name: shell
+  - name: pty
+  - name: lsp
+  - name: edit-strategies

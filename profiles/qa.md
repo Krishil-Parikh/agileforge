@@ -2,6 +2,7 @@
 id: qa
 description: Writes and extends tests, and gates every integrated state.
 role: qa
+preset: qa
 model_profile: dev
 edit_strategy: replace
 mode: review

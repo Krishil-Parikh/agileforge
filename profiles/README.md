@@ -12,4 +12,4 @@ Agent role profiles: markdown files with YAML frontmatter (OpenCode format, TA Â
 | `verifier.md` | Verifier (PRD vs real behaviour) | `judge` | nothing |
 | `advisor.md` | Advisor (on demand, stronger model) | `advisor` | nothing |
 
-Bodies are templates (`{{agent.display_name}}`, `{{agent.id}}`, `{{project.name}}`). `presets/` (P12) holds plugin bundles.
+Bodies are templates (`{{agent.display_name}}`, `{{agent.id}}`, `{{project.name}}`). `presets/` holds kernel plugin bundles (P12-16): `developer`, `reviewer`, `qa`, `verifier`. A profile picks one with `preset:`; each row names a kernel plugin (`sandbox`, `shell`, `pty`, `lsp`, `edit-strategies`) and may be `disabled: true`. `sandbox` and `shell` are required.

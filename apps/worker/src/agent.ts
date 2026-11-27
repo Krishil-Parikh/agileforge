@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import {
   composeMiddleware,
   consultAdvisor,
+  loadPresets,
   MemoryReader,
   type Mode,
   ModeController,
@@ -11,6 +12,8 @@ import {
   memoryTools,
   mountSkills,
   oracleGuard,
+  PROFILES_DIR,
+  type PresetDefinition,
   type Profile,
   planModeTools,
   skillsIndex,
@@ -160,6 +163,13 @@ export class AgentRuntime {
     return this.memory;
   }
 
+  /** The profile's kernel preset (P12-16); unknown / unset → every plugin. */
+  private preset(): PresetDefinition | undefined {
+    const id = this.c.profile.preset;
+    if (!id) return undefined;
+    return loadPresets([join(PROFILES_DIR, "presets"), join(dirname(this.c.profile.path), "presets")]).get(id);
+  }
+
   abort(): void {
     this.current?.abort();
   }
@@ -179,6 +189,7 @@ export class AgentRuntime {
         privateDir: join(this.c.agentDir, "private"),
         otherPrivateDirs: siblingPrivateDirs(this.c.agentDir),
       }),
+      this.preset(),
     );
     const skills = mountSkills(this.c.skills ?? [], { repo: this.c.repo });
     // Same session, new mode: a `mode` entry plus agent.mode_changed, never a new session (TA §10.4).

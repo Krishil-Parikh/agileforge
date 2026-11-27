@@ -1,0 +1,13 @@
+# Reviewer: reads, runs checks and navigates code; never edits and never starts long-running processes.
+id: reviewer
+name: Reviewer
+description: Reviews a diff against its task; read-only.
+order: 2
+plugins:
+  - name: sandbox
+  - name: shell
+  - name: lsp
+  - name: pty
+    disabled: true
+  - name: edit-strategies
+    disabled: true

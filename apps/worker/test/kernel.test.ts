@@ -10,11 +10,11 @@ test("composeKernel provides sandbox, shell, pty, lsp and edit strategies; swap 
   const policy = agentPolicy({ worktree: wt, privateDir: `${wt}/.p`, otherPrivateDirs: [] });
   const k = composeKernel("none", policy);
   expect(k.inventory().map((r) => [r.name, r.active])).toEqual([
+    ["sandbox-none", true],
     ["shell", true],
     ["pty", true],
     ["lsp", true],
     ["edit-strategies", true],
-    ["sandbox-none", true],
   ]);
   const r = await k.get("shell").run("echo kernel-ok", { cwd: wt });
   expect(r.stdout).toContain("kernel-ok");
@@ -23,5 +23,21 @@ test("composeKernel provides sandbox, shell, pty, lsp and edit strategies; swap 
   const gen = k.inventory().find((x) => x.name === "lsp")!.generation;
   k.swap(sandboxPlugin("none", policy)); // same kind, new provider instance
   expect(k.inventory().find((x) => x.name === "lsp")!.generation).toBe(gen + 1);
+  k.dispose();
+});
+
+test("a preset limits what the worker kernel provides (verifier: no LSP, no edit strategies)", async () => {
+  const { loadPresets, PROFILES_DIR } = await import("@agileforge/agents");
+  const { join } = await import("node:path");
+  const wt = mkdtempSync(`${tmpdir()}/af-kp-`);
+  const policy = agentPolicy({ worktree: wt, privateDir: `${wt}/.p`, otherPrivateDirs: [] });
+  const k = composeKernel("none", policy, loadPresets([join(PROFILES_DIR, "presets")]).get("verifier"));
+  expect([k.has("sandbox"), k.has("shell"), k.has("pty"), k.has("lsp"), k.has("edit")]).toEqual([
+    true,
+    true,
+    true,
+    false,
+    false,
+  ]);
   k.dispose();
 });

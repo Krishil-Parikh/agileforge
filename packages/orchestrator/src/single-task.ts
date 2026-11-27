@@ -22,7 +22,7 @@ import { assignTask } from "./a2a-ops.ts";
 import type { ProjectRuntime } from "./hub.ts";
 import { requestMerge } from "./integrator.ts";
 import { agentPaths } from "./paths.ts";
-import { branchFor, type TaskCard, taskCardYaml } from "./task-card.ts";
+import { branchFor, type TaskCard, taskCardYaml, writablePaths } from "./task-card.ts";
 import { classifyFailureByRules } from "./utility.ts";
 
 /** Spawns/locates the worker process for an agent; implemented by the daemon's supervisor. */
@@ -146,7 +146,7 @@ export async function runSingleTask(
     // Lease gate (P10-02): the task's allowed globs must be free (or already ours). Conflicts block the
     // task with the holder's identity and send the holder a heads-up; nothing queues silently.
     const leases = new LeaseManager(rt.store);
-    const grant = leases.acquire(card.id, agentId, card.allowed_paths);
+    const grant = leases.acquire(card.id, agentId, writablePaths(card));
     if (grant.denied.length) {
       const holder = grant.denied[0]!;
       const holderRow = rt.repos.tasks.get(holder.holderTaskId);
@@ -193,7 +193,7 @@ export async function runSingleTask(
             (feedback ? `\n# QA feedback from the previous attempt:\n# ${feedback.split("\n").join("\n# ")}\n` : ""),
           worktree: info.path,
           branch,
-          allowedPaths: card.allowed_paths,
+          allowedPaths: writablePaths(card),
           acceptance: card.acceptance,
           reqIds: card.req_ids,
           ...(mode ? { mode } : {}),

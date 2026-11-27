@@ -42,7 +42,7 @@ export {
   setStage,
 } from "./single-task.ts";
 export { seatFor } from "./sprints-run.ts";
-export { branchFor, parseTaskCard, type TaskCard, TaskCardSchema, taskCardYaml } from "./task-card.ts";
+export { branchFor, parseTaskCard, type TaskCard, TaskCardSchema, taskCardYaml, writablePaths } from "./task-card.ts";
 export * from "./types.ts";
 export { agentView, approvalView, badgeFor, projectState, type RecoveryInfo, summary, taskView } from "./views.ts";
 export const PACKAGE_NAME = "@agileforge/orchestrator";

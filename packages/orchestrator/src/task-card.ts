@@ -29,3 +29,24 @@ export const branchFor = (c: Pick<TaskCard, "id" | "title">) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 40)}`;
+
+/**
+ * Paths a task may write: its `allowed_paths` plus the test files its own `test_command` runs. Live run: T-001 was
+ * limited to backend/*.py while its gate was `pytest tests/test_seed.py`, so the developer could never create the
+ * test the gate needs. Only file-like tokens are added (they contain a "/" or "\" or end in a source extension).
+ */
+export function writablePaths(c: Pick<TaskCard, "allowed_paths" | "test_command">): string[] {
+  const out = [...c.allowed_paths];
+  for (const tok of (c.test_command ?? "").split(/\s+/)) {
+    const p = tok
+      .replace(/^["']|["']$/g, "")
+      .replace(/\\/g, "/")
+      .replace(/::.*$/, "")
+      .replace(/^\.\//, "");
+    if (!p || p.startsWith("-") || p.startsWith("/") || /^[a-z]:/i.test(p) || p.includes("..")) continue;
+    if (!/[/]/.test(p) && !/\.(py|ts|tsx|js|jsx|mjs|go|rs|java|rb)$/.test(p)) continue;
+    if (!/(^|\/)(tests?|__tests__|spec)(\/|$)|(^|\/)test_[^/]+$|[._-](test|spec)\.[a-z]+$/i.test(p)) continue;
+    if (!out.includes(p)) out.push(p);
+  }
+  return out;
+}

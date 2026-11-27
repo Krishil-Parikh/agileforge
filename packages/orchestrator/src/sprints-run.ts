@@ -31,7 +31,7 @@ import type { PhaseOutcome, PhaseRunner } from "./lifecycle.ts";
 import { degradedModes } from "./preflight.ts";
 import { type AgentHost, ensureDeveloper, runSingleTask, setStage } from "./single-task.ts";
 import { sprintHistory } from "./sprints.ts";
-import { parseTaskCard, taskCardYaml } from "./task-card.ts";
+import { parseTaskCard, taskCardYaml, writablePaths } from "./task-card.ts";
 import { readProjectInput, type TeamProposal, writeProjectInput } from "./team.ts";
 
 export interface SprintRunDeps {
@@ -155,7 +155,7 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
         allCards.map((x) => ({
           id: x.row.id,
           depends_on: x.card.depends_on,
-          allowed_paths: x.card.allowed_paths,
+          allowed_paths: writablePaths(x.card),
           contracts: x.card.contracts,
         })),
       );

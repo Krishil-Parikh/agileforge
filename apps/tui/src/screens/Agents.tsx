@@ -9,6 +9,7 @@ import { Badge, EmptyState, KeyHints, Panel, Table } from "../components/Panel.t
 import { type StreamRow, StreamView } from "../components/StreamView.tsx";
 import { registerScreenKeys } from "../screen-keys.ts";
 import { agentColor } from "../theme/agent-colors.ts";
+import { glyph } from "../theme/display.ts";
 import { contractLines, elapsed, inFlightTools, killDecision, leaseLines, modeHistory } from "../util/agent-work.ts";
 import { formatTokens, formatUsd } from "../util/format.ts";
 
@@ -234,6 +235,11 @@ export function AgentInspector(props: { app: App }) {
       <Show when={a()} fallback={<text fg={t().muted}>—</text>}>
         {(x: () => AgentView) => (
           <>
+            <Show when={x().status === "error"}>
+              <text fg={t().danger} attributes={TextAttributes.BOLD}>
+                {`${glyph("fail")} crashed — Enter, then k to restart from its cursor`}
+              </text>
+            </Show>
             <text
               fg={t().muted}
             >{`tokens in ${formatTokens(x().tokensIn)} · cached ${formatTokens(x().tokensCached)}`}</text>

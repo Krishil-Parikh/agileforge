@@ -55,7 +55,10 @@ export function Approvals(props: { app: App }) {
   return (
     <box flexDirection="row" flexGrow={1} gap={1}>
       <Panel theme={t()} title="Queue" width={46}>
-        <Show when={list().length} fallback={<EmptyState theme={t()} message="Nothing needs you right now." />}>
+        <Show
+          when={list().length}
+          fallback={<EmptyState screen="approvals" theme={t()} message="Nothing needs you right now." />}
+        >
           <For each={list().slice(0, Math.max(5, dims().height - 14))}>
             {(a, i) => (
               <text bg={i() === sel() ? t().selection : undefined}>

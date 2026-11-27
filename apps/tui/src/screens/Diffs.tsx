@@ -149,7 +149,10 @@ export function Diffs(props: { app: App }) {
           </For>
           <text fg={t().muted}>{groupBy() ? `by ${groupBy()}` : ""}</text>
         </box>
-        <Show when={entries().length} fallback={<EmptyState theme={t()} message={`No ${state()} changes.`} />}>
+        <Show
+          when={entries().length}
+          fallback={<EmptyState screen="diffs" theme={t()} message={`No ${state()} changes.`} />}
+        >
           <For each={groups()}>
             {(g) => (
               <box flexDirection="column">

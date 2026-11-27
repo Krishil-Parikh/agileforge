@@ -44,7 +44,10 @@ export function describe(ev: AnyEvent): string {
     case "agent.mode_changed":
       return `mode ${ev.payload.from} → ${ev.payload.to}`;
     case "agent.status_changed":
-      return `status ${ev.payload.from} → ${ev.payload.to}`;
+      // §7.5 agent crashed: a row in the event stream that says so in words, not only colour.
+      return ev.payload.to === "error"
+        ? `✕ crashed (was ${ev.payload.from})${(ev.payload as { reason?: string }).reason ? `: ${(ev.payload as { reason?: string }).reason}` : ""}`
+        : `status ${ev.payload.from} → ${ev.payload.to}`;
     case "agent.message":
       return `→ ${ev.payload.to}: ${ev.payload.body}`;
     case "llm.usage":

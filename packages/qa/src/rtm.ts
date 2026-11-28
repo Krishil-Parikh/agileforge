@@ -56,14 +56,30 @@ function testFilesNaming(repo: string, ref: string, req: string): string[] {
     .filter((f) => f && TEST_FILE.test(f));
 }
 
+/**
+ * Does a test result belong to `req`? Its id names the REQ (`REQ-001`, `req_001`, `req001`; digits bounded) or it
+ * came from one of the REQ's test files, written as a path (`qa/acceptance/test_req_001.py`, JS runners) or as a
+ * dotted module (`qa.acceptance.test_req_001`, pytest JUnit). Live run: every pytest result was invisible to the
+ * verifier, so all 8 REQs of a passing project were "NOT MET — no test covers it".
+ */
+export function resultMatches(id: string, req: string, files: readonly string[]): boolean {
+  const low = id.toLowerCase().replace(/\\/g, "/");
+  const m = /^([a-z]+)[-_ ]?(\d+)$/i.exec(req);
+  if (m && new RegExp(`(^|[^a-z0-9])${m[1]!.toLowerCase()}[-_ ]?${m[2]}(?!\\d)`).test(low)) return true;
+  if (!m && low.includes(req.toLowerCase())) return true;
+  return files.some((f) => {
+    const path = f.toLowerCase().replace(/\\/g, "/");
+    const stem = path.replace(/\.[^./]+$/, "");
+    return low.includes(path) || low.includes(stem) || low.includes(stem.replace(/\//g, "."));
+  });
+}
+
 export function buildRtm(o: { repo: string; ref: string; reqIds: string[]; run?: RtmTestResult[] }): RtmRow[] {
   const commits = trailerCommits(o.repo, o.ref);
   return o.reqIds.map((req) => {
     const mine = commits.filter((c) => c.reqs.includes(req));
     const testFiles = testFilesNaming(o.repo, o.ref, req);
-    const results = (o.run ?? []).filter(
-      (t) => t.id.includes(req) || testFiles.some((f) => t.id.includes(f) || t.id.includes(f.replace(/\.[^.]+$/, ""))),
-    );
+    const results = (o.run ?? []).filter((t) => resultMatches(t.id, req, testFiles));
     const status: RtmRow["status"] = !mine.length
       ? "unimplemented"
       : !results.length

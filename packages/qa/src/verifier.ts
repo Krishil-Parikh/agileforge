@@ -3,7 +3,7 @@
 // actually covers the acceptance criteria, and mark MET / NOT MET. "The verifier never accepts 'the developer said
 // it's done'": every verdict cites a test that ran in this verification. Gaps become backlog items.
 // The model-backed steps (probe author, judge) and the test runner are injected: `qa` stays LLM-free (§6.3).
-import { buildRtm, type RtmRow, type RtmTestResult } from "./rtm.ts";
+import { buildRtm, type RtmRow, type RtmTestResult, resultMatches } from "./rtm.ts";
 
 export interface RequirementSpec {
   id: string;
@@ -126,9 +126,7 @@ export async function verify(o: {
 
 /** Results that name the REQ, or come from one of its test files (probe files included). */
 function matching(run: RtmTestResult[], req: string, files: string[]): RtmTestResult[] {
-  return run.filter(
-    (t) => t.id.includes(req) || files.some((f) => t.id.includes(f) || t.id.includes(f.replace(/\.[^.]+$/, ""))),
-  );
+  return run.filter((t) => resultMatches(t.id, req, files));
 }
 
 export function renderReport(r: VerificationReport): string {

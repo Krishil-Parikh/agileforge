@@ -202,6 +202,13 @@ export async function runSingleTask(
       },
     });
     rt.tx(() => rt.repos.agents.update(agentId, { status: "idle" }));
+    if (outcome.state !== "completed" && rt.shuttingDown) {
+      // Daemon restart, not a task failure (live run: T-905 blocked "agent stopped:" and its lease then blocked
+      // T-907). Requeue and free the paths; boot resumes the sprint and the task restarts on a fresh session.
+      rt.tx(() => leases.release(card.id));
+      setStage(rt, card.id, "working_queued", "daemon restart: requeued");
+      return { taskId: card.id, stage: "working_queued", outcome, detail: "requeued (daemon restart)" };
+    }
     if (outcome.state !== "completed") {
       setStage(rt, card.id, "blocked", `agent stopped: ${outcome.text.slice(0, 200)}`);
       return { taskId: card.id, stage: "blocked", outcome, detail: outcome.text };
@@ -268,7 +275,7 @@ export async function runSingleTask(
               .slice(0, 10)
               .map((t) => `${t.id}${t.message ? `: ${t.message}` : ""}`)
               .join("; ") || merge.qa.output.slice(-1500)
-          }${qaRunHint(card.test_command, merge.qa.output, info.path)}`;
+          }${qaRunHint(card.test_command ?? merge.qa.command ?? undefined, merge.qa.output, info.path)}`;
     setStage(rt, card.id, "working", "reopened by QA");
   }
   setStage(rt, card.id, "blocked", feedback);

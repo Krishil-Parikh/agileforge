@@ -10,6 +10,8 @@ export class ProjectRuntime {
   readonly repos: Repos;
   readonly log: EventLog;
   readonly outbox: Outbox;
+  /** Set by the daemon before it stops the workers: interrupted tasks are requeued, not blocked. */
+  shuttingDown = false;
 
   constructor(
     readonly id: string,

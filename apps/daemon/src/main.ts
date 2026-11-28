@@ -215,6 +215,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     stopping = (async () => {
       log("stopping");
       clearInterval(superviseTimer);
+      for (const rt of hub.all()) rt.shuttingDown = true; // interrupted tasks requeue instead of blocking
       await supervisor.stopAll();
       for (const rt of hub.all()) await rt.outbox.drain();
       server.stop(true);

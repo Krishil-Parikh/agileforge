@@ -112,7 +112,8 @@ export function verifyingRunner(deps: VerifyingDeps): PhaseRunner {
                       `against the code as it is (do not change any source).\nWhy a probe is needed: ${why}\n` +
                       `Acceptance criteria:\n${req.acceptance.map((a) => `- ${a}`).join("\n")}\n` +
                       `Existing tests for it: ${existing.join(", ") || "none"}\nRepository files:\n${files.join("\n")}\n\n` +
-                      `Use the project's own test framework. The test name must contain "${req.id}". ` +
+                      `Use the project's own test framework, in-process (e.g. FastAPI's TestClient, supertest): no server ` +
+                      `is running, so never call localhost or start one. The test name must contain "${req.id}". ` +
                       `The path must be under ${PROBE_DIR}/. Return the file path and full content.`,
                   ),
                 },

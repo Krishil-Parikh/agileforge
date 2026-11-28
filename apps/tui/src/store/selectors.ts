@@ -39,6 +39,8 @@ export function describe(ev: AnyEvent): string {
       return `edit ${ev.payload.path} +${ev.payload.added} −${ev.payload.removed}`;
     case "project.phase_changed":
       return `phase ${ev.payload.from} → ${ev.payload.to}`;
+    case "project.waiting":
+      return `⏸ waiting for you: ${ev.payload.reason} (${ev.payload.hint})`;
     case "project.created":
       return `project created (${ev.payload.sourceType})`;
     case "agent.mode_changed":

@@ -110,3 +110,35 @@ register("restart", {
     return 0;
   },
 });
+
+interface TeamSeat {
+  id: string;
+  role: string;
+  displayName: string;
+  lane: string | null;
+  modelProfile: string;
+}
+
+register("team", {
+  usage: "team <project> [approve]",
+  summary: "show the proposed team, or approve it so the run continues",
+  async run({ client, args, out }) {
+    if (!args[0]) return usage(out, "usage: virtualpod team <project> [approve]");
+    if (args[1] === "approve") {
+      const r = await client.post<{ approved: boolean; already?: boolean }>(`/projects/${args[0]}/team`, {
+        action: "approve",
+      });
+      out(r.already ? dim("the team was already approved") : green("team approved · the run continues"));
+      return 0;
+    }
+    const t = await client.get<{ approved: boolean; roster: { seats: TeamSeat[] } }>(`/projects/${args[0]}/team`);
+    out(
+      table(
+        ["seat", "role", "lane", "model"],
+        t.roster.seats.map((x) => [x.displayName, x.role, x.lane ?? "", x.modelProfile]),
+      ),
+    );
+    out(t.approved ? green("approved") : yellow(`not approved yet · run: virtualpod team ${args[0]} approve`));
+    return 0;
+  },
+});

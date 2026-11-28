@@ -115,6 +115,41 @@ export async function probe(info: ServiceInfo, timeoutMs = 1500): Promise<ProbeS
   }
 }
 
+export function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+export type Liveness = "ready" | "busy" | "dead" | "incompatible";
+
+/**
+ * Is the registered daemon there? "busy" = its process is alive but /health did not answer in time: a synchronous
+ * step (the environment scan runs ~16 tool probes in a row) is blocking its event loop. A busy daemon must be waited
+ * for, never replaced: live run, a second daemon started next to a busy one, both drove the same project and raced
+ * on refs/heads/integrated.
+ */
+export async function liveness(info: ServiceInfo, timeoutMs = 1500): Promise<Liveness> {
+  if (!pidAlive(info.pid)) return "dead";
+  try {
+    const r = await fetch(new URL("/health", info.url), {
+      headers: authHeaders(info),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (r.status === 404) return "incompatible";
+    if (!r.ok) return "dead";
+    const body = (await r.json()) as { pid?: number; protocol?: string };
+    if (body.pid !== info.pid) return "dead";
+    return body.protocol === PROTOCOL_VERSION ? "ready" : "incompatible";
+  } catch (e) {
+    const name = (e as Error)?.name;
+    return name === "TimeoutError" || name === "AbortError" ? "busy" : "dead";
+  }
+}
+
 /** A healthy daemon's endpoint, or undefined. Never starts one. */
 export async function discover(file = serviceFile()): Promise<Endpoint | undefined> {
   const info = readService(file);
@@ -129,6 +164,8 @@ export interface EnsureOptions {
   timeoutMs?: number;
   env?: Record<string, string>;
   onStart?: () => void;
+  /** How long to wait for a registered daemon that is alive but busy before giving up (never spawns a second). */
+  busyWaitMs?: number;
 }
 
 /** Discover, or spawn the daemon detached and wait until it answers. */
@@ -136,6 +173,17 @@ export async function ensure(opts: EnsureOptions): Promise<Endpoint> {
   const file = opts.file ?? serviceFile();
   const found = await discover(file);
   if (found) return found;
+  const prev = readService(file);
+  if (prev) {
+    const until = Date.now() + (opts.busyWaitMs ?? 60_000);
+    let state = await liveness(prev);
+    while (state === "busy" && Date.now() < until) state = await liveness(prev, 5000);
+    if (state === "ready") return { url: prev.url, token: prev.token };
+    if (state === "busy")
+      throw new Error(
+        `the background service (pid ${prev.pid}) is running but not answering; try again, or run \`virtualpod daemon restart\``,
+      );
+  }
   opts.onStart?.();
   const [cmd, ...args] = opts.command;
   if (!cmd) throw new Error("missing daemon command");

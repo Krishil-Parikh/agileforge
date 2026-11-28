@@ -18,7 +18,7 @@ import {
   worktreeDir,
 } from "@agileforge/gitops";
 import { LeaseManager } from "@agileforge/scheduler";
-import type { TaskStage } from "@agileforge/store";
+import type { AgentRole, TaskStage } from "@agileforge/store";
 import { assignTask } from "./a2a-ops.ts";
 import type { ProjectRuntime } from "./hub.ts";
 import { requestMerge } from "./integrator.ts";
@@ -60,15 +60,21 @@ export function ensureRepo(rt: ProjectRuntime): string {
   return p.repo_path;
 }
 
-export function ensureDeveloper(rt: ProjectRuntime, agentId = "dev-01", lane: string | null = null): void {
+export function ensureDeveloper(
+  rt: ProjectRuntime,
+  agentId = "dev-01",
+  lane: string | null = null,
+  role: AgentRole = "developer",
+  displayName: string = agentId === "dev-01" ? "Dev" : agentId,
+): void {
   if (rt.repos.agents.get(agentId)) return;
   const paths = agentPaths(rt.id, agentId);
   rt.tx(() => {
     rt.repos.agents.insert({
       id: agentId,
       project_id: rt.id,
-      role: "developer",
-      display_name: agentId === "dev-01" ? "Dev" : agentId,
+      role,
+      display_name: displayName,
       lane,
       skills_json: "[]",
       model_profile: "dev",
@@ -83,7 +89,7 @@ export function ensureDeveloper(rt: ProjectRuntime, agentId = "dev-01", lane: st
       tokens_out: 0,
       cost_usd: 0,
     });
-    rt.emit({ type: "agent.spawned", agentId, payload: { role: "developer", displayName: agentId } });
+    rt.emit({ type: "agent.spawned", agentId, payload: { role, displayName } });
   });
 }
 

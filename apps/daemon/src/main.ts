@@ -6,7 +6,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   codeStamp,
-  probe,
+  liveness,
   readService,
   removeService,
   type ServiceInfo,
@@ -78,7 +78,9 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
   const file = serviceFile(home);
   if (opts.register !== false) {
     const existing = readService(file);
-    if (existing && (await probe(existing)) === "ready") {
+    // "busy" counts as running: a daemon blocked on a slow synchronous step is still the one instance.
+    const state = existing && existing.pid !== process.pid ? await liveness(existing, 5000) : "dead";
+    if (existing && (state === "ready" || state === "busy")) {
       throw new Error(`agileforged is already running (pid ${existing.pid}, ${existing.url})`);
     }
   }

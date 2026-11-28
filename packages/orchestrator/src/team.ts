@@ -144,10 +144,18 @@ export function teamFormingRunner(opts: TeamFormingOptions = {}): PhaseRunner {
       if (signal.aborted) return { detail: "aborted" };
       const proposal = await proposeTeam(rt, opts);
       syncSeats(rt, proposal.roster);
-      if (!proposal.approved)
+      if (!proposal.approved) {
+        rt.emit({
+          type: "project.waiting",
+          payload: {
+            reason: `approve the proposed team (${proposal.roster.seats.length} agents)`,
+            hint: `press T in the app, or run: virtualpod team ${rt.project.name} approve`,
+          },
+        });
         return {
           detail: `roster of ${proposal.roster.seats.length} proposed (score ${proposal.complexity.score}/10) — awaiting SME approval`,
         };
+      }
       return { next: "kickoff", detail: `team of ${proposal.roster.seats.length} approved` };
     },
   };
@@ -157,7 +165,7 @@ export function teamFormingRunner(opts: TeamFormingOptions = {}): PhaseRunner {
 export function syncSeats(rt: ProjectRuntime, roster: Roster): void {
   for (const seat of roster.seats) {
     if (rt.repos.agents.get(seat.id)) continue;
-    ensureDeveloper(rt, seat.id, seat.lane);
+    ensureDeveloper(rt, seat.id, seat.lane, seat.role, seat.displayName);
     rt.tx(() =>
       rt.repos.agents.update(seat.id, {
         role: seat.role,

@@ -9,6 +9,8 @@ export interface EventPayloads {
   "project.resumed": Record<string, never>;
   "project.forked": { fromCheckpointId: string; newTimelineId: string };
   "project.completed": { integratedSha: string };
+  /** The lifecycle is stopped on a decision only the SME can make (live run: nothing said so, the run "did not work"). */
+  "project.waiting": { reason: string; hint: string };
   // agent.*
   "agent.spawned": { role: string; displayName: string; pid?: number };
   "agent.status_changed": { from: string; to: string };

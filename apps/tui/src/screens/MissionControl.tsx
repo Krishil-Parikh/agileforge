@@ -54,6 +54,15 @@ export function MissionControl(props: { app: App }) {
     return true;
   });
 
+  const waiting = () => {
+    const evs = app.state().events;
+    for (let i = evs.length - 1; i >= 0; i--) {
+      const e = evs[i]!;
+      if (e.type === "project.phase_changed") return null;
+      if (e.type === "project.waiting") return e.payload as { reason: string; hint: string };
+    }
+    return null;
+  };
   const done = () => tasks().filter((x) => x.stage === "done").length;
   const blocked = () => tasks().filter((x) => x.stage === "blocked").length;
   const running = () => tasks().filter((x) => ["working", "merging", "qa_testing"].includes(x.stage)).length;
@@ -103,6 +112,17 @@ export function MissionControl(props: { app: App }) {
           )}
         </For>
       </box>
+      <Show when={waiting()}>
+        {(w: () => { reason: string; hint: string }) => (
+          <box border {...borderProps()} borderColor={t().warn} paddingLeft={1} paddingRight={1}>
+            <text>
+              <span style={{ fg: t().warn }}>{"⏸ Waiting for you: "}</span>
+              <span style={{ fg: t().fg }}>{w().reason}</span>
+              <span style={{ fg: t().muted }}>{`  ·  ${w().hint}`}</span>
+            </text>
+          </box>
+        )}
+      </Show>
       <box flexDirection="row" gap={1} flexGrow={1}>
         <Panel theme={t()} title={`Team (${agents().length})`} width={42}>
           <Table

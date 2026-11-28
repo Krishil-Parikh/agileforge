@@ -52,7 +52,11 @@ export function writablePaths(c: Pick<TaskCard, "allowed_paths" | "test_command"
   // (live run: "No module named 'backend'" twice, then blocked — the developer could not write either file).
   if (/\bpytest\b/.test(c.test_command ?? "")) {
     const dirs = new Set(out.map((p) => p.split("/")[0]!).filter((d) => d && !d.includes("*") && !d.includes(".")));
-    for (const p of ["conftest.py", ...[...dirs].flatMap((d) => [`${d}/__init__.py`, `${d}/conftest.py`])])
+    for (const p of [
+      "conftest.py",
+      "pytest.ini",
+      ...[...dirs].flatMap((d) => [`${d}/__init__.py`, `${d}/conftest.py`]),
+    ])
       if (!out.includes(p)) out.push(p);
   }
   return out;

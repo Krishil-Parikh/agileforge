@@ -13,6 +13,7 @@ test("test files named by test_command become writable; nothing else does", () =
     "tests/test_seed.py",
     // pytest support files so the project's own package imports from the root (live run)
     "conftest.py",
+    "pytest.ini",
     "backend/__init__.py",
     "backend/conftest.py",
     "tests/__init__.py",
@@ -36,7 +37,7 @@ test("test files named by test_command become writable; nothing else does", () =
   ])
     expect(
       writablePaths({ allowed_paths: ["a"], test_command: cmd }).filter(
-        (p) => !/(^|\/)(conftest|__init__)\.py$/.test(p),
+        (p) => !/(^|\/)(conftest|__init__)\.py$|^pytest\.ini$/.test(p),
       ),
     ).toEqual(["a"]);
   expect(writablePaths({ allowed_paths: ["a"] })).toEqual(["a"]);

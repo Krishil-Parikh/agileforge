@@ -39,3 +39,11 @@ export * from "./types.ts";
 export { addUsage, costOf, ZERO_USAGE } from "./usage/cost.ts";
 export { estimateTextTokens, estimateTokens } from "./usage/tokens.ts";
 export const PACKAGE_NAME = "@agileforge/llm";
+export {
+  chooseGeminiChain,
+  detectOllama,
+  type GeminiModel,
+  listGeminiModels,
+  llmYaml,
+  writeModelEntries,
+} from "./setup.ts";

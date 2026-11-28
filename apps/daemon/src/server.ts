@@ -29,6 +29,7 @@ import { internalRoutes, type Who } from "./internal.ts";
 import { meetingRoutes } from "./meetings.ts";
 import { memoryRoutes } from "./memory.ts";
 import { oversightRoutes } from "./oversight-api.ts";
+import { setupRoutes } from "./setup-api.ts";
 import { taskControlRoutes } from "./task-control.ts";
 import { teamRoutes } from "./team-api.ts";
 import { tracesRoutes } from "./traces-api.ts";
@@ -193,6 +194,7 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
   });
   teamRoutes(r, { getRt: (id) => ctx.hub.get(id), nudge: (rt) => void ctx.driver.advance(rt).catch(() => undefined) });
   tracesRoutes(r, { hub: ctx.hub });
+  setupRoutes(r);
   documentsRoutes(r, {
     getRt: (id) => ctx.hub.get(id),
     approval: (rt, kind, title, payload) =>

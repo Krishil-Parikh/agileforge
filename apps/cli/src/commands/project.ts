@@ -74,7 +74,7 @@ register("new", {
     const problem = problemFile ? readFileSync(problemFile, "utf8") : problemArg;
     if (!name || !problem) {
       out(
-        'usage: agileforge new --name <n> --problem "<text>" | --problem-file <f.md> [--doc <f>]… [--dataset <f>]… [--dir <path> [--in-place] | --github <url>] [--start]',
+        'usage: virtualpod new --name <n> --problem "<text>" | --problem-file <f.md> [--doc <f>]… [--dataset <f>]… [--dir <path> [--in-place] | --github <url>] [--start]',
       );
       return 2;
     }

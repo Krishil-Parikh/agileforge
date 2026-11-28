@@ -5,6 +5,7 @@ export { type HandlerOptions, Later, Outbox, type OutboxKind } from "./outbox.ts
 export {
   agileforgeHomeDir,
   authHeaders,
+  codeStamp,
   discover,
   type Endpoint,
   type EnsureOptions,

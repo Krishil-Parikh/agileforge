@@ -8,6 +8,7 @@ import "./commands/memory.ts";
 import "./commands/logs.ts";
 import { registerCatalog } from "./commands/catalog.ts";
 import { doctor } from "./commands/doctor.ts";
+import { needsSetup, runSetup } from "./commands/setup.ts";
 import { connect, daemonCommand } from "./connect.ts";
 import { COMMANDS, type CommandContext } from "./registry.ts";
 
@@ -16,16 +17,20 @@ registerCatalog();
 
 import { dim, green, red } from "./table.ts";
 
-const HELP = `agileforge — an autonomous Agile software team
+const HELP = `virtualpod — an autonomous Agile software team in your terminal
 
-usage:
-  agileforge                       open the TUI (starts the daemon if needed)
-  agileforge doctor [--json] [--fresh]   environment report
-  agileforge daemon start|stop|status|restart
+start here:
+  virtualpod                       open the app (first run walks you through setup)
+  virtualpod setup                 connect a model: Gemini key and/or local Ollama (re-run any time)
+  virtualpod doctor                check this machine
+  virtualpod logs [--full]         every LLM, tool and memory call, with full input and output
+
+more:
+  virtualpod daemon start|stop|status|restart
 ${Object.values(COMMANDS)
-  .map((c) => `  agileforge ${c.usage.padEnd(30)} ${c.summary}`)
+  .map((c) => `  virtualpod ${c.usage.padEnd(30)} ${c.summary}`)
   .join("\n")}
-  agileforge help
+  virtualpod help
 `;
 
 async function daemonCmd(sub: string | undefined): Promise<number> {
@@ -58,7 +63,7 @@ async function daemonCmd(sub: string | undefined): Promise<number> {
       return await p.exited;
     }
     default:
-      console.error("usage: agileforge daemon start|stop|status|restart|run");
+      console.error("usage: virtualpod daemon start|stop|status|restart|run");
       return 2;
   }
 }
@@ -69,6 +74,11 @@ export async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
   // Bare `agileforge` (or only display flags: --theme light --ascii --reduced-motion --no-color) opens the TUI.
   if (!cmd || DISPLAY_FLAGS.test(cmd)) {
+    // First run: no Gemini key and no Ollama yet → guided setup before the app opens.
+    if (process.stdin.isTTY && (await needsSetup(await connect({ quiet: true })))) {
+      console.log("Welcome to virtualpod. One quick step first: connect a model.\n");
+      if ((await runSetup(() => connect({ quiet: true }), [])) !== 0) return 1;
+    }
     const { runTui } = await import("@agileforge/tui");
     await runTui({ connect: () => connect({ quiet: true }), argv });
     return 0;
@@ -78,6 +88,7 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (cmd === "daemon") return daemonCmd(rest[0]);
+  if (cmd === "setup") return runSetup(() => connect(), rest);
   if (cmd === "doctor") return doctor(await connect(), rest);
   const entry = COMMANDS[cmd];
   if (!entry) {

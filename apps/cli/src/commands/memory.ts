@@ -12,7 +12,7 @@ register("start", {
   usage: "start <project> [--wait]",
   summary: "begin the lifecycle: preflight → ingestion → …",
   async run({ client, args, out }) {
-    if (!args[0]) return usage(out, "usage: agileforge start <project> [--wait]");
+    if (!args[0]) return usage(out, "usage: virtualpod start <project> [--wait]");
     const r = await client.post<{ phase: string }>(`/projects/${args[0]}/start`, { wait: args.includes("--wait") });
     out(`${green("started")} · phase ${r.phase}`);
     return 0;

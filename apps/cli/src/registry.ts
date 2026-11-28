@@ -22,7 +22,7 @@ export const COMMANDS: Record<string, CliCommand> = {
     async run({ client, out }) {
       const ps = await client.get<ProjectSummary[]>("/projects");
       if (!ps.length) {
-        out(dim("No projects yet — run `agileforge new`."));
+        out(dim("No projects yet — run `virtualpod new`."));
         return 0;
       }
       out(

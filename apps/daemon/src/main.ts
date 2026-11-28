@@ -4,7 +4,15 @@
 // write registration after the server listens, remove it on shutdown only if it is still ours.
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { probe, readService, removeService, type ServiceInfo, serviceFile, writeService } from "@agileforge/events";
+import {
+  codeStamp,
+  probe,
+  readService,
+  removeService,
+  type ServiceInfo,
+  serviceFile,
+  writeService,
+} from "@agileforge/events";
 import type { DirectLLM } from "@agileforge/llm";
 import {
   docsDraftRunner,
@@ -193,6 +201,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
     pid: process.pid,
     token: ctx.token,
     startedAt: ctx.startedAt,
+    codeStamp: codeStamp(),
   };
   urlRef.url = info.url;
   // Crash recovery (TA §24.4) before anything resumes.

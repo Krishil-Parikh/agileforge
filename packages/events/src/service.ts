@@ -4,7 +4,7 @@
 // basic auth → bearer token, XDG path → ~/.agileforge, version gate kept, PTY handoff and contender pool removed
 // (one daemon spawn attempt with polling is enough for a single-user local tool).
 import { spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -15,6 +15,46 @@ export interface ServiceInfo {
   pid: number;
   token: string;
   startedAt: number;
+  /** codeStamp() when the daemon started: newer source on disk means it runs stale code. */
+  codeStamp?: number;
+}
+
+const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
+const SOURCE = /\.(ts|tsx|md|ya?ml|json)$/;
+
+/**
+ * Newest modification time of the code a daemon runs (apps and packages sources, agent profiles, prompts). After an
+ * update the CLI compares it with the running daemon's and restarts a stale one, so nobody debugs old code.
+ */
+export function codeStamp(root = REPO_ROOT): number {
+  let newest = 0;
+  const walk = (dir: string, depth: number) => {
+    let entries: import("node:fs").Dirent[];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (e.name === "node_modules" || e.name.startsWith(".")) continue;
+      const p = join(dir, e.name);
+      if (e.isDirectory()) {
+        if (depth < 8) walk(p, depth + 1);
+      } else if (SOURCE.test(e.name)) newest = Math.max(newest, statSync(p).mtimeMs);
+    }
+  };
+  for (const top of ["apps", "packages"])
+    for (const d of (() => {
+      try {
+        return readdirSync(join(root, top));
+      } catch {
+        return [];
+      }
+    })())
+      walk(join(root, top, d, "src"), 0);
+  walk(join(root, "profiles"), 0);
+  walk(join(root, "prompts"), 0);
+  return Math.floor(newest);
 }
 
 export interface Endpoint {

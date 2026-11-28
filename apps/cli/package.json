@@ -12,6 +12,7 @@
     "@agileforge/tui": "workspace:*"
   },
   "bin": {
+    "virtualpod": "./src/main.ts",
     "agileforge": "./src/main.ts"
   }
 }

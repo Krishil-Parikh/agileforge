@@ -15,6 +15,7 @@
       "name": "@agileforge/cli",
       "version": "0.0.0",
       "bin": {
+        "virtualpod": "./src/main.ts",
         "agileforge": "./src/main.ts",
       },
       "dependencies": {

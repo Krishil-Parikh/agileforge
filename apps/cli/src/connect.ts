@@ -27,5 +27,5 @@ export async function connect(opts: { start?: boolean; quiet?: boolean } = {}): 
       },
     });
   }
-  return new DaemonClient(ep);
+  return new DaemonClient(ep, () => discover());
 }

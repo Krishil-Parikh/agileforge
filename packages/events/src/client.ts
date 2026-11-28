@@ -16,7 +16,14 @@ export class DaemonError extends Error {
 }
 
 export class DaemonClient {
-  constructor(readonly endpoint: Endpoint) {}
+  /**
+   * The daemon may be restarted (code update, setup) on a new port with a new token; a long-lived client re-reads
+   * service.json instead of retrying a dead address forever (live run: `tail` went silent after a restart).
+   */
+  constructor(
+    public endpoint: Endpoint,
+    private readonly rediscover: () => Promise<Endpoint | undefined> = async () => undefined,
+  ) {}
 
   private async req<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
     const r = await fetch(new URL(path, this.endpoint.url), {
@@ -85,6 +92,11 @@ export class DaemonClient {
       }
       opts.onState?.("offline");
       await new Promise((res) => setTimeout(res, delay));
+      const fresh = await this.rediscover().catch(() => undefined);
+      if (fresh && (fresh.url !== this.endpoint.url || fresh.token !== this.endpoint.token)) {
+        this.endpoint = fresh;
+        delay = 250;
+      }
       delay = Math.min(10_000, delay * 2);
     }
   }

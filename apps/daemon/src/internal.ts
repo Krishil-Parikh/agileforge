@@ -76,7 +76,12 @@ export function internalRoutes(
     if (sandbox?.degraded) {
       // No OS sandbox: record the degraded mode (shown red) and offer the fix as an approval (TA §21.2, §22.1).
       addDegradedMode(rt, "no_sandbox", sandbox.skipped.map((s) => `${s.kind}: ${s.reason}`).join("; "));
-      if (sandbox.skipped.some((s) => s.kind === "srt" && s.needsInstall)) {
+      // An SME "skip" is remembered: dedupeKey only covers pending cards, so the card used to come back on every
+      // worker registration (live run: once per daemon restart).
+      const skippedBefore = rt.repos.approvals
+        .where({ project_id: rt.id, kind: "env_install", status: "skipped" })
+        .some((a) => (JSON.parse(a.payload_json) as { dedupeKey?: string }).dedupeKey === "env:srt-windows");
+      if (!skippedBefore && sandbox.skipped.some((s) => s.kind === "srt" && s.needsInstall)) {
         requestApproval(rt, {
           kind: "env_install",
           title: "Set up the Windows sandbox (srt-win)?",

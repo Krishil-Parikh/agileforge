@@ -67,3 +67,9 @@ test("required sections out of order are moved into place; extras travel with th
   expect(fixed).toContain("## not a heading");
   expect(reorderSections("DESIGN", "# D\n## Flows\nx")).toBe("# D\n## Flows\nx"); // missing sections: untouched
 });
+
+test("a diagram type written on the fence line moves to its own line", () => {
+  expect(unwrapDoc("# D\n## Flows\n   ```mermaid flowchart TD\n   A --> B\n   ```")).toBe(
+    "# D\n## Flows\n   ```mermaid\n   flowchart TD\n   A --> B\n   ```",
+  );
+});

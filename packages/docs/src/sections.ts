@@ -34,6 +34,8 @@ export function unwrapDoc(md: string): string {
     // Balanced inner fences: `close` is the outer fence. Otherwise the outer fence was never closed.
     s = (close > open && fences % 2 === 0 ? inner : lines.slice(open + 1)).join("\n").trim();
   }
+  // "```mermaid flowchart TD" on one line (live run): the diagram type belongs on the next line.
+  s = s.replace(/^(\s*)```mermaid[ \t]+(\S.*)$/gm, "$1```mermaid\n$1$2");
   s = liftHeadings(s);
   const h1 = s.search(/^# /m);
   if (h1 > 0 && h1 < 400) s = s.slice(h1);

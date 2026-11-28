@@ -105,7 +105,7 @@ register("restart", {
       confirm: yes,
     });
     out(
-      `${green("forked")} → timeline ${r.timelineId} at phase ${r.phase} (paused; run \`agileforge resume ${project}\`)`,
+      `${green("forked")} → timeline ${r.timelineId} at phase ${r.phase} (paused; run \`virtualpod resume ${project}\`)`,
     );
     return 0;
   },

@@ -57,7 +57,7 @@ export function registerCatalog(): void {
           : specs[0];
         if (!spec) {
           out(
-            `usage: virtualpod ${specs.map((s) => `${s.name}${s.args ? ` ${s.args}` : ""}`).join("\n       agileforge ")}`,
+            `usage: virtualpod ${specs.map((s) => `${s.name}${s.args ? ` ${s.args}` : ""}`).join("\n       virtualpod ")}`,
           );
           return 2;
         }

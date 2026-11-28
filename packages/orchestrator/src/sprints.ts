@@ -83,9 +83,12 @@ export function sprintPlanningRunner(deps: SprintDeps): PhaseRunner {
           ?.m ?? 0) + 1;
 
       const plan = readProjectInput<SprintPlan | null>(rt, "sprint_plan", null);
+      // The NEWEST card for this sprint decides: after a rejected/skipped plan is re-proposed, the old card must not
+      // keep answering (live run: approving the re-proposed Sprint 4 found the old skipped card first and re-planned).
       const approval = rt.repos.approvals
         .where({ project_id: rt.id, kind: "sprint_plan" })
-        .find((a) => (JSON.parse(a.payload_json) as { plan?: { sprint: number } }).plan?.sprint === number);
+        .filter((a) => (JSON.parse(a.payload_json) as { plan?: { sprint: number } }).plan?.sprint === number)
+        .sort((a, b) => b.created_at - a.created_at || (b.id > a.id ? 1 : -1))[0];
 
       if (!plan) {
         // Backlog once, plan from capacity + velocity; then raise the approval card (DESIGN screen 11 edit keys in P9-15).

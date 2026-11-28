@@ -234,3 +234,21 @@ test("seatFor: lane match first, never a busy developer, null when all are busy 
   expect(seatFor(proposal, "backend", new Set(["dev-be-01"]))).toBe("dev-fe-01"); // free seat, other lane
   expect(seatFor(proposal, "backend", new Set(["dev-be-01", "dev-fe-01"]))).toBeNull();
 });
+
+test("a re-proposed plan is decided by its newest card, not an older skipped one (live run: re-plan loop)", async () => {
+  const rt = setup();
+  const run = sprintPlanningRunner({ llm: llm(), host });
+  await run.run({ rt, signal: sig() });
+  const first = rt.repos.approvals.where({ project_id: rt.id, kind: "sprint_plan" })[0]!;
+  resolveApproval(rt, first.id, { status: "skipped", response: {} });
+  await run.run({ rt, signal: sig() }); // skipped → plan cleared
+  await run.run({ rt, signal: sig() }); // → sprint 1 re-proposed
+  const cards = rt.repos.approvals.where({ project_id: rt.id, kind: "sprint_plan" });
+  expect(cards.length).toBe(2);
+  const second = cards.find((c) => c.id !== first.id)!;
+  expect(second.status).toBe("pending");
+  resolveApproval(rt, second.id, { status: "approved", response: {} });
+  const done = await run.run({ rt, signal: sig() });
+  expect(done.next).toBe("sprint_active");
+  expect(rt.repos.approvals.where({ project_id: rt.id, kind: "sprint_plan" }).length).toBe(2); // no third card
+}, 60_000);

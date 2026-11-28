@@ -56,3 +56,11 @@ test("QA feedback names the exact gate command and spots the project's own packa
   const dep = qaRunHint("pytest", "E   ModuleNotFoundError: No module named 'fastapi'", wt);
   expect(dep).not.toContain("own package");
 });
+
+test("the drift detector judges against the same writable paths the worker enforces", async () => {
+  const { taskPaths } = await import("../src/supervisor.ts");
+  const spec =
+    "id: T-001\ntitle: seed import\nallowed_paths:\n  - backend/seed.py\ntest_command: pytest tests/test_seed.py\n";
+  expect(taskPaths(spec)).toEqual(expect.arrayContaining(["backend/seed.py", "tests/test_seed.py", "conftest.py"]));
+  expect(taskPaths("allowed_paths: [a/**, b.ts]")).toEqual(["a/**", "b.ts"]); // not a card: regex fallback
+});

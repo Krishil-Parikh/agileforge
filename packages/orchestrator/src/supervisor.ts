@@ -14,6 +14,7 @@
 import { globCovers } from "@agileforge/shared";
 import { requestApproval } from "./approvals.ts";
 import type { ProjectRuntime } from "./hub.ts";
+import { parseTaskCard, writablePaths } from "./task-card.ts";
 import { readProjectInput, writeProjectInput } from "./team.ts";
 
 export interface SupervisorActions {
@@ -294,7 +295,12 @@ const f = (detector: Finding["detector"], e: EventRow, action: string, message: 
 });
 const mins = (ms: number) => `${Math.round(ms / 60_000)} min`;
 
-function taskPaths(spec: string | undefined): string[] {
+/** What the task may write — the same writablePaths the worker enforces (live run: test files and conftest.py the
+ * task was allowed to write were flagged as drift). Regex fallback for specs that do not parse as a card. */
+export function taskPaths(spec: string | undefined): string[] {
+  try {
+    return writablePaths(parseTaskCard(spec ?? ""));
+  } catch {}
   const m =
     /allowed_paths:\s*\n((?:\s*-\s*.+\n?)+)/.exec(spec ?? "") ?? /allowed_paths:\s*\[([^\]]*)\]/.exec(spec ?? "");
   if (!m) return [];

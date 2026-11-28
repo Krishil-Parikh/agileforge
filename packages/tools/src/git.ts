@@ -82,7 +82,22 @@ export const gitCommitTool = defineTool({
         .filter(Boolean);
       for (const f of staged) if (ctx.checkWrite(resolve(ctx.root, f))) outside.push(f);
       // Chunked: a stray venv/ or node_modules/ is thousands of paths, past Windows' ~32 KB command line.
-      for (let i = 0; i < outside.length; i += 200) git(ctx, ["reset", "-q", "--", ...outside.slice(i, i + 200)]);
+      for (let i = 0; i < outside.length; i += 200) {
+        let failed: string;
+        try {
+          const r = git(ctx, ["reset", "-q", "--", ...outside.slice(i, i + 200)]);
+          failed = r.code ? r.err || r.out || `exit ${r.code}` : "";
+        } catch (e) {
+          failed = e instanceof Error ? e.message : String(e);
+        }
+        // Never fall through to a commit with out-of-scope files still staged (live run: 1283 venv/ files merged).
+        if (failed) {
+          git(ctx, ["reset", "-q"]);
+          throw new ToolError(
+            `could not unstage files outside this task's paths (${failed.trim()}); nothing committed`,
+          );
+        }
+      }
     }
     const leftOut = () =>
       `${outside.slice(0, 20).join(", ")}${outside.length > 20 ? `, … (${outside.length - 20} more)` : ""}`;

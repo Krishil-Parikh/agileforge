@@ -104,6 +104,10 @@ export function writeSkeleton(repo: string): void {
     "*.pyc",
     ".pytest_cache/",
     "node_modules/",
+    // Local virtualenvs a developer creates to run the gate (live run: venv/ made git_commit overflow the
+    // Windows command line). Project files never live there.
+    "venv/",
+    ".venv/",
   ]) {
     if (text.split(/\r?\n/).includes(line)) continue;
     const add = `${text.endsWith("\n") || !text ? "" : "\n"}${line}\n`;

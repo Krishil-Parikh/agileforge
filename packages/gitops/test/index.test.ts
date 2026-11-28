@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -87,4 +87,18 @@ test("commitPathsOnto commits vault files onto integrated without touching HEAD 
   expect(git(repo, ["ls-tree", "-r", "--name-only", "integrated"])).not.toContain("unrelated.txt");
   expect(revParse(repo, "HEAD")).toBe(head);
   expect(commitPathsOnto(repo, "integrated", [".team-memory"], "again").changed).toBe(false);
+});
+
+test("local virtualenvs never show up as changes (live run: venv/ overflowed git_commit)", () => {
+  const target = join(mkdtempSync(join(tmpdir(), "af-venv-")), "repo");
+  normaliseRepo({ type: "greenfield" } as never, target);
+  for (const d of ["venv", ".venv"]) {
+    mkdirSync(join(target, d, "Lib"), { recursive: true });
+    writeFileSync(join(target, d, "Lib", "site.py"), "x");
+  }
+  const status = Bun.spawnSync(["git", "status", "--porcelain", "--untracked-files=all"], { cwd: target })
+    .stdout.toString()
+    .split("\n")
+    .filter((l) => /venv/.test(l));
+  expect(status).toEqual([]);
 });

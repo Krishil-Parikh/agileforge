@@ -23,7 +23,7 @@ register("ingest-report", {
   usage: "ingest-report <project>",
   summary: "show the last ingestion report",
   async run({ client, args, out }) {
-    if (!args[0]) return usage(out, "usage: agileforge ingest-report <project>");
+    if (!args[0]) return usage(out, "usage: virtualpod ingest-report <project>");
     const { report: r } = await client.get<{
       report: null | {
         stack: { tags: string[] };
@@ -53,7 +53,7 @@ register("memory", {
   summary: "search project memory",
   async run({ client, args, out }) {
     const [p, ...q] = args;
-    if (!p || !q.length) return usage(out, "usage: agileforge memory <project> <query…>");
+    if (!p || !q.length) return usage(out, "usage: virtualpod memory <project> <query…>");
     const r = await client.get<{ mode: string; hits: Array<{ path: string; heading: string; text: string }> }>(
       `/projects/${p}/memory/search?q=${encodeURIComponent(q.join(" "))}`,
     );
@@ -68,7 +68,7 @@ register("graph", {
   summary: "code-graph neighbours of a symbol, or the path to another",
   async run({ client, args, out }) {
     const [p, sym] = args;
-    if (!p || !sym) return usage(out, "usage: agileforge graph <project> <symbol> [--to <symbol>]");
+    if (!p || !sym) return usage(out, "usage: virtualpod graph <project> <symbol> [--to <symbol>]");
     const to = args[args.indexOf("--to") + 1];
     if (args.includes("--to") && to) {
       const r = await client.get<{ path: Array<{ node: { label: string }; relation: string | null }> | null }>(

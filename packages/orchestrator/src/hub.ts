@@ -70,16 +70,34 @@ export class ProjectHub {
     return readdirSync(dir).filter((d) => existsSync(join(dir, d, "control.sqlite")));
   }
 
-  get(id: string): ProjectRuntime {
+  get(idOrName: string): ProjectRuntime {
+    const id = this.resolveId(idOrName);
     const hit = this.open.get(id);
     if (hit) return hit;
     const paths = projectPaths(id, this.home);
-    if (!existsSync(paths.control)) throw new NotFoundError("project", id);
+    if (!existsSync(paths.control)) throw new NotFoundError("project", idOrName);
     return this.attach(id, paths);
   }
 
-  has(id: string): boolean {
+  has(idOrName: string): boolean {
+    const id = this.resolveId(idOrName);
     return this.open.has(id) || existsSync(projectPaths(id, this.home).control);
+  }
+
+  /**
+   * A project id, or a project's name (`virtualpod resume bt-live`): every route and command accepts either. An id
+   * always wins; a name must be unique, otherwise it is left as is (and then not found).
+   */
+  resolveId(idOrName: string): string {
+    if (this.open.has(idOrName) || existsSync(projectPaths(idOrName, this.home).control)) return idOrName;
+    const matches = this.ids().filter((id) => {
+      try {
+        return this.get(id).project.name === idOrName;
+      } catch {
+        return false;
+      }
+    });
+    return matches.length === 1 ? matches[0]! : idOrName;
   }
 
   all(): ProjectRuntime[] {

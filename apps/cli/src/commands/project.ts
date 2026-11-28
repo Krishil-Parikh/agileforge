@@ -155,7 +155,7 @@ register("task", {
     const [sub, file] = args;
     const project = flag(args, "project");
     if (sub !== "run" || !file || !project) {
-      out("usage: agileforge task run <card.yaml> --project <id> [--agent <id>]");
+      out("usage: virtualpod task run <card.yaml> --project <id> [--agent <id>]");
       return 2;
     }
     const agent = flag(args, "agent");
@@ -194,7 +194,7 @@ register("tail", {
   async run({ client, args, out }) {
     const want = args[0];
     if (!want) {
-      out("usage: agileforge tail <project> [--plain] [--after <seq>]");
+      out("usage: virtualpod tail <project> [--plain] [--after <seq>]");
       return 2;
     }
     // Accept a project name as well as its id.

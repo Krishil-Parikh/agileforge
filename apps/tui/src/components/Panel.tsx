@@ -14,6 +14,8 @@ export function Panel(props: {
   width?: number | `${number}%`;
   height?: number | `${number}%`;
   flexGrow?: number;
+  /** Flex basis: 0 makes siblings with the same flexGrow share the width evenly, whatever their content. */
+  basis?: number;
   bottomTitle?: string;
 }) {
   return (
@@ -30,6 +32,7 @@ export function Panel(props: {
       {...(props.width !== undefined ? { width: props.width } : {})}
       {...(props.height !== undefined ? { height: props.height } : {})}
       flexGrow={props.flexGrow ?? 0}
+      {...(props.basis !== undefined ? { flexBasis: props.basis } : {})}
       flexShrink={1}
       minWidth={0}
       minHeight={0}

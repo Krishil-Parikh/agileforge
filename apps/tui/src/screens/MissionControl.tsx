@@ -1,13 +1,15 @@
 // Screen 08 Mission control (design §6.8, plan P9-14): project tiles, the team table, the sprint DAG and an
 // inspector for the selected task. Home after docs approval; reads only the store snapshot + events.
 import type { TaskView } from "@agileforge/events";
+import { useTerminalDimensions } from "@opentui/solid";
 import { createSignal, For, Show } from "solid-js";
 import type { App } from "../app.ts";
 import { contractEdges, type DagNode, dagLines, type LaneNode, laneLines } from "../components/DagView.ts";
 import { Badge, EmptyState, KeyHints, Panel, Table } from "../components/Panel.tsx";
 import { registerScreenKeys } from "../screen-keys.ts";
 import { agentColor } from "../theme/agent-colors.ts";
-import { formatTokens, formatUsd } from "../util/format.ts";
+import { borderProps } from "../theme/display.ts";
+import { formatTokens, formatUsd, phaseLabel } from "../util/format.ts";
 
 const tile = (label: string, value: string, tone: "ok" | "warn" | "info" | "danger" | "muted" = "muted") => ({
   label,
@@ -19,6 +21,9 @@ export function MissionControl(props: { app: App }) {
   const app = props.app;
   const t = () => app.theme();
   const [sel, setSel] = createSignal(0);
+  const dims = useTerminalDimensions();
+  // The DAG gets what is left beside nav (22), team (42) and inspector (32) panels and their borders.
+  const dagWidth = () => Math.max(30, dims().width - 22 - 42 - 32 - 10);
   const tasks = () => app.state().snapshot?.tasks ?? [];
   const agents = () => app.state().snapshot?.agents ?? [];
   const proj = () => app.state().snapshot?.project;
@@ -54,49 +59,61 @@ export function MissionControl(props: { app: App }) {
   const running = () => tasks().filter((x) => ["working", "merging", "qa_testing"].includes(x.stage)).length;
   const spent = () => agents().reduce((a, x) => a + (x.costUsd ?? 0), 0);
   const tiles = () => [
-    tile("phase", proj()?.phase ?? "-", "info"),
-    tile("badge", proj()?.badge ?? "-", proj()?.needsRecovery ? "danger" : "muted"),
+    tile("phase", phaseLabel(proj()?.phase), "info"),
     tile("tasks", `${done()}/${tasks().length} done`, done() === tasks().length && tasks().length ? "ok" : "muted"),
     tile("running", String(running()), running() ? "info" : "muted"),
     tile("blocked", String(blocked()), blocked() ? "warn" : "muted"),
-    tile("cost", `${formatUsd(spent())} / ${proj()?.budgetUsd ?? "?"}`, "muted"),
+    tile("cost", `${formatUsd(spent())} of ${formatUsd(proj()?.budgetUsd ?? 0)}`, "muted"),
     tile("approvals", String(proj()?.pendingApprovals ?? 0), proj()?.pendingApprovals ? "warn" : "muted"),
   ];
 
   return (
     <box flexDirection="column" flexGrow={1} gap={1}>
-      <box flexDirection="row" gap={1}>
+      {/* One status strip instead of seven tiny boxes: reads at any width, never wraps a value. */}
+      <box
+        flexDirection="row"
+        border
+        {...borderProps()}
+        borderColor={t().border}
+        paddingLeft={1}
+        paddingRight={1}
+        gap={3}
+      >
         <For each={tiles()}>
           {(x) => (
-            <Panel theme={t()} title={x.label} width={Math.max(12, x.label.length + 4)}>
-              <text
-                fg={
-                  x.tone === "warn"
-                    ? t().warn
-                    : x.tone === "danger"
-                      ? t().danger
-                      : x.tone === "info"
-                        ? t().accent
-                        : t().fg
-                }
+            <text flexShrink={0}>
+              <span style={{ fg: t().muted }}>{`${x.label} `}</span>
+              <span
+                style={{
+                  fg:
+                    x.tone === "warn"
+                      ? t().warn
+                      : x.tone === "danger"
+                        ? t().danger
+                        : x.tone === "info"
+                          ? t().accent
+                          : x.tone === "ok"
+                            ? t().ok
+                            : t().fg,
+                }}
               >
                 {x.value}
-              </text>
-            </Panel>
+              </span>
+            </text>
           )}
         </For>
       </box>
       <box flexDirection="row" gap={1} flexGrow={1}>
-        <Panel theme={t()} title={`Team (${agents().length})`} width={46}>
+        <Panel theme={t()} title={`Team (${agents().length})`} width={42}>
           <Table
             theme={t()}
             rows={agents()}
             empty="No agents yet."
             columns={[
-              { title: "agent", width: 14, get: (a) => a.id, color: (a) => agentColor(a.role, a.lane) },
-              { title: "role", width: 12, get: (a) => a.role },
-              { title: "tokens", width: 8, get: (a) => formatTokens(a.tokensIn + a.tokensOut) },
-              { title: "$", width: 7, get: (a) => formatUsd(a.costUsd ?? 0) },
+              { title: "agent", width: 13, get: (a) => a.id, color: (a) => agentColor(a.role, a.lane) },
+              { title: "role", width: 10, get: (a) => a.role },
+              { title: "tokens", width: 6, get: (a) => formatTokens(a.tokensIn + a.tokensOut) },
+              { title: "cost", width: 6, get: (a) => formatUsd(a.costUsd ?? 0) },
             ]}
           />
           <KeyHints
@@ -104,19 +121,18 @@ export function MissionControl(props: { app: App }) {
             hints={[
               ["j/k", "task"],
               ["4", "board"],
-              ["2", "agents"],
               ["a", "approvals"],
             ]}
           />
         </Panel>
-        <Panel theme={t()} title="Sprint DAG" flexGrow={1}>
+        <Panel theme={t()} title="Sprint DAG" flexGrow={1} basis={0}>
           <Show
             when={tasks().length}
             fallback={
               <EmptyState theme={t()} message="No sprint yet — plan starts after docs approval." hint="5 Documents" />
             }
           >
-            <For each={parallel() ? laneLines(laneNodes(), 96) : dagLines(dagNodes(), 96)}>
+            <For each={parallel() ? laneLines(laneNodes(), dagWidth()) : dagLines(dagNodes(), dagWidth())}>
               {(line) => <text fg={line.startsWith("──") ? t().accent : t().fg}>{line}</text>}
             </For>
             <Show when={edges().length}>
@@ -124,12 +140,10 @@ export function MissionControl(props: { app: App }) {
                 {(line) => <text fg={line.includes(" broken") ? t().danger : t().info}>{line}</text>}
               </For>
             </Show>
-            <text fg={t().muted}>
-              {"✓ done   ▶ working   ⇉ merging   ⚗ qa   ○ queued   ✗ blocked   ⊘ canceled   ↖ cross-lane dep"}
-            </text>
+            <text fg={t().muted}>{"✓ done  ▶ working  ⇉ merging  ⚗ qa  ○ queued  ✗ blocked  ⊘ canceled"}</text>
           </Show>
         </Panel>
-        <Panel theme={t()} title="Inspector" width={38}>
+        <Panel theme={t()} title="Inspector" width={32}>
           <Show when={selected()} fallback={<text fg={t().muted}>Select a task (j/k).</text>}>
             {(task: () => TaskView) => (
               <box flexDirection="column" gap={1}>

@@ -1,6 +1,29 @@
 // Units used everywhere (design §4.4): `$0.00`, `12k` tokens, `4m 12s`.
 export { formatDuration, formatTokens, formatUsd, shortSha } from "@agileforge/shared";
 
+const PHASE_LABELS: Record<string, string> = {
+  initializing: "Setting up",
+  preflight: "Checking machine",
+  ingesting: "Reading inputs",
+  team_forming: "Forming the team",
+  kickoff: "Kickoff",
+  docs_draft: "Writing docs",
+  sme_review: "Your review",
+  sprint_planning: "Sprint planning",
+  sprint_active: "Sprint running",
+  sprint_review: "Sprint review",
+  retro: "Retro",
+  verifying: "Verifying",
+  completed: "Completed",
+  failed: "Failed",
+};
+
+/** `sprint_active` → "Sprint running": lifecycle phases as people say them. */
+export function phaseLabel(phase: string | undefined | null): string {
+  if (!phase) return "—";
+  return PHASE_LABELS[phase] ?? phase.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
+
 export function clock(ts: number): string {
   const d = new Date(ts);
   return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");

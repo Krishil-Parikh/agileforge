@@ -5,7 +5,7 @@ import { createSignal, For, onMount, Show } from "solid-js";
 import type { App } from "../app.ts";
 import { Badge, KeyHints, Panel, Table } from "../components/Panel.tsx";
 import { registerScreenKeys } from "../screen-keys.ts";
-import { ago, formatUsd } from "../util/format.ts";
+import { ago, formatUsd, phaseLabel } from "../util/format.ts";
 
 export function Launcher(props: { app: App }) {
   const app = props.app;
@@ -46,11 +46,11 @@ export function Launcher(props: { app: App }) {
   return (
     <box flexDirection="column" flexGrow={1} padding={1} gap={1}>
       <text attributes={TextAttributes.BOLD} fg={t().accent}>
-        ◆ AgileForge
+        ◆ virtualpod
       </text>
       <text
         fg={t().muted}
-      >{`daemon ${app.online() ? "● connected" : "○ unreachable — start it with `agileforge daemon start` (log: ~/.agileforge/logs/daemon.log)"} · ${app.api.endpoint.url}`}</text>
+      >{`daemon ${app.online() ? "● connected" : "○ unreachable — start it with `virtualpod daemon start` (log: ~/.agileforge/logs/daemon.log)"} · ${app.api.endpoint.url}`}</text>
       <Show when={recovery().length > 0}>
         <Panel theme={t()} title="Attention">
           <For each={recovery()}>
@@ -82,7 +82,7 @@ export function Launcher(props: { app: App }) {
                 Create your first project
               </text>
               <text fg={t().muted}>
-                Give AgileForge a problem statement, and optionally code, documents and datasets.
+                Give virtualpod a problem statement, and optionally code, documents and datasets.
               </text>
               <KeyHints
                 theme={t()}
@@ -100,7 +100,7 @@ export function Launcher(props: { app: App }) {
             rows={app.projects()}
             columns={[
               { title: "project", width: 24, get: (p) => p.name },
-              { title: "phase", width: 16, get: (p) => p.phase },
+              { title: "phase", width: 16, get: (p) => phaseLabel(p.phase) },
               {
                 title: "state",
                 width: 11,

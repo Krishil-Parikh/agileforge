@@ -8,6 +8,7 @@ import type { App } from "../app.ts";
 import { dagLines } from "../components/DagView.ts";
 import { Badge, EmptyState, KeyHints, Panel, Table } from "../components/Panel.tsx";
 import { registerScreenKeys } from "../screen-keys.ts";
+import { phaseLabel } from "../util/format.ts";
 
 const COLUMNS = [
   ["queued", ["working_queued"]],
@@ -101,7 +102,7 @@ export function Board(props: { app: App }) {
     <box flexDirection="column" flexGrow={1} gap={1}>
       <box flexDirection="row" gap={1}>
         <Badge theme={t()} text={view().toUpperCase()} tone="accent" />
-        <text fg={t().muted}>{`${tasks().length} tasks · ${planned().size} in sprint · ${phase()}`}</text>
+        <text fg={t().muted}>{`${tasks().length} tasks · ${planned().size} in sprint · ${phaseLabel(phase())}`}</text>
       </box>
       <Show
         when={tasks().length}
@@ -121,6 +122,7 @@ export function Board(props: { app: App }) {
                   theme={t()}
                   title={`${label} (${tasks().filter((x) => (stages as readonly string[]).includes(x.stage)).length})`}
                   flexGrow={1}
+                  basis={0}
                 >
                   <For each={tasks().filter((x) => (stages as readonly string[]).includes(x.stage))}>
                     {(x) => (

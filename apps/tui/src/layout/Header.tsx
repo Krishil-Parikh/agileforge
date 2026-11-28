@@ -43,7 +43,7 @@ export function Header(props: {
       gap={props.compact ? 1 : 2}
     >
       <text flexShrink={0} attributes={TextAttributes.BOLD} fg={t().accent}>
-        ◆ AgileForge
+        ◆ virtualpod
       </text>
       <Show when={props.project}>
         <text flexShrink={0} fg={t().fg}>

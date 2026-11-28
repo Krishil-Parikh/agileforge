@@ -38,14 +38,22 @@ export function detectCommand(root: string, junit: string): { runner: string; co
     return { runner: "vitest", junit: true, command: `npx vitest run --reporter=junit --outputFile="${junit}"` };
   if (pkg?.scripts?.test) return { runner: "npm", junit: false, command: "npm test --silent" };
   if (has("pyproject.toml") || has("pytest.ini") || has("tests"))
-    return { runner: "pytest", junit: true, command: `python -m pytest -q --junitxml="${junit}"` };
+    return {
+      runner: "pytest",
+      junit: true,
+      command: `python -m pytest -q --continue-on-collection-errors --junitxml="${junit}"`,
+    };
   if (has("go.mod")) return { runner: "go", junit: false, command: "go test ./..." };
   if (has("Cargo.toml")) return { runner: "cargo", junit: false, command: "cargo test" };
   // No manifest (greenfield): fall back on test-file conventions (mirrors the run_tests tool).
   if (hasFiles(root, "**/*.{test,spec}.{ts,tsx,js,mjs}") && Bun.which("bun"))
     return { runner: "bun", junit: true, command: `bun test --reporter=junit --reporter-outfile="${junit}"` };
   if (hasFiles(root, "**/{test_*,*_test}.py"))
-    return { runner: "pytest", junit: true, command: `python -m pytest -q --junitxml="${junit}"` };
+    return {
+      runner: "pytest",
+      junit: true,
+      command: `python -m pytest -q --continue-on-collection-errors --junitxml="${junit}"`,
+    };
   return null;
 }
 

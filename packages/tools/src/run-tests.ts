@@ -40,7 +40,8 @@ export function detectRunner(root: string): Runner | null {
     return {
       name: "pytest",
       junit: true,
-      command: (j, f) => `python -m pytest -q --junitxml="${j}"${f ? ` -k "${f}"` : ""}`,
+      command: (j, f) =>
+        `python -m pytest -q --continue-on-collection-errors --junitxml="${j}"${f ? ` -k "${f}"` : ""}`,
     };
   if (has("go.mod")) return { name: "go", junit: false, command: () => "go test ./..." };
   if (has("Cargo.toml")) return { name: "cargo", junit: false, command: () => "cargo test" };
@@ -50,7 +51,8 @@ export function detectRunner(root: string): Runner | null {
     return {
       name: "pytest",
       junit: true,
-      command: (j, f) => `python -m pytest -q --junitxml="${j}"${f ? ` -k "${f}"` : ""}`,
+      command: (j, f) =>
+        `python -m pytest -q --continue-on-collection-errors --junitxml="${j}"${f ? ` -k "${f}"` : ""}`,
     };
   return null;
 }

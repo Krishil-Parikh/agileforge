@@ -7,11 +7,11 @@ import { withJUnit } from "../src/runner.ts";
 test("pytest overrides: project interpreter + --junitxml; chains, existing flags and other tools are left alone", () => {
   const j = "/tmp/j.xml";
   expect(withJUnit("pytest tests/test_seed.py", j)).toEqual({
-    command: `python -m pytest tests/test_seed.py --junitxml="${j}"`,
+    command: `python -m pytest tests/test_seed.py --continue-on-collection-errors --junitxml="${j}"`,
     junit: true,
   });
   expect(withJUnit("python -m pytest -q", j)).toEqual({
-    command: `python -m pytest -q --junitxml="${j}"`,
+    command: `python -m pytest -q --continue-on-collection-errors --junitxml="${j}"`,
     junit: true,
   });
   expect(withJUnit("./venv/Scripts/python -m pytest tests", j).junit).toBe(true);

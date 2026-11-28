@@ -93,6 +93,11 @@ export function verifyingRunner(deps: VerifyingDeps): PhaseRunner {
             mkdirSync(dirname(to), { recursive: true });
             writeFileSync(to, p.content, "utf8");
           },
+          removeProbe: (p) => {
+            try {
+              rmSync(join(wt, p), { force: true });
+            } catch {}
+          },
           readTest: (p) => {
             try {
               return readFileSync(join(wt, p), "utf8").slice(0, 6000);
@@ -111,7 +116,9 @@ export function verifyingRunner(deps: VerifyingDeps): PhaseRunner {
                     `You are the VERIFIER. Write ONE probe test that checks requirement "${req.id}: ${req.title}" ` +
                       `against the code as it is (do not change any source).\nWhy a probe is needed: ${why}\n` +
                       `Acceptance criteria:\n${req.acceptance.map((a) => `- ${a}`).join("\n")}\n` +
-                      `Existing tests for it: ${existing.join(", ") || "none"}\nRepository files:\n${files.join("\n")}\n\n` +
+                      `Existing tests for it: ${existing.join(", ") || "none"}\n${existingSources(wt, existing)}` +
+                      `Repository files:\n${files.join("\n")}\n\n` +
+                      "Use exactly the imports, fixtures and routes the existing tests above use; do not guess APIs. " +
                       `Use the project's own test framework, in-process (e.g. FastAPI's TestClient, supertest): no server ` +
                       `is running, so never call localhost or start one. The test name must contain "${req.id}". ` +
                       `The path must be under ${PROBE_DIR}/. Return the file path and full content.`,
@@ -297,4 +304,18 @@ function fastForwardCheckout(repo: string) {
   }
   rmSync(aside, { recursive: true, force: true });
   return r;
+}
+
+/**
+ * The existing tests' code for the probe author (live run: given only file names it guessed SQLAlchemy and /api/...
+ * in a sqlite3 app with /books routes, and the probe could not even be collected).
+ */
+function existingSources(wt: string, files: readonly string[]): string {
+  const out: string[] = [];
+  for (const f of files.slice(0, 3)) {
+    try {
+      out.push(`--- ${f}\n${readFileSync(join(wt, f), "utf8").slice(0, 5000)}`);
+    } catch {}
+  }
+  return out.length ? `Existing test code:\n${out.join("\n")}\n\n` : "";
 }

@@ -16,5 +16,5 @@ export function pytestWithJUnit(command: string, junit: string): string | null {
   const c = normalizePytest(command);
   if (!/^\S*python[\d.]*(?:\.exe)?\s+-m\s+pytest(\s|$)/.test(c) || /--junit-?xml/.test(c) || /[|;&]/.test(c))
     return null;
-  return `${c} --junitxml="${junit}"`;
+  return `${c}${c.includes("--continue-on-collection-errors") ? "" : " --continue-on-collection-errors"} --junitxml="${junit}"`;
 }

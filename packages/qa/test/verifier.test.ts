@@ -86,3 +86,59 @@ test("no probe possible → NOT MET with the reason, never MET on say-so", async
   expect(rep.verdicts[0]).toMatchObject({ verdict: "NOT_MET", evidence: [] });
   expect(rep.verdicts[0]!.reason).toContain("no probe test could be written");
 });
+
+test("pytest evidence: the judge reads every matching file; an uncollectable probe is dropped, never held against the app", async () => {
+  const { r, sha } = repo();
+  const read: string[] = [];
+  const removed: string[] = [];
+  const whys: string[] = [];
+  let probes = 0;
+  // The real browser test never spells REQ-008 out: it matches by its module name only.
+  let run: RtmTestResult[] = [{ id: "tests.test_req_008_ui > test_req_008_flow", status: "passed" }];
+  const ports: VerifierPorts = {
+    runTests: async () => run,
+    writeProbe: (p) => {
+      probes++;
+      // first probe: broken import → collection failure; second: fine
+      run = [
+        ...run,
+        probes === 1
+          ? {
+              id: "qa.verifier.test_req_008_probe > qa.verifier.test_req_008_probe",
+              status: "failed",
+              message: "collection failure",
+            }
+          : { id: "qa.verifier.test_req_008_probe2 > test_req_008_works", status: "passed" },
+      ];
+    },
+    removeProbe: (p) => {
+      removed.push(p);
+      run = run.filter((t) => !t.id.startsWith(p.replace(/\.py$/, "").replace(/\//g, ".")));
+    },
+    authorProbe: async (_req, why) => {
+      whys.push(why);
+      return {
+        path: probes === 0 ? "qa/verifier/test_req_008_probe.py" : "qa/verifier/test_req_008_probe2.py",
+        content: "t",
+      };
+    },
+    judge: async (_req, ev) =>
+      ev.tests.some((t) => t.id.includes("probe2"))
+        ? { covers: true, reason: "ok" }
+        : { covers: false, reason: "weak" },
+    readTest: (p) => {
+      read.push(p);
+      return "src";
+    },
+  };
+  const rep = await verify({
+    repo: r,
+    sha,
+    requirements: [{ id: "REQ-008", title: "UI", acceptance: ["works"] }],
+    ports,
+  });
+  expect(read).toContain("tests/test_req_008_ui.py");
+  expect(removed).toEqual(["qa/verifier/test_req_008_probe.py"]);
+  expect(whys[1]).toContain("could not run");
+  expect(rep.verdicts[0]).toMatchObject({ verdict: "MET", probes: ["qa/verifier/test_req_008_probe2.py"] });
+});

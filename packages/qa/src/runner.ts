@@ -3,6 +3,7 @@
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { normalizePytest, pytestWithJUnit } from "@agileforge/shared";
 
 export interface TestCase {
   id: string;
@@ -60,15 +61,10 @@ export function withJUnit(command: string, junit: string): { command: string; ju
   if (/^bun test\b/.test(command.trim()) && !command.includes("--reporter"))
     return { command: `${command.trim()} --reporter=junit --reporter-outfile="${junit}"`, junit: true };
   // pytest overrides too (live run: `pytest tests/test_seed.py` merged as "0 passed · 0 failed" — QA was blind to
-  // the counts and trusted the exit code alone). Simple commands only: no pipes/chains where the flag would land
-  // on the wrong program.
-  if (
-    /^(?:\S*python3?(?:\.exe)?\s+-m\s+pytest|\S*pytest(?:\.exe)?)(\s|$)/.test(command.trim()) &&
-    !/--junit-?xml/.test(command) &&
-    !/[|;&]/.test(command)
-  )
-    return { command: `${command.trim()} --junitxml="${junit}"`, junit: true };
-  return { command, junit: false };
+  // the counts), run on the project's interpreter (`python -m pytest`; a bare `pytest` was another Python's).
+  const py = pytestWithJUnit(command, junit);
+  if (py) return { command: py, junit: true };
+  return { command: normalizePytest(command), junit: false };
 }
 
 export function parseJUnit(xml: string): TestCase[] {

@@ -2,6 +2,7 @@
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { normalizePytest, pytestWithJUnit } from "@agileforge/shared";
 import { z } from "zod";
 import { capTail } from "./truncate.ts";
 import { defineTool, type TestCaseResult, type ToolContext } from "./types.ts";
@@ -74,7 +75,10 @@ function hasFiles(root: string, pattern: string): boolean {
 function customRunner(command: string): Runner {
   if (/^bun test\b/.test(command.trim()) && !command.includes("--reporter"))
     return { name: "bun", junit: true, command: (j) => `${command.trim()} --reporter=junit --reporter-outfile="${j}"` };
-  return { name: "custom", junit: false, command: () => command };
+  // pytest: the same shape the QA gate runs (project interpreter + JUnit), so a local pass means a QA pass.
+  if (pytestWithJUnit(command, "x"))
+    return { name: "pytest", junit: true, command: (j) => pytestWithJUnit(command, j)! };
+  return { name: "custom", junit: false, command: () => normalizePytest(command) };
 }
 
 /** Minimal JUnit XML reader: <testcase name classname time> with <failure>/<error>/<skipped>. */

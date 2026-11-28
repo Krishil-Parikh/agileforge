@@ -66,10 +66,31 @@ export async function detectOllama(
   }
 }
 
+/** Can this installed Ollama model call tools? null when Ollama does not say (old versions) or is unreachable. */
+export async function ollamaToolSupport(
+  model: string,
+  f: typeof fetch = fetch,
+  base = process.env.OLLAMA_HOST ?? "http://127.0.0.1:11434",
+): Promise<boolean | null> {
+  try {
+    const res = await f(`${base.replace(/\/$/, "")}/api/show`, {
+      method: "POST",
+      body: JSON.stringify({ model }),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) return null;
+    const caps = ((await res.json()) as { capabilities?: string[] }).capabilities;
+    return caps ? caps.includes("tools") : null;
+  } catch {
+    return null;
+  }
+}
+
 /** ~/.agileforge/llm.yaml for the chosen chain: every profile primary = first, the rest as fallbacks, Ollama last. */
-export function llmYaml(chain: readonly string[], ollama: boolean): string {
-  const ref = (provider: string, model: string) => `{ provider: ${provider}, model: ${model} }`;
-  const all = [...chain.map((m) => ref("google", m)), ...(ollama ? [ref("ollama", "auto")] : [])];
+export function llmYaml(chain: readonly string[], ollama: boolean | string): string {
+  const ref = (provider: string, model: string) => `{ provider: ${provider}, model: ${JSON.stringify(model)} }`;
+  const local = typeof ollama === "string" ? ollama : "auto";
+  const all = [...chain.map((m) => ref("google", m)), ...(ollama ? [ref("ollama", local)] : [])];
   if (!all.length) throw new Error("no usable model: add a Gemini key or start Ollama");
   const [primary, ...fallbacks] = all;
   const lines = [

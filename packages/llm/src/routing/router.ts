@@ -49,7 +49,7 @@ export class Router {
   private async ollamaModels(): Promise<string[]> {
     if (this.autoCache && Date.now() - this.autoCache.at < 30_000) return this.autoCache.models;
     const p = this.d.registry.get("ollama");
-    const models = (await p?.listModels?.()) ?? [];
+    const models = (await (p?.listToolModels ?? p?.listModels)?.call(p)) ?? [];
     this.autoCache = { at: Date.now(), models };
     return models;
   }

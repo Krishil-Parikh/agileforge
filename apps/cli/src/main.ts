@@ -22,6 +22,7 @@ const HELP = `virtualpod — an autonomous Agile software team in your terminal
 start here:
   virtualpod                       open the app (first run walks you through setup)
   virtualpod setup                 connect a model: Gemini key and/or local Ollama (re-run any time)
+  virtualpod setup --ollama-model qwen2.5-coder:7b   use one local Ollama model for everything
   virtualpod doctor                check this machine
   virtualpod logs [--full]         every LLM, tool and memory call, with full input and output
 

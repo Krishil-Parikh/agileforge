@@ -9,6 +9,7 @@ import { bold, dim, green, red, yellow } from "../table.ts";
 export interface SetupStatus {
   gemini: { present: boolean; source: "env" | "file" | null };
   ollama: string[] | null;
+  ollamaNoTools?: string[];
   chain: string[];
   home: string;
 }
@@ -79,11 +80,14 @@ export async function runSetup(
   out(
     `  ${s.ollama ? green("✓") : yellow("○")} Ollama ${s.ollama ? dim(`running · ${s.ollama.length ? s.ollama.join(", ") : "no models pulled yet (ollama pull qwen2.5-coder:7b)"}`) : dim("not running — optional: local models with no daily quota (https://ollama.com)")}`,
   );
+  if (s.ollamaNoTools?.length)
+    out(`    ${yellow("!")} ${dim(`cannot call tools, so agents cannot use: ${s.ollamaNoTools.join(", ")}`)}`);
   if (s.chain.length) out(`  ${dim(`current model chain: ${s.chain.join(" → ")}`)}`);
   out("");
 
   let key = flag(args, "gemini-key") ?? (args.includes("--gemini-key") ? undefined : process.env.GEMINI_API_KEY);
-  const ollamaOnly = args.includes("--ollama-only");
+  const ollamaModel = flag(args, "ollama-model");
+  const ollamaOnly = args.includes("--ollama-only") || !!ollamaModel;
   if (!key && !ollamaOnly && process.stdin.isTTY) {
     out(`A free Gemini key: ${bold("https://aistudio.google.com/apikey")} (sign in → Create API key → copy).`);
     key = await readSecret(
@@ -102,7 +106,7 @@ export async function runSetup(
         );
         return 1;
       }
-      ({ chain } = await client.post<{ chain: string[] }>("/setup/ollama", {}));
+      ({ chain } = await client.post<{ chain: string[] }>("/setup/ollama", ollamaModel ? { model: ollamaModel } : {}));
     } else {
       out(dim("checking the key with Google…"));
       const r = await client.post<{ chain: string[]; models: number }>("/setup/gemini", key ? { key } : {});

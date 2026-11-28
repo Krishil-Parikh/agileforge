@@ -45,5 +45,6 @@ export {
   type GeminiModel,
   listGeminiModels,
   llmYaml,
+  ollamaToolSupport,
   writeModelEntries,
 } from "./setup.ts";

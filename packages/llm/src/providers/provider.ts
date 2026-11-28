@@ -18,6 +18,8 @@ export interface Provider {
   embed?(texts: string[], model: ModelRef, signal?: AbortSignal): Promise<number[][]>;
   /** Model ids this provider can currently serve (for `auto` resolution and doctor). */
   listModels?(): Promise<string[]>;
+  /** The subset of listModels() that can call tools (agents always need tools). */
+  listToolModels?(): Promise<string[]>;
 }
 
 export class ProviderRegistry {

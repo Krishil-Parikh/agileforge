@@ -12,6 +12,7 @@ import {
   listGeminiModels,
   llmYaml,
   loadLLMConfig,
+  ollamaToolSupport,
   saveKey,
   writeModelEntries,
 } from "@agileforge/llm";
@@ -21,6 +22,8 @@ import { type HttpRouter, json } from "./http.ts";
 export interface SetupStatus {
   gemini: { present: boolean; source: "env" | "file" | null };
   ollama: string[] | null;
+  /** Installed Ollama models that cannot call tools (agents cannot use them). */
+  ollamaNoTools: string[];
   /** The dev profile's chain as configured now: "provider/model" strings. */
   chain: string[];
   home: string;
@@ -46,9 +49,13 @@ export async function setupStatus(): Promise<SetupStatus> {
   } catch {
     /* unreadable keys.json → treat as absent */
   }
+  const ollama = await detectOllama();
+  const ollamaNoTools: string[] = [];
+  for (const m of ollama ?? []) if ((await ollamaToolSupport(m)) === false) ollamaNoTools.push(m);
   return {
     gemini: { present, source: fromEnv ? "env" : present ? "file" : null },
-    ollama: await detectOllama(),
+    ollama,
+    ollamaNoTools,
     chain: currentChain(),
     home: home(),
   };
@@ -76,17 +83,38 @@ export async function configureGemini(key: string | undefined): Promise<{ chain:
 }
 
 /** Ollama only (no Gemini key): every profile on the local model. */
-export async function configureOllamaOnly(): Promise<{ chain: string[] }> {
-  if ((await detectOllama()) === null) throw new AppError("bad_request", "Ollama is not running");
-  return { chain: writeChain([], true, []) };
+export async function configureOllamaOnly(model?: string): Promise<{ chain: string[] }> {
+  const installed = await detectOllama();
+  if (installed === null) throw new AppError("bad_request", "Ollama is not running (start it with `ollama serve`)");
+  if (!model) return { chain: writeChain([], true, []) };
+  const name = installed.find((m) => m === model || m === `${model}:latest`);
+  if (!name)
+    throw new AppError(
+      "bad_request",
+      `${model} is not installed (ollama pull ${model}); installed: ${installed.join(", ") || "none"}`,
+    );
+  if ((await ollamaToolSupport(name)) === false)
+    throw new AppError(
+      "bad_request",
+      `${name} cannot call tools, and every virtualpod agent works through tools. Pick a model whose ` +
+        '`ollama show` lists "tools" under Capabilities, e.g. qwen2.5-coder:7b, qwen3:8b or llama3.1:8b.',
+    );
+  return { chain: writeChain([], name, []) };
 }
 
-function writeChain(ids: string[], ollama: boolean, models: Parameters<typeof writeModelEntries>[0]): string[] {
+function writeChain(
+  ids: string[],
+  ollama: boolean | string,
+  models: Parameters<typeof writeModelEntries>[0],
+): string[] {
   const path = join(home(), "llm.yaml");
   if (existsSync(path)) copyFileSync(path, `${path}.bak-${new Date().toISOString().replace(/[:.]/g, "-")}`);
   writeFileSync(path, llmYaml(ids, ollama));
   if (models.length) writeModelEntries(models);
-  return [...ids.map((m) => `google/${m}`), ...(ollama ? ["ollama/auto"] : [])];
+  return [
+    ...ids.map((m) => `google/${m}`),
+    ...(ollama ? [`ollama/${typeof ollama === "string" ? ollama : "auto"}`] : []),
+  ];
 }
 
 export function setupRoutes(r: HttpRouter) {
@@ -95,5 +123,8 @@ export function setupRoutes(r: HttpRouter) {
     const body = (await req.json().catch(() => ({}))) as { key?: string };
     return json(await configureGemini(body.key));
   });
-  r.post("/setup/ollama", async () => json(await configureOllamaOnly()));
+  r.post("/setup/ollama", async (req) => {
+    const body = (await req.json().catch(() => ({}))) as { model?: string };
+    return json(await configureOllamaOnly(body.model?.trim() || undefined));
+  });
 }

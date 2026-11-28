@@ -21,6 +21,7 @@ export interface OllamaOptions {
 export class OllamaProvider implements Provider {
   readonly id = "ollama";
   private ctxCache = new Map<string, number>();
+  private capCache = new Map<string, string[] | null>();
   private readonly host: string;
   private readonly f: typeof fetch;
 
@@ -55,6 +56,33 @@ export class OllamaProvider implements Provider {
 
   async listModels(): Promise<string[]> {
     return (await this.tags())?.filter((m) => !OllamaProvider.isEmbedding(m)).map((m) => m.name) ?? [];
+  }
+
+  /**
+   * Chat models that can call tools. Every agent turn sends tools, and Ollama rejects a tools request to a model
+   * without them ("does not support tools": deepseek-coder, codellama, ...). Unknown capabilities (an old Ollama
+   * that does not report them) count as capable.
+   */
+  async listToolModels(): Promise<string[]> {
+    const out: string[] = [];
+    for (const m of await this.listModels()) if ((await this.capabilities(m))?.includes("tools") ?? true) out.push(m);
+    return out;
+  }
+
+  /** `capabilities` from /api/show (e.g. ["completion","tools","thinking"]), cached; null when not reported. */
+  async capabilities(model: string): Promise<string[] | null> {
+    if (this.capCache.has(model)) return this.capCache.get(model)!;
+    let caps: string[] | null = null;
+    try {
+      const r = await this.f(`${this.host}/api/show`, {
+        method: "POST",
+        body: JSON.stringify({ model }),
+        signal: AbortSignal.timeout(3000),
+      });
+      if (r.ok) caps = ((await r.json()) as { capabilities?: string[] }).capabilities ?? null;
+    } catch {}
+    this.capCache.set(model, caps);
+    return caps;
   }
 
   async listEmbeddingModels(): Promise<string[]> {

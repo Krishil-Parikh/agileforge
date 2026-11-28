@@ -15,7 +15,8 @@ const LOOKS_LIKE_CALL = /^\s*(\{|\[|```|<tool_call>)/;
 
 /** Parse `{"name","arguments"}` objects (bare, in a ``` fence, in <tool_call> tags, or as an array); else null. */
 export function parseTextToolCalls(text: string, offered: ReadonlySet<string>): TextCall[] | null {
-  let body = text.trim();
+  // Chat-template control tokens leak after the call (live run: `...}}\n<|im_start|>`); they are never content.
+  let body = text.replace(/<\|[a-z_]+\|>/gi, "").trim();
   const tagged = [...body.matchAll(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g)].map((m) => m[1]!);
   const chunks: string[] = [];
   if (tagged.length) {
@@ -28,13 +29,9 @@ export function parseTextToolCalls(text: string, offered: ReadonlySet<string>): 
   }
   const out: TextCall[] = [];
   for (const c of chunks) {
-    let v: unknown;
-    try {
-      v = JSON.parse(c);
-    } catch {
-      return null;
-    }
-    for (const item of Array.isArray(v) ? v : [v]) {
+    const values = jsonValues(c);
+    if (!values) return null;
+    for (const item of values.flatMap((v) => (Array.isArray(v) ? v : [v]))) {
       if (!item || typeof item !== "object") return null;
       const o = item as { name?: unknown; arguments?: unknown; parameters?: unknown };
       const args = o.arguments ?? o.parameters ?? {};
@@ -42,6 +39,41 @@ export function parseTextToolCalls(text: string, offered: ReadonlySet<string>): 
       if (typeof o.name !== "string" || !offered.has(o.name) || !parsed || typeof parsed !== "object") return null;
       out.push({ name: o.name, args: parsed as Record<string, unknown> });
     }
+  }
+  return out.length ? out : null;
+}
+
+/** One or more JSON values written back to back (whitespace between them only); null if anything else is there. */
+function jsonValues(s: string): unknown[] | null {
+  const out: unknown[] = [];
+  let i = 0;
+  while (i < s.length) {
+    while (i < s.length && /\s/.test(s[i]!)) i++;
+    if (i >= s.length) break;
+    const open = s[i];
+    if (open !== "{" && open !== "[") return null;
+    let depth = 0;
+    let inStr = false;
+    let j = i;
+    for (; j < s.length; j++) {
+      const ch = s[j]!;
+      if (inStr) {
+        if (ch === "\\") j++;
+        else if (ch === '"') inStr = false;
+      } else if (ch === '"') inStr = true;
+      else if (ch === "{" || ch === "[") depth++;
+      else if (ch === "}" || ch === "]") {
+        depth--;
+        if (depth === 0) break;
+      }
+    }
+    if (depth !== 0) return null;
+    try {
+      out.push(JSON.parse(s.slice(i, j + 1)));
+    } catch {
+      return null;
+    }
+    i = j + 1;
   }
   return out.length ? out : null;
 }

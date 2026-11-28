@@ -31,6 +31,29 @@ test("parse: bare, fenced, tagged and array forms; unknown tools and prose are r
   expect(parseTextToolCalls('{"name": "rm_rf", "arguments": {}}', offered)).toBeNull();
   expect(parseTextToolCalls(`Sure! ${bare}`, offered)).toBeNull();
   expect(parseTextToolCalls('{"done": [], "doing": []}', offered)).toBeNull();
+  // Live run: a leaked chat-template token after the call, and two calls written back to back.
+  expect(
+    parseTextToolCalls(
+      `${bare}
+<|im_start|>
+`,
+      offered,
+    )?.length,
+  ).toBe(1);
+  expect(
+    parseTextToolCalls(
+      `${bare}
+{"name": "git_commit", "arguments": {"message": "m"}}`,
+      offered,
+    )?.length,
+  ).toBe(2);
+  expect(
+    parseTextToolCalls(
+      `${bare}
+and then I will commit`,
+      offered,
+    ),
+  ).toBeNull();
 });
 
 test("stream: a JSON call becomes a real tool call; prose streams through untouched", async () => {

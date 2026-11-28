@@ -9,6 +9,7 @@ import {
   projectState,
   recoveryInfo,
   requestApproval,
+  resolveApproval,
   summary,
   takeCheckpoint,
 } from "@agileforge/orchestrator";
@@ -201,6 +202,10 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
       requestApproval(rt, { kind: kind as never, title, payload: payload as never }).id,
     checkpoint: async (rt, kind, label) => (await takeCheckpoint(rt, kind, label)).id,
     nudge: (rt) => void ctx.driver.advance(rt).catch(() => undefined),
+    closeApprovals: (rt, kind, reason) => {
+      for (const a of rt.repos.pendingApprovals(rt.id))
+        if (a.kind === kind) resolveApproval(rt, a.id, { status: "skipped", response: { reason } });
+    },
   });
   memoryRoutes(r, {
     hub: ctx.hub,

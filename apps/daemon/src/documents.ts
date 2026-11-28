@@ -75,6 +75,8 @@ export interface DocumentsDeps {
   checkpoint(rt: ProjectRuntime, kind: string, label: string): Promise<string | null> | string | null;
   /** Called after a review action so a waiting sme_review runner re-evaluates (wire to driver.advance). */
   nudge?: (rt: ProjectRuntime) => void;
+  /** Close pending approvals of `kind` (the "changes requested" cards once every doc is approved). */
+  closeApprovals?: (rt: ProjectRuntime, kind: string, reason: string) => void;
 }
 
 const docsFs = (rt: ProjectRuntime): NodeFs => new NodeFs(rt.project.repo_path);
@@ -191,6 +193,9 @@ export function documentsRoutes(r: HttpRouter, deps: DocumentsDeps): void {
       const checkpointId = allApproved
         ? await deps.checkpoint(rt, "sme_docs_approved", "SME approved documents")
         : null;
+      // Live run: two "Changes requested" cards stayed pending (and counted on the badge) after the SME approved
+      // the revised docs; approving every doc answers them.
+      if (allApproved) deps.closeApprovals?.(rt, "sme_doc_review", "documents approved");
       deps.nudge?.(rt);
       return json({ approved: file, allApproved, checkpoint: checkpointId });
     }

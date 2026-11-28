@@ -35,7 +35,11 @@ function setup() {
   } as unknown as ProjectRuntime;
   const approvals: { kind: string; title: string; payload: Record<string, unknown> }[] = [];
   const checkpoints: string[] = [];
+  const closed: string[] = [];
   const deps: DocumentsDeps = {
+    closeApprovals: (_r, kind) => {
+      closed.push(kind);
+    },
     getRt: () => rt,
     approval: (_r, kind, title, payload) => {
       approvals.push({ kind, title, payload });
@@ -50,7 +54,7 @@ function setup() {
   documentsRoutes(r, deps);
   const call = (method: string, path: string, body?: unknown) =>
     r.handle(new Request(`http://x${path}`, { method, ...(body ? { body: JSON.stringify(body) } : {}) }));
-  return { repo, approvals, checkpoints, call };
+  return { repo, approvals, checkpoints, closed, call };
 }
 
 test("unknown kind 404s; missing doc 404s", async () => {
@@ -97,7 +101,7 @@ test("edit → versions, comments → resolve, diff between versions", async () 
 });
 
 test("approve all three creates the sme_docs_approved checkpoint; approved docs resist edits", async () => {
-  const { call, checkpoints } = setup();
+  const { call, checkpoints, closed } = setup();
   for (const [kind, ok] of [
     ["PRD", PRD_OK],
     ["TA", TA_OK],
@@ -120,6 +124,7 @@ test("approve all three creates the sme_docs_approved checkpoint; approved docs 
   expect(fin.allApproved).toBe(true);
   expect(fin.checkpoint).toBe("ck-1");
   expect(checkpoints).toEqual(["sme_docs_approved"]);
+  expect(closed).toEqual(["sme_doc_review"]); // stale "Changes requested" cards are answered
 
   const over = await call("POST", "/projects/proj-1/documents/PRD/review", { action: "edit", content: "overwrite" });
   expect(over!.status).toBe(409);

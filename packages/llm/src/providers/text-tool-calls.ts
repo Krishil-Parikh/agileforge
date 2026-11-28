@@ -15,8 +15,13 @@ const LOOKS_LIKE_CALL = /^\s*(\{|\[|```|<tool_call>)/;
 
 /** Parse `{"name","arguments"}` objects (bare, in a ``` fence, in <tool_call> tags, or as an array); else null. */
 export function parseTextToolCalls(text: string, offered: ReadonlySet<string>): TextCall[] | null {
-  // Chat-template control tokens leak after the call (live run: `...}}\n<|im_start|>`); they are never content.
-  let body = text.replace(/<\|[a-z_]+\|>/gi, "").trim();
+  // The model's turn ends at the first result it invents or the first template token it leaks (live run: three calls,
+  // then a made-up `<tool_response>` with a failing test, a "fix", a made-up pass and a git_commit with a fake sha).
+  // Only the calls before that are real requests; the tools then return real results.
+  let body = text.split(/<tool_response>|<\|im_start\|>|<\|im_end\|>|<\|endoftext\|>|<\|eot_id\|>/i)[0]!;
+  // A stray ``` line the model put around its calls (not a full fence: those are handled below).
+  if (!/^\s*```/.test(body)) body = body.replace(/^\s*```\s*$/gm, "");
+  body = body.trim();
   const tagged = [...body.matchAll(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g)].map((m) => m[1]!);
   const chunks: string[] = [];
   if (tagged.length) {

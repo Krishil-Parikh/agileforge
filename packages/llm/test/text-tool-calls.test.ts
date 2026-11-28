@@ -32,28 +32,23 @@ test("parse: bare, fenced, tagged and array forms; unknown tools and prose are r
   expect(parseTextToolCalls(`Sure! ${bare}`, offered)).toBeNull();
   expect(parseTextToolCalls('{"done": [], "doing": []}', offered)).toBeNull();
   // Live run: a leaked chat-template token after the call, and two calls written back to back.
-  expect(
-    parseTextToolCalls(
-      `${bare}
-<|im_start|>
-`,
-      offered,
-    )?.length,
-  ).toBe(1);
-  expect(
-    parseTextToolCalls(
-      `${bare}
-{"name": "git_commit", "arguments": {"message": "m"}}`,
-      offered,
-    )?.length,
-  ).toBe(2);
-  expect(
-    parseTextToolCalls(
-      `${bare}
-and then I will commit`,
-      offered,
-    ),
-  ).toBeNull();
+  expect(parseTextToolCalls(`${bare}\n<|im_start|>\n`, offered)?.length).toBe(1);
+  expect(parseTextToolCalls(`${bare}\n{"name": "git_commit", "arguments": {"message": "m"}}`, offered)?.length).toBe(2);
+  expect(parseTextToolCalls(`${bare}\nand then I will commit`, offered)).toBeNull();
+  // Live run: the model invents the results of its own calls. Only the calls before the first invented result count.
+  const session = [
+    '{"name": "write_file", "arguments": {"path": "t.py", "content": "x"}}',
+    '{"name": "git_commit"}',
+    "```",
+    "<tool_response>",
+    "FAILED (errors=1)",
+    "</tool_response>",
+    '{"name": "write_file", "arguments": {"path": "fix.py", "content": "y"}}',
+  ].join("\n");
+  expect(parseTextToolCalls(session, offered)).toEqual([
+    { name: "write_file", args: { path: "t.py", content: "x" } },
+    { name: "git_commit", args: {} },
+  ]);
 });
 
 test("stream: a JSON call becomes a real tool call; prose streams through untouched", async () => {

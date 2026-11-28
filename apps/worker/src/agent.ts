@@ -99,6 +99,18 @@ export const taskCardText = (t: TaskAssignment) =>
     t.allowedPaths.length ? `Allowed paths (writes elsewhere are refused): ${t.allowedPaths.join(", ")}` : "",
     t.acceptance.length ? `Acceptance criteria:\n${t.acceptance.map((a) => `- ${a}`).join("\n")}` : "",
     t.reqIds.length ? `Requirements: ${t.reqIds.join(", ")}` : "",
+    // Live run: the developer passed its own `sys.path.insert(0, '.')` runs while QA's plain `pytest …` failed twice,
+    // and it hard-coded the SME's absolute dataset path into the app.
+    ...(() => {
+      const cmd = /^test_command:\s*["']?(.+?)["']?\s*$/m.exec(t.specYaml)?.[1];
+      return cmd
+        ? [
+            `QA gate: \`${cmd}\` runs exactly as written from the workspace root, with no PYTHONPATH/NODE_PATH or`,
+            "sys.path changes. Run it that same way and make it pass before you finish.",
+          ]
+        : [];
+    })(),
+    "Use repository-relative paths in code and tests, never absolute paths from this machine.",
     "Full task card:",
     t.specYaml.trim(),
   ]

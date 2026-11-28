@@ -12,6 +12,7 @@ import { GitIntegration } from "./GitIntegration.tsx";
 import { Graph } from "./Graph.tsx";
 import { Ingestion } from "./Ingestion.tsx";
 import { Launcher } from "./Launcher.tsx";
+import { Logs } from "./Logs.tsx";
 import { MeetingRoom } from "./MeetingRoom.tsx";
 import { Meetings } from "./Meetings.tsx";
 import { Memory } from "./Memory.tsx";
@@ -38,6 +39,14 @@ const later = (title: string, why: string, hint?: string): ScreenDef => ({
 
 export const SCREENS: Record<string, ScreenDef> = {
   launcher: { title: "Launcher", render: (app) => <Launcher app={app} /> },
+  logs: {
+    title: "Logs — every LLM, tool and memory call",
+    render: (app) => <Logs app={app} />,
+    hints: [
+      ["f", "llm/tool/memory"],
+      ["⏎", "full record"],
+    ],
+  },
   mission: {
     title: "Mission control",
     render: (app) => <MissionControl app={app} />,

@@ -23,6 +23,7 @@ export const NAV_ITEMS: Array<[string, ScreenId, string]> = [
   ["e", "environment", "Env"],
   ["v", "advisor", "Advisor"],
   ["$", "costs", "Costs"],
+  ["L", "logs", "Logs"],
 ];
 
 export function statusGlyph(status: string): string {

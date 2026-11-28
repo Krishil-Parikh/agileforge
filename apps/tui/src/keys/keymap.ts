@@ -21,6 +21,7 @@ export type ScreenId =
   | "environment"
   | "advisor"
   | "costs"
+  | "logs"
   | "wizard"
   | "preflight"
   | "ingestion"
@@ -65,6 +66,7 @@ export const DEFAULT_KEYS: Record<string, Action> = {
   e: { kind: "screen", screen: "environment" },
   v: { kind: "screen", screen: "advisor" },
   $: { kind: "screen", screen: "costs" },
+  L: { kind: "screen", screen: "logs" },
   "ctrl+p": { kind: "palette" },
   "/": { kind: "command_mode" },
   ":": { kind: "message_mode" },

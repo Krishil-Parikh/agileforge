@@ -37,6 +37,7 @@ export const EMPTY_COPY: Record<string, { why: string; hint: string }> = {
   preflight: { why: "Environment not scanned yet.", hint: "/env scan" },
   advisor: { why: "No advisor consultations yet.", hint: "/advisor ask <question>" },
   costs: { why: "No LLM usage yet.", hint: "/budget set <usd>" },
+  logs: { why: "No calls traced yet: every LLM, tool and memory call appears here in full.", hint: "f filter" },
 };
 
 export const emptyCopy = (screen: string) => EMPTY_COPY[screen] ?? { why: "Nothing here yet.", hint: "? help" };

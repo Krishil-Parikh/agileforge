@@ -52,8 +52,9 @@ export async function startWorker() {
   const unknown = runtime.reconcile();
   const server = serveAgent({
     agentId: cfg.agentId,
-    role: "developer",
-    description: `AgileForge agent ${cfg.agentId}`,
+    // The profile's role (qa, verifier, …), not a hard-coded "developer" (every agent card used to say developer).
+    role: profile.role,
+    description: `${cfg.displayName} (${profile.role}) on ${cfg.projectName}`,
     token: cfg.token,
     handle: async ({ message, text, signal, progress }) => {
       if (message?.kind === "task_assign" && message.data) {

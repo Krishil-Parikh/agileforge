@@ -89,7 +89,10 @@ export function planSprint(o: {
     else {
       const open = task.depends_on.filter((d) => !done.has(d) && !inSprint.has(d));
       if (open.length) notes.push(`${task.id}: waits on ${open.join(", ")} (not planned/done)`);
-      else notes.push(`${task.id}: ${POINTS[task.estimate]} pts over remaining capacity ${capacity - used()}`);
+      else
+        notes.push(
+          `${task.id}: ${POINTS[task.estimate]} pts over remaining capacity ${Math.max(0, capacity - used())}`,
+        );
     }
   }
   picked.sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));

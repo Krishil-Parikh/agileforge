@@ -58,10 +58,46 @@ export function plainLine(ev: AnyEvent, o: { plain?: boolean } = {}): string | n
       return `${t} ${who} qa ${p.passed} passed · ${p.failed} failed`;
     case "approval.requested":
       return `${t} ${who} ${yellow(g("⚑", "APPROVAL"))} ${p.title}`;
+    case "approval.resolved":
+      return `${t} ${who} approval ${p.status}${p.approvalId ? dim(` ${p.approvalId}`) : ""}`;
+    case "project.phase_changed":
+      return `${t} ${who} ${yellow("phase")} ${p.from} ${g("→", "to")} ${p.to}`;
+    case "project.paused":
+    case "project.resumed":
+      return `${t} ${who} ${yellow(ev.type === "project.paused" ? "PAUSED" : "resumed")}${p.reason ? dim(` (${p.reason})`) : ""}`;
+    case "llm.usage":
+      return `${t} ${who} llm ${p.model} ${dim(`${p.purpose ?? ""} in ${p.inputTokens} out ${p.outputTokens} $${Number(p.costUsd ?? 0).toFixed(4)}`)}`;
+    case "llm.error":
+      return `${t} ${who} ${red("llm error")} ${p.kind}: ${oneLine(p.message, 140)}`;
+    case "llm.fallback":
+      return `${t} ${who} ${yellow("fallback")} ${p.from} ${g("→", "to")} ${p.to}`;
+    case "meeting.turn":
+      return `${t} ${who} ${p.meetingId}${p.question ? `/${p.question}` : ""}: ${oneLine(p.text, 140)}${Array.isArray(p.unverified) && p.unverified.length ? red(` unverified: ${p.unverified.join(", ")}`) : ""}`;
+    case "meeting.decision":
+      return `${t} ${who} ${green("decided")} ${p.question}: ${p.decision}`;
+    case "meeting.ended":
+      return `${t} ${who} meeting ${p.meetingId} ended ${dim(String(p.summaryPath ?? ""))}`;
+    case "supervisor.alert":
+      return `${t} ${who} ${p.severity === "critical" ? red("ALERT") : yellow("alert")} ${p.detector}: ${oneLine(p.message, 140)}`;
+    case "agent.status_changed":
+      return `${t} ${who} ${p.from} ${g("→", "to")} ${p.to}`;
+    case "agent.message":
+      return `${t} ${who} message ${p.from} ${g("→", "to")} ${p.to}: ${oneLine(p.body, 140)}`;
+    case "checkpoint.created":
+      return `${t} ${who} checkpoint ${p.label ?? p.kind}`;
+    case "qa.test_result":
+      return p.status === "failed"
+        ? `${t} ${who} ${red("test failed")} ${p.testId}${p.message ? `: ${oneLine(p.message, 120)}` : ""}`
+        : null;
     default:
-      return `${t} ${who} ${ev.type}`;
+      return `${t} ${who} ${ev.type}${p && Object.keys(p).length ? dim(` ${oneLine(JSON.stringify(p), 120)}`) : ""}`;
   }
 }
+
+const oneLine = (v: unknown, n: number) =>
+  String(v ?? "")
+    .replace(/\s+/g, " ")
+    .slice(0, n);
 
 register("new", {
   usage:
@@ -106,7 +142,7 @@ register("new", {
     out(`${C.green("created")} ${p.id} (${p.name}) · ${documents.length} documents · ${datasets.length} datasets`);
     if (has(args, "start")) {
       const r = await client.post<{ phase: string }>(`/projects/${p.id}/start`, {});
-      out(`${C.green("started")} phase ${r.phase} — follow with: agileforge tail ${p.id} --plain`);
+      out(`${C.green("started")} phase ${r.phase} — follow with: virtualpod tail ${p.id} --plain`);
     }
     return 0;
   },

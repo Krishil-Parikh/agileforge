@@ -109,5 +109,27 @@ export function createDaemonLLM(hub: ProjectHub): DirectLLM {
       },
     },
   });
+  // Every call, in full, into the requesting project's trace (what the SME sees under Logs / `virtualpod logs`).
+  llm.onTrace = (t) => {
+    const p = rt(t.attribution.projectId);
+    p?.tracer.write({
+      ts: t.startedAt,
+      kind: "llm",
+      name: t.attribution.purpose ?? t.request.profile ?? "llm",
+      projectId: t.attribution.projectId,
+      agentId: t.attribution.agentId,
+      ...(t.attribution.taskId ? { taskId: t.attribution.taskId } : {}),
+      durationMs: t.durationMs,
+      ok: !t.error,
+      input: t.request,
+      output: t.response,
+      ...(t.error ? { error: t.error } : {}),
+      meta: {
+        ...(t.response.model ? { model: `${t.response.model.provider}/${t.response.model.model}` } : {}),
+        ...(t.response.usage ? { usage: t.response.usage } : {}),
+        ...(t.request.profile ? { profile: t.request.profile } : {}),
+      },
+    });
+  };
   return llm;
 }

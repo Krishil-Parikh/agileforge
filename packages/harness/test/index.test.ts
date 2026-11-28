@@ -178,3 +178,24 @@ test("steering sent mid-run and follow-ups are stored in the session as user mes
   expect(lines).toContain("then summarise");
   expect(lines.indexOf("use the v2 schema")).toBeLessThan(lines.indexOf("then summarise"));
 });
+
+test("loop: every tool call is traced in full (args, complete result, decision); denials too", async () => {
+  const { TraceWriter, readTraces } = await import("@agileforge/shared");
+  const s = setup([
+    fake.toolCall("write", { path: "hello.txt", content: "hi\n" }, "c1"),
+    fake.toolCall("shell", { command: "rm -rf /" }, "c2"),
+    fake.text("done"),
+  ]);
+  const dir = join(s.dir, "trace");
+  const tracer = new TraceWriter(dir, "dev-01");
+  await s.loop({ beforeTool: [allowList(new Set(["read", "write"]))] }, { tracer }).run([userText("go")]);
+  const recs = readTraces(dir);
+  expect(recs.map((r) => [r.kind, r.name, r.ok])).toEqual([
+    ["tool", "write", true],
+    ["tool", "shell", false],
+  ]);
+  expect(recs[0]!.input).toEqual({ path: "hello.txt", content: "hi\n" });
+  expect(JSON.stringify(recs[0]!.output)).toContain("hello.txt");
+  expect(recs[0]!.taskId).toBe("T-1");
+  expect(recs[1]!.meta?.decision).toBe("denied");
+});

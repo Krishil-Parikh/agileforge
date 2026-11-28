@@ -12,6 +12,7 @@ import {
   type Profile,
   type StreamEvent,
 } from "@agileforge/llm";
+import { isMemoryTool, type TraceWriter } from "@agileforge/shared";
 import { invoke, type Tool, type ToolContext, type ToolResult } from "@agileforge/tools";
 import { type CompactionConfig, compact, DEFAULT_COMPACTION, needsCompaction } from "./compaction.ts";
 import { type Hooks, runAfterTool, runBeforeTool } from "./hooks.ts";
@@ -42,6 +43,8 @@ export interface LoopDeps {
   gate?: () => Promise<void>;
   /** Called when a hook answers `ask`; resolves true to run the tool. */
   ask?: (reason: string, call: { tool: string; args: unknown }) => Promise<boolean>;
+  /** Full tool-call trace (arguments and complete result); memory/graph/dataset tools are recorded as "memory". */
+  tracer?: TraceWriter;
 }
 
 export type StopReason = "done" | "max_turns" | "aborted" | "error" | "budget";
@@ -221,11 +224,14 @@ export class AgentLoop {
     if (!tool) return out(`unknown tool "${call.name}". Available: ${[...byName.keys()].join(", ")}`, true);
     const info = { callId: call.id, tool: call.name, args: call.args, mutates: tool.mutates };
     let decision = await runBeforeTool(this.d.hooks ?? {}, info);
+    let approvedBy = "allowed by policy";
     if (decision.action === "ask") {
+      approvedBy = "approved by the SME";
       const ok = (await this.d.ask?.(decision.reason, { tool: call.name, args: call.args })) ?? false;
       decision = ok ? { action: "allow" } : { action: "deny", reason: `not approved: ${decision.reason}` };
     }
     if (decision.action === "deny") {
+      this.trace(call, Date.now(), 0, { content: `denied: ${decision.reason}`, isError: true }, "denied");
       this.d.ledger.denied(call.id, call.name, call.args, decision.reason);
       this.emit({ type: "tool.denied", payload: { callId: call.id, tool: call.name, reason: decision.reason } });
       return out(`denied: ${decision.reason}. Choose another approach.`, true);
@@ -280,6 +286,29 @@ export class AgentLoop {
       },
     });
     await runAfterTool(this.d.hooks ?? {}, info, result, ms);
+    this.trace(call, started, ms, result, approvedBy);
     return out(result.content, !!result.isError);
+  }
+
+  private trace(
+    call: { id: string; name: string; args: unknown },
+    ts: number,
+    ms: number,
+    result: ToolResult,
+    decision: string,
+  ): void {
+    this.d.tracer?.write({
+      ts,
+      kind: isMemoryTool(call.name) ? "memory" : "tool",
+      name: call.name,
+      projectId: this.d.attribution.projectId,
+      agentId: this.d.attribution.agentId,
+      ...(this.d.attribution.taskId ? { taskId: this.d.attribution.taskId } : {}),
+      durationMs: ms,
+      ok: !result.isError,
+      input: call.args,
+      output: { content: result.content, ...(result.details ? { details: result.details } : {}) },
+      meta: { callId: call.id, decision },
+    });
   }
 }

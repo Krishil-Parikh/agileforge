@@ -33,6 +33,7 @@ import type { LLMClient, Profile as LLMProfile } from "@agileforge/llm";
 import { MemoryRouter, privateMemoryRules } from "@agileforge/memory";
 import { kindForTool, mergeRulesets, toRuleset } from "@agileforge/policy";
 import { agentPolicy, type SandboxKind } from "@agileforge/sandbox";
+import { TraceWriter } from "@agileforge/shared";
 import { builtinTools, killJobsOf } from "@agileforge/tools";
 import type { DaemonLink } from "./daemon-link.ts";
 import { composeKernel } from "./kernel.ts";
@@ -126,7 +127,11 @@ export class AgentRuntime {
   private memory: MemoryReader | null = null;
   private currentTask: TaskAssignment | null = null;
 
+  /** Full tool/memory call traces for this agent: <project>/logs/trace/<day>-<agentId>.jsonl. */
+  readonly tracer: TraceWriter;
+
   constructor(private readonly c: AgentConfig) {
+    this.tracer = new TraceWriter(process.env.AF_TRACE_DIR ?? join(c.agentDir, "..", "..", "logs", "trace"), c.agentId);
     mkdirSync(join(c.agentDir, "private"), { recursive: true });
     this.session = Session.open(join(c.agentDir, "session.jsonl"), c.agentId);
     this.ledger = new Ledger(join(c.agentDir, "ledger.jsonl"), (r) => void c.link.ledger(r));
@@ -249,6 +254,7 @@ export class AgentRuntime {
     this.session.addMarker("task_start", { taskId: t.taskId });
     modes.set(t.mode ?? (p.mode as Mode), `task ${t.taskId}`);
     const loop = new AgentLoop({
+      tracer: this.tracer,
       llm: this.c.llm,
       session: this.session,
       ledger: this.ledger,

@@ -2,7 +2,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type AnyEvent, type EventInput, EventLog, type EventType, Outbox } from "@agileforge/events";
-import { NotFoundError, newId } from "@agileforge/shared";
+import { NotFoundError, newId, TraceWriter } from "@agileforge/shared";
 import { openControlStore, type ProjectRow, Repos, type Store } from "@agileforge/store";
 import { ensureProjectDirs, homeDir, type ProjectPaths, projectPaths, projectsDir } from "./paths.ts";
 
@@ -12,6 +12,8 @@ export class ProjectRuntime {
   readonly outbox: Outbox;
   /** Set by the daemon before it stops the workers: interrupted tasks are requeued, not blocked. */
   shuttingDown = false;
+  /** Full call traces written by the daemon process (LLM calls, memory/dataset routes): <project>/logs/trace/. */
+  readonly tracer: TraceWriter;
 
   constructor(
     readonly id: string,
@@ -19,6 +21,7 @@ export class ProjectRuntime {
     readonly paths: ProjectPaths,
     secrets: () => readonly string[] = () => [],
   ) {
+    this.tracer = new TraceWriter(join(paths.logs, "trace"), "daemon", secrets);
     this.repos = new Repos(store);
     this.log = new EventLog(store, { secrets });
     this.outbox = new Outbox(store);

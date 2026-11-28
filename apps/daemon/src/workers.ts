@@ -80,6 +80,7 @@ export class WorkerSupervisor implements AgentHost {
         AF_DISPLAY_NAME: opts.displayName,
         AF_PROFILE: profilePath,
         AF_AGENT_DIR: paths.root,
+        AF_TRACE_DIR: join(rt.paths.logs, "trace"),
         AF_REPO: rt.project.repo_path,
         AF_SKILLS: skillsOf(rt, agentId).join(","),
         ...(this.d.autoApprove ? { AF_AUTO_APPROVE: "1" } : {}),

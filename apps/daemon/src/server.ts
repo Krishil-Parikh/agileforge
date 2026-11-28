@@ -31,6 +31,7 @@ import { memoryRoutes } from "./memory.ts";
 import { oversightRoutes } from "./oversight-api.ts";
 import { taskControlRoutes } from "./task-control.ts";
 import { teamRoutes } from "./team-api.ts";
+import { tracesRoutes } from "./traces-api.ts";
 import type { WorkerSupervisor } from "./workers.ts";
 
 export interface DaemonContext {
@@ -191,6 +192,7 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
     nudge: (rt) => void ctx.driver.advance(rt).catch(() => undefined),
   });
   teamRoutes(r, { getRt: (id) => ctx.hub.get(id), nudge: (rt) => void ctx.driver.advance(rt).catch(() => undefined) });
+  tracesRoutes(r, { hub: ctx.hub });
   documentsRoutes(r, {
     getRt: (id) => ctx.hub.get(id),
     approval: (rt, kind, title, payload) =>
@@ -230,6 +232,49 @@ export function buildRouter(ctx: DaemonContext): HttpRouter {
   return r;
 }
 
+/** Memory, graph and dataset routes are traced in full (query in, exactly what came back) — TUI and worker calls. */
+const TRACED = /^\/(?:internal\/)?projects\/([^/]+)\/(memory|graph|datasets)(\/|$)/;
+
+async function tracedHandle(ctx: DaemonContext, router: HttpRouter, req: Request): Promise<Response | undefined> {
+  const url = new URL(req.url);
+  const m = TRACED.exec(url.pathname);
+  if (!m || !ctx.hub.has(m[1]!)) return router.handle(req);
+  const started = Date.now();
+  const body =
+    req.method === "GET"
+      ? undefined
+      : await req
+          .clone()
+          .text()
+          .catch(() => undefined);
+  const res = await router.handle(req);
+  const text = res
+    ? await res
+        .clone()
+        .text()
+        .catch(() => "")
+    : "";
+  const parse = (t: string | undefined) => {
+    if (t === undefined || t === "") return t;
+    try {
+      return JSON.parse(t) as unknown;
+    } catch {
+      return t;
+    }
+  };
+  ctx.hub.get(m[1]!).tracer.write({
+    ts: started,
+    kind: "memory",
+    name: `${req.method} ${url.pathname.replace(`/projects/${m[1]}`, "")}`,
+    projectId: m[1]!,
+    durationMs: Date.now() - started,
+    ok: !!res && res.ok,
+    input: { query: Object.fromEntries(url.searchParams), ...(body !== undefined ? { body: parse(body) } : {}) },
+    output: { status: res?.status ?? 404, body: parse(text) },
+  });
+  return res;
+}
+
 export function serve(ctx: DaemonContext, port = 0) {
   const router = buildRouter(ctx);
   return Bun.serve({
@@ -242,7 +287,7 @@ export function serve(ctx: DaemonContext, port = 0) {
       const path = new URL(req.url).pathname;
       if (path.startsWith("/internal/")) {
         if (!ctx.workerTokens.has(token)) return fail(401, "unauthorized", "bad worker token");
-        return (await router.handle(req)) ?? fail(404, "not_found", path);
+        return (await tracedHandle(ctx, router, req)) ?? fail(404, "not_found", path);
       }
       if (path.startsWith("/llm/")) {
         if (token !== ctx.token && !ctx.workerTokens.has(token)) return fail(401, "unauthorized", "bad token");
@@ -250,7 +295,7 @@ export function serve(ctx: DaemonContext, port = 0) {
       }
       if (token !== ctx.token) return fail(401, "unauthorized", "bad token");
       try {
-        return (await router.handle(req)) ?? fail(404, "not_found", path);
+        return (await tracedHandle(ctx, router, req)) ?? fail(404, "not_found", path);
       } catch (e) {
         return fail(500, "internal", e instanceof AppError ? e.message : String(e));
       }

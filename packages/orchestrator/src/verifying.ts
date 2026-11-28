@@ -136,7 +136,12 @@ export function verifyingRunner(deps: VerifyingDeps): PhaseRunner {
                       `These tests PASSED on the final integrated build:\n${ev.tests.map((t) => `- ${t.id}`).join("\n")}\n\n` +
                       `Test sources:\n${ev.sources.map((s) => `"""\n${s}\n"""`).join("\n")}\n\n` +
                       "Do these tests actually exercise EVERY acceptance criterion (not just that code exists)? " +
-                      "covers=true only if each criterion is asserted. Give a one-sentence reason.",
+                      "covers=true only if each criterion is asserted against the application AS SHIPPED. A test " +
+                      "that changes the application under test to make a criterion pass (mounting routes or static " +
+                      "files, monkeypatching the code path being verified) or that only checks source files contain " +
+                      "certain strings does NOT cover that criterion. Give a one-sentence reason.",
+                    // Live run: REQ-008 "serving / returns the SPA" was judged MET from a test that mounted the
+                    // frontend inside its own fixture, while the real app answered GET / with 404.
                   ),
                 },
                 JudgeSchema,

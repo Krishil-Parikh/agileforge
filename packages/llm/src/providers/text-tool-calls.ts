@@ -15,6 +15,17 @@ const LOOKS_LIKE_CALL = /^\s*(\{|\[|```|<tool_call>)/;
 
 /** Parse `{"name","arguments"}` objects (bare, in a ``` fence, in <tool_call> tags, or as an array); else null. */
 export function parseTextToolCalls(text: string, offered: ReadonlySet<string>): TextCall[] | null {
+  return extractTextToolCalls(text, offered)?.calls ?? null;
+}
+
+/**
+ * The calls at the start of a reply, and the commentary after them (live run: `{"name": "edit", ...}} Edit
+ * splitter.py to implement...`). Calls must come first: prose before a call means it is not one.
+ */
+export function extractTextToolCalls(
+  text: string,
+  offered: ReadonlySet<string>,
+): { calls: TextCall[]; rest: string } | null {
   // The model's turn ends at the first result it invents or the first template token it leaks (live run: three calls,
   // then a made-up `<tool_response>` with a failing test, a "fix", a made-up pass and a git_commit with a fake sha).
   // Only the calls before that are real requests; the tools then return real results.
@@ -33,9 +44,15 @@ export function parseTextToolCalls(text: string, offered: ReadonlySet<string>): 
     chunks.push(body);
   }
   const out: TextCall[] = [];
+  let rest = "";
   for (const c of chunks) {
-    const values = jsonValues(c);
-    if (!values) return null;
+    const parsed = jsonValues(c);
+    if (!parsed) return null;
+    const values = parsed.values;
+    if (parsed.rest) {
+      if (tagged.length) return null;
+      rest = parsed.rest;
+    }
     for (const item of values.flatMap((v) => (Array.isArray(v) ? v : [v]))) {
       if (!item || typeof item !== "object") return null;
       const o = item as { name?: unknown; arguments?: unknown; parameters?: unknown };
@@ -45,18 +62,21 @@ export function parseTextToolCalls(text: string, offered: ReadonlySet<string>): 
       out.push({ name: o.name, args: parsed as Record<string, unknown> });
     }
   }
-  return out.length ? out : null;
+  return out.length ? { calls: out, rest } : null;
 }
 
-/** One or more JSON values written back to back (whitespace between them only); null if anything else is there. */
-function jsonValues(s: string): unknown[] | null {
+/** JSON values written back to back at the start of `s`, and any text after them; null if `s` starts otherwise. */
+function jsonValues(s: string): { values: unknown[]; rest: string } | null {
   const out: unknown[] = [];
   let i = 0;
   while (i < s.length) {
     while (i < s.length && /\s/.test(s[i]!)) i++;
     if (i >= s.length) break;
     const open = s[i];
-    if (open !== "{" && open !== "[") return null;
+    if (open !== "{" && open !== "[") {
+      if (!out.length) return null;
+      return { values: out, rest: s.slice(i).trim() };
+    }
     let depth = 0;
     let inStr = false;
     let j = i;
@@ -80,7 +100,7 @@ function jsonValues(s: string): unknown[] | null {
     }
     i = j + 1;
   }
-  return out.length ? out : null;
+  return out.length ? { values: out, rest: "" } : null;
 }
 
 function safeObject(s: string): unknown {
@@ -120,9 +140,10 @@ export async function* recoverTextToolCalls(
       continue;
     }
     if (ev.type === "done" && held) {
-      const calls = sawRealCall ? null : parseTextToolCalls(held, names);
-      if (calls) {
-        for (const c of calls) {
+      const found = sawRealCall ? null : extractTextToolCalls(held, names);
+      if (found) {
+        if (found.rest) yield { type: "text_delta", text: found.rest };
+        for (const c of found.calls) {
           const id = `text_call_${++n}`;
           yield { type: "tool_call_start", id, name: c.name };
           yield { type: "tool_call_delta", id, argsJsonDelta: JSON.stringify(c.args) };

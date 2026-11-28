@@ -1,6 +1,6 @@
 // Live run: qwen2.5-coder:7b answered a tools request with the call as JSON text; the agent ended its turn.
 import { expect, test } from "bun:test";
-import { parseTextToolCalls, recoverTextToolCalls } from "../src/providers/text-tool-calls.ts";
+import { extractTextToolCalls, parseTextToolCalls, recoverTextToolCalls } from "../src/providers/text-tool-calls.ts";
 import type { StreamEvent } from "../src/types.ts";
 
 const offered = new Set(["skill_load", "write_file", "git_commit"]);
@@ -34,7 +34,11 @@ test("parse: bare, fenced, tagged and array forms; unknown tools and prose are r
   // Live run: a leaked chat-template token after the call, and two calls written back to back.
   expect(parseTextToolCalls(`${bare}\n<|im_start|>\n`, offered)?.length).toBe(1);
   expect(parseTextToolCalls(`${bare}\n{"name": "git_commit", "arguments": {"message": "m"}}`, offered)?.length).toBe(2);
-  expect(parseTextToolCalls(`${bare}\nand then I will commit`, offered)).toBeNull();
+  // Live run: commentary after the calls ("…}} Edit splitter.py to implement…") is kept as text; the calls run.
+  expect(extractTextToolCalls(`${bare}\nand then I will commit`, offered)).toEqual({
+    calls: [{ name: "skill_load", args: { name: "read_csv_file" } }],
+    rest: "and then I will commit",
+  });
   // Live run: the model invents the results of its own calls. Only the calls before the first invented result count.
   const session = [
     '{"name": "write_file", "arguments": {"path": "t.py", "content": "x"}}',

@@ -22,6 +22,10 @@ permissions:
     "git status*": allow
     "git diff*": allow
     "git log*": allow
+    "git show*": allow
+    "git ls-files*": allow
+    "git ls-tree*": allow
+    "git blame*": allow
     "rm -rf *": deny
     "git push*": deny
     "git merge*": deny

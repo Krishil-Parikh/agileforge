@@ -23,7 +23,7 @@ import { assignTask } from "./a2a-ops.ts";
 import type { ProjectRuntime } from "./hub.ts";
 import { requestMerge } from "./integrator.ts";
 import { agentPaths } from "./paths.ts";
-import { branchFor, type TaskCard, taskCardYaml, writablePaths } from "./task-card.ts";
+import { branchFor, type TaskCard, TEST_GLOBS, taskCardYaml, writablePaths } from "./task-card.ts";
 import { classifyFailureByRules } from "./utility.ts";
 
 /** Spawns/locates the worker process for an agent; implemented by the daemon's supervisor. */
@@ -200,7 +200,7 @@ export async function runSingleTask(
             (feedback ? `\n# QA feedback from the previous attempt:\n# ${feedback.split("\n").join("\n# ")}\n` : ""),
           worktree: info.path,
           branch,
-          allowedPaths: writablePaths(card),
+          allowedPaths: [...new Set([...writablePaths(card), ...TEST_GLOBS])],
           acceptance: card.acceptance,
           reqIds: card.req_ids,
           ...(mode ? { mode } : {}),

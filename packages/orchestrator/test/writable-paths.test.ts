@@ -64,3 +64,13 @@ test("the drift detector judges against the same writable paths the worker enfor
   expect(taskPaths(spec)).toEqual(expect.arrayContaining(["backend/seed.py", "tests/test_seed.py", "conftest.py"]));
   expect(taskPaths("allowed_paths: [a/**, b.ts]")).toEqual(["a/**", "b.ts"]); // not a card: regex fallback
 });
+
+test("test files are always writable by the agent, but never part of the path leases", async () => {
+  const { TEST_GLOBS } = await import("../src/task-card.ts");
+  const card = { allowed_paths: ["splitter.py"], test_command: undefined };
+  expect(writablePaths(card)).toEqual(["splitter.py"]); // leases stay narrow
+  const globs = TEST_GLOBS.map((g) => new Bun.Glob(g));
+  for (const f of ["tests/test_loader.py", "test_splitter.py", "src/a.test.ts", "pkg/x_test.go"])
+    expect(globs.some((g) => g.match(f))).toBe(true);
+  expect(globs.some((g) => g.match("splitter/loader.py"))).toBe(false);
+});

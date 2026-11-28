@@ -1,5 +1,5 @@
 // run_tests: detects the project's test runner and returns structured per-test results (JUnit XML where possible).
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { normalizePytest, pytestWithJUnit } from "@agileforge/shared";
@@ -36,7 +36,15 @@ export function detectRunner(root: string): Runner | null {
   if (pkg?.devDependencies?.jest || pkg?.scripts?.test?.includes("jest"))
     return { name: "jest", junit: false, command: (_j, f) => `npx jest${f ? ` -t "${f}"` : ""}` };
   if (pkg?.scripts?.test) return { name: "npm", junit: false, command: () => "npm test --silent" };
-  if (has("pyproject.toml") || has("pytest.ini") || has("setup.cfg") || has("tests"))
+  // A young Python repo has no config yet, only .py files (live run: "no test runner detected" in a new project).
+  const pyFiles = () => {
+    try {
+      return readdirSync(root).some((f) => f.endsWith(".py"));
+    } catch {
+      return false;
+    }
+  };
+  if (has("pyproject.toml") || has("pytest.ini") || has("setup.cfg") || has("tests") || pyFiles())
     return {
       name: "pytest",
       junit: true,

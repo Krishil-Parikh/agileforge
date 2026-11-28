@@ -35,6 +35,22 @@ export const branchFor = (c: Pick<TaskCard, "id" | "title">) =>
  * limited to backend/*.py while its gate was `pytest tests/test_seed.py`, so the developer could never create the
  * test the gate needs. Only file-like tokens are added (they contain a "/" or "\" or end in a source extension).
  */
+/**
+ * Test files the agent may create or change on any task, whatever its allowed_paths say (live run: a 7B scrum
+ * master allowed only splitter.py, so the developer could not write the tests the PRD requires). Not part of the
+ * path leases: every task claiming tests/** would serialise parallel work.
+ */
+export const TEST_GLOBS = [
+  "tests/**",
+  "test/**",
+  "**/test_*.py",
+  "**/*_test.py",
+  "**/*.test.ts",
+  "**/*.test.js",
+  "**/*.spec.ts",
+  "**/*_test.go",
+];
+
 export function writablePaths(c: Pick<TaskCard, "allowed_paths" | "test_command">): string[] {
   const out = [...c.allowed_paths];
   for (const tok of (c.test_command ?? "").split(/\s+/)) {

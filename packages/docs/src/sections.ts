@@ -59,6 +59,12 @@ export function checkSections(kind: DocKind, md: string): string[] {
     else idxs.push(i);
   }
   for (let i = 1; i < idxs.length; i++) if (idxs[i]! <= idxs[i - 1]!) problems.push(`out of order: ${req[i]}`);
+  // Every requirement needs testable acceptance criteria: the verifier judges MET against them (live run: a 7B
+  // model wrote four REQs with descriptions only).
+  if (kind === "PRD")
+    for (const r of extractRequirements(md))
+      if (!r.criteria.length || !/acceptance criteria/i.test(md.split(`### ${r.id}`)[1]?.split("\n### ")[0] ?? ""))
+        problems.push(`${r.id} has no "Acceptance criteria:" bullet list`);
   return problems;
 }
 

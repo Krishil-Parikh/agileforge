@@ -10,3 +10,22 @@ test("outer markdown fence, echoed preamble and trailing chatter are removed; in
   expect(unwrapDoc(body)).toBe(body);
   expect(unwrapDoc("Here is the doc:\n\n# PRD\n\n## Problem\np")).toBe("# PRD\n\n## Problem\np");
 });
+
+test("diagramFrom keeps only the diagram from a chatty repair reply", async () => {
+  const { diagramFrom } = await import("../src/mermaid.ts");
+  const d = "flowchart TD;\n  A -->|x| B";
+  expect(diagramFrom(`Flowchart:\n\`\`\`mermaid\n${d}\n\`\`\`\n\n(Note: I added labels.)`)).toBe(d);
+  expect(diagramFrom(`Here you go:\n${d}`)).toBe(d);
+  expect(diagramFrom(d)).toBe(d);
+});
+
+test("a PRD requirement without acceptance criteria fails the section check", async () => {
+  const { checkSections } = await import("../src/sections.ts");
+  const head = ["Problem", "Users", "Goals", "Requirements", "Non-goals", "Success metrics"];
+  const doc = (req: string) =>
+    `# P\n${head.map((h) => (h === "Requirements" ? `## ${h}\n${req}` : `## ${h}\nx`)).join("\n")}`;
+  expect(checkSections("PRD", doc("### REQ-001: Load\nReads the CSV."))).toEqual([
+    'REQ-001 has no "Acceptance criteria:" bullet list',
+  ]);
+  expect(checkSections("PRD", doc("### REQ-001: Load\nReads it.\nAcceptance criteria:\n- line 8 skipped"))).toEqual([]);
+});

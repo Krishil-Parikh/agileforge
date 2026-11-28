@@ -87,7 +87,9 @@ test("fixMermaid splices author corrections back in and stops after 2 retries wi
   const r2 = await fixMermaid(broken, "TA", stubborn, { validator: v });
   expect(r2.retries).toBe(2);
   expect(r2.remaining.length).toBeGreaterThan(0);
-  expect(r2.md).toContain("flowchart LR-1");
+  // A repair that still fails never replaces the block (a chatty reply once made a diagram worse).
+  expect(r2.md).toBe(broken);
+  expect(r2.fixed).toBe(0);
 });
 
 test("fixMermaid drops empty author answers instead of wiping the block", async () => {

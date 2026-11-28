@@ -189,6 +189,29 @@ export interface MermaidFixResult {
 }
 
 /** Send broken blocks back to the author with the parser error, ≤2 retries, splicing replacements into the doc. */
+const DIAGRAM_START =
+  /^\s*(flowchart|graph|sequenceDiagram|erDiagram|classDiagram|stateDiagram(-v2)?|gantt|pie|journey|mindmap|timeline|gitGraph|quadrantChart|requirementDiagram|C4\w*)\b/;
+
+/** The diagram in a model's reply: the first fenced block if there is one, from the first diagram keyword on. */
+export function diagramFrom(reply: string): string {
+  const fenced = /```(?:mermaid)?[ \t]*\n([\s\S]*?)\n?```/i.exec(reply);
+  let body = (fenced ? fenced[1]! : reply).trim();
+  const lines = body.split("\n");
+  const start = lines.findIndex((l) => DIAGRAM_START.test(l));
+  if (start > 0) body = lines.slice(start).join("\n").trim();
+  // A nested fence inside the block (```mermaid ... ```mermaid ...): keep the innermost diagram.
+  if (/```/.test(body)) {
+    const inner = body.replace(/^[\s\S]*?```(?:mermaid)?[ \t]*\n/i, "");
+    if (inner !== body) return diagramFrom(inner);
+    return body
+      .split("\n")
+      .filter((l) => !/^\s*```/.test(l))
+      .join("\n")
+      .trim();
+  }
+  return body;
+}
+
 export async function fixMermaid(
   md: string,
   docName: string,
@@ -205,11 +228,11 @@ export async function fixMermaid(
     retries++;
     for (const prob of problems) {
       const prompt = author.render("doc-mermaid-fix", { doc: docName, error: prob.error, diagram: prob.code });
-      const answer = (await author.write(prompt, `doc-mermaid-fix:${docName}`))
-        .replace(/^```(?:mermaid)?\s*\n?/i, "")
-        .replace(/\n?```\s*$/i, "")
-        .trim();
+      const answer = diagramFrom(await author.write(prompt, `doc-mermaid-fix:${docName}`));
       if (!answer) continue;
+      // Only a repair that validates replaces the block: a reply with chatter around a nested fence once made
+      // the diagram worse ("Flowchart:" + a second ```mermaid + a "(Note: ...)" paragraph).
+      if ((await checkMermaid(`\`\`\`mermaid\n${answer}\n\`\`\``, validator)).length) continue;
       const blocks = extractMermaid(working);
       const block = blocks.find((b) => b.i === prob.i);
       if (!block) continue;

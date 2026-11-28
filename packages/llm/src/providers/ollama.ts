@@ -4,6 +4,7 @@ import { isEmbeddingModelName, type ModelCatalog, ollamaModelInfo } from "../mod
 import type { ModelRef } from "../types.ts";
 import { piBackedStream } from "./pi-provider.ts";
 import type { Provider, ProviderStreamRequest } from "./provider.ts";
+import { recoverTextToolCalls } from "./text-tool-calls.ts";
 
 interface TagModel {
   name: string;
@@ -102,9 +103,14 @@ export class OllamaProvider implements Provider {
       });
       if (r.ok) {
         const j = (await r.json()) as { model_info?: Record<string, unknown>; parameters?: string };
-        const fromParams = /num_ctx\s+(\d+)/.exec(j.parameters ?? "")?.[1];
-        const fromInfo = Object.entries(j.model_info ?? {}).find(([k]) => k.endsWith(".context_length"))?.[1];
-        n = Number(fromParams ?? fromInfo ?? n) || n;
+        const fromParams = Number(/num_ctx\s+(\d+)/.exec(j.parameters ?? "")?.[1] ?? 0);
+        const fromInfo = Number(
+          Object.entries(j.model_info ?? {}).find(([k]) => k.endsWith(".context_length"))?.[1] ?? 0,
+        );
+        // model_info is the model's maximum; without num_ctx the server runs OLLAMA_CONTEXT_LENGTH (default 4096)
+        // and truncates silently. Budget for what the server really does so compaction keeps prompts inside it.
+        const server = Number(process.env.OLLAMA_CONTEXT_LENGTH ?? 0) || 4096;
+        n = fromParams || Math.min(fromInfo || server, server);
       }
     } catch {}
     this.ctxCache.set(model, n);
@@ -112,6 +118,11 @@ export class OllamaProvider implements Provider {
   }
 
   stream(req: ProviderStreamRequest) {
+    const offered = ((req.tools ?? []) as unknown as Array<{ name: string }>).map((t) => t.name);
+    return recoverTextToolCalls(this.piStream(req), offered);
+  }
+
+  private piStream(req: ProviderStreamRequest) {
     return piBackedStream(
       {
         api: "openai-completions",

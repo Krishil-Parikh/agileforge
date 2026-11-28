@@ -8,6 +8,7 @@ import {
   chooseGeminiChain,
   createKeyStore,
   detectOllama,
+  ensureContextVariant,
   keysPath,
   listGeminiModels,
   llmYaml,
@@ -83,7 +84,7 @@ export async function configureGemini(key: string | undefined): Promise<{ chain:
 }
 
 /** Ollama only (no Gemini key): every profile on the local model. */
-export async function configureOllamaOnly(model?: string): Promise<{ chain: string[] }> {
+export async function configureOllamaOnly(model?: string): Promise<{ chain: string[]; contextModel?: string }> {
   const installed = await detectOllama();
   if (installed === null) throw new AppError("bad_request", "Ollama is not running (start it with `ollama serve`)");
   if (!model) return { chain: writeChain([], true, []) };
@@ -99,7 +100,11 @@ export async function configureOllamaOnly(model?: string): Promise<{ chain: stri
       `${name} cannot call tools, and every virtualpod agent works through tools. Pick a model whose ` +
         '`ollama show` lists "tools" under Capabilities, e.g. qwen2.5-coder:7b, qwen3:8b or llama3.1:8b.',
     );
-  return { chain: writeChain([], name, []) };
+  // A variant with a real context window: the OpenAI-compatible endpoint would cut every prompt at 4096 tokens.
+  const local = await ensureContextVariant(name).catch((e) => {
+    throw new AppError("bad_request", `${e instanceof Error ? e.message : String(e)}`);
+  });
+  return { chain: writeChain([], local, []), ...(local !== name ? { contextModel: local } : {}) };
 }
 
 function writeChain(

@@ -86,6 +86,45 @@ export async function ollamaToolSupport(
   }
 }
 
+/** Context window agents get from a local model (system prompt + tools + task + history need far more than 4096). */
+export const OLLAMA_AGENT_CONTEXT = 16_384;
+
+/** `qwen2.5-coder:7b` → `qwen2.5-coder-16k:7b` (the same naming people use by hand, e.g. qwen3-16k). */
+export function contextVariantName(model: string, ctx = OLLAMA_AGENT_CONTEXT): string {
+  const [name, tag] = model.split(":");
+  const k = `${Math.round(ctx / 1024)}k`;
+  return `${name}-${k}${tag && tag !== "latest" ? `:${tag}` : ""}`;
+}
+
+/**
+ * Ollama's OpenAI-compatible endpoint (the one agents use) runs every model at the server default context, 4096
+ * tokens unless OLLAMA_CONTEXT_LENGTH was set before Ollama started, and ignores per-request num_ctx. Prompts are cut
+ * silently (live run: every developer turn was exactly 4096 input tokens and the model lost its tools). A variant
+ * whose Modelfile sets num_ctx shares the weights (nothing is downloaded) and is honoured by that endpoint.
+ * Returns the model to use: the original when it already has a large enough num_ctx, else the variant.
+ */
+export async function ensureContextVariant(
+  model: string,
+  ctx = OLLAMA_AGENT_CONTEXT,
+  f: typeof fetch = fetch,
+  base = process.env.OLLAMA_HOST ?? "http://127.0.0.1:11434",
+): Promise<string> {
+  const url = base.replace(/\/$/, "");
+  const show = await f(`${url}/api/show`, { method: "POST", body: JSON.stringify({ model }) });
+  if (show.ok) {
+    const params = ((await show.json()) as { parameters?: string }).parameters ?? "";
+    const have = Number(/num_ctx\s+(\d+)/.exec(params)?.[1] ?? 0);
+    if (have >= ctx) return model;
+  }
+  const variant = contextVariantName(model, ctx);
+  const res = await f(`${url}/api/create`, {
+    method: "POST",
+    body: JSON.stringify({ model: variant, from: model, parameters: { num_ctx: ctx }, stream: false }),
+  });
+  if (!res.ok) throw new Error(`could not create ${variant}: ${res.status} ${await res.text()}`);
+  return variant;
+}
+
 /** ~/.agileforge/llm.yaml for the chosen chain: every profile primary = first, the rest as fallbacks, Ollama last. */
 export function llmYaml(chain: readonly string[], ollama: boolean | string): string {
   const ref = (provider: string, model: string) => `{ provider: ${provider}, model: ${JSON.stringify(model)} }`;

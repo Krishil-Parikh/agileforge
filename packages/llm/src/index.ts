@@ -41,10 +41,13 @@ export { estimateTextTokens, estimateTokens } from "./usage/tokens.ts";
 export const PACKAGE_NAME = "@agileforge/llm";
 export {
   chooseGeminiChain,
+  contextVariantName,
   detectOllama,
+  ensureContextVariant,
   type GeminiModel,
   listGeminiModels,
   llmYaml,
+  OLLAMA_AGENT_CONTEXT,
   ollamaToolSupport,
   writeModelEntries,
 } from "./setup.ts";

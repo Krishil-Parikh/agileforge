@@ -106,7 +106,15 @@ export async function runSetup(
         );
         return 1;
       }
-      ({ chain } = await client.post<{ chain: string[] }>("/setup/ollama", ollamaModel ? { model: ollamaModel } : {}));
+      const r = await client.post<{ chain: string[]; contextModel?: string }>(
+        "/setup/ollama",
+        ollamaModel ? { model: ollamaModel } : {},
+      );
+      chain = r.chain;
+      if (r.contextModel)
+        out(
+          `${green("✓")} created ${bold(r.contextModel)} ${dim("(same weights, 16k context: Ollama's default 4096 would cut every agent prompt)")}`,
+        );
     } else {
       out(dim("checking the key with Google…"));
       const r = await client.post<{ chain: string[]; models: number }>("/setup/gemini", key ? { key } : {});

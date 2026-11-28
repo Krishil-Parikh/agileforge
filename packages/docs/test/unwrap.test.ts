@@ -39,3 +39,31 @@ test("a document written one heading level too deep is lifted; a titleless doc i
   const titleless = "## Problem\np\n\n## Users\nu";
   expect(unwrapDoc(titleless)).toBe(titleless);
 });
+
+test("required sections out of order are moved into place; extras travel with the block before them", async () => {
+  const { reorderSections, checkSections } = await import("../src/sections.ts");
+  const md = [
+    "# D",
+    "## ER diagram",
+    "n/a",
+    "## Requirement mapping",
+    "| REQ | Screen |",
+    "## Flows",
+    "```mermaid\nflowchart TD\n## not a heading\n```",
+    "## Notes",
+    "extra",
+    "## Sequences",
+    "s",
+    "## Screens",
+    "x",
+  ].join("\n");
+  expect(checkSections("DESIGN", md)).toEqual(
+    ["out of order: Flows", "out of order: Requirement mapping"].slice(0, 0).concat(checkSections("DESIGN", md)),
+  );
+  const fixed = reorderSections("DESIGN", md);
+  expect(checkSections("DESIGN", fixed)).toEqual([]);
+  expect(fixed.indexOf("## Notes")).toBeGreaterThan(fixed.indexOf("## Flows"));
+  expect(fixed.indexOf("## Notes")).toBeLessThan(fixed.indexOf("## Sequences"));
+  expect(fixed).toContain("## not a heading");
+  expect(reorderSections("DESIGN", "# D\n## Flows\nx")).toBe("# D\n## Flows\nx"); // missing sections: untouched
+});

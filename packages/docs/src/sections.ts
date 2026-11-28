@@ -59,6 +59,36 @@ function liftHeadings(md: string): string {
   return lines.map((l, i) => (isHeading[i] ? l.slice(shift) : l)).join("\n");
 }
 
+/**
+ * All required sections present but out of order (live run: DESIGN put "Requirement mapping" before "Screens")
+ * → move whole `##` blocks into the required order. Extra sections travel with the block before them. Nothing is
+ * rewritten, so this is safe to do instead of spending a model retry.
+ */
+export function reorderSections(kind: DocKind, md: string): string {
+  const req = REQUIRED_SECTIONS[kind].map((x) => x.toLowerCase());
+  const lines = md.split("\n");
+  const blocks: { head: string | null; lines: string[] }[] = [{ head: null, lines: [] }];
+  let fence = false;
+  for (const l of lines) {
+    if (/^\s*```/.test(l)) fence = !fence;
+    if (!fence && l.startsWith("## ")) blocks.push({ head: l.slice(3).trim().toLowerCase(), lines: [l] });
+    else blocks.at(-1)!.lines.push(l);
+  }
+  const heads = blocks.map((x) => x.head);
+  if (!req.every((r) => heads.includes(r))) return md;
+  const seen = new Set<string>();
+  let key = -1;
+  const keyed = blocks.map((x, i) => {
+    if (i === 0) return { x, key: -1, i };
+    const k = x.head && !seen.has(x.head) ? req.indexOf(x.head) : -1;
+    if (x.head) seen.add(x.head);
+    if (k >= 0) key = k;
+    return { x, key, i };
+  });
+  keyed.sort((a, b) => a.key - b.key || a.i - b.i);
+  return keyed.flatMap((k) => k.x.lines).join("\n");
+}
+
 /** Every `## ` heading in the document, in order, trimmed. */
 export function headings(md: string): string[] {
   return md

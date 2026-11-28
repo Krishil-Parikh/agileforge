@@ -91,3 +91,32 @@ test("runStandup: three-field items, no_update respected, chair summary written 
   expect(host.events.some((e) => e.type === "meeting.started")).toBe(true);
   expect(host.events.some((e) => e.type === "meeting.ended" && e.payload.summaryPath === r.path)).toBe(true);
 });
+
+test("each participant's prompt carries its own tasks and the last standup (live run: invented work)", async () => {
+  const host = new StandHost();
+  const seen = new Map<string, string>();
+  const orig = host.structured.bind(host);
+  host.structured = (async (pp: { id: string }, req: { prompt: string }, schema: unknown) => {
+    seen.set(pp.id, req.prompt);
+    return orig(pp as never, req as never, schema as never);
+  }) as typeof host.structured;
+  host.answers = {
+    "dev-1": { done: [], doing: ["T-801"], blockers: [], no_update: false },
+    "qa-1": { done: [], doing: [], blockers: [], no_update: true },
+  };
+  const m = new Meeting(
+    host,
+    standupSpec("standup-5-4", p("sm", "scrum_master"), [p("dev-1", "developer"), p("qa-1", "qa")]),
+  );
+  await runStandup(m, {
+    sprint: 5,
+    number: 4,
+    mergedSince: [],
+    lastStandup: "# Standup 3",
+    mine: (id) => (id === "dev-1" ? "T-801 Close gap REQ-008 (working)" : ""),
+    write: () => {},
+    render: (_n, v) => `mine=${v.mine} | last=${v.last}`,
+  });
+  expect(seen.get("dev-1")).toBe("mine=T-801 Close gap REQ-008 (working) | last=# Standup 3");
+  expect(seen.get("qa-1")).toContain("mine=(no tasks assigned to you)");
+});

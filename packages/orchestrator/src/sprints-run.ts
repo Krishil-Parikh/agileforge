@@ -3,7 +3,7 @@
 // standup ceremony on the k-merges/t-minutes rule (Â§16.7) with the standup_complete checkpoint, and exit on
 // all-done or timebox. SprintReview: demo/verdict ceremony â†’ review.md. Retro: ceremony â†’ retro.md + team
 // agreements (fed to prompts via project_inputs) + backlog grooming note, then next sprint or verification.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   agreementsPrompt,
@@ -263,6 +263,12 @@ export function sprintActiveRunner(deps: SprintRunDeps): PhaseRunner {
           sprint: sprint.number,
           number: n,
           mergedSince: tasks.filter((x) => x.row.stage === "done").map((x) => `${x.row.id} ${x.row.title}`),
+          mine: (agentId) =>
+            tasks
+              .filter((x) => x.row.assigned_agent_id === agentId)
+              .map((x) => `${x.row.id} ${x.row.title} (${x.row.stage})`)
+              .join("\n"),
+          ...(last?.number ? { lastStandup: previousStandup(rt, sprint.number, last.number) } : {}),
           write: (path, content) => writeFileTo(rt, path, content),
           render: ceremony,
         });
@@ -400,4 +406,14 @@ export function retroRunner(deps: SprintRunDeps): PhaseRunner {
       };
     },
   };
+}
+
+/** The previous standup's summary (same sprint) for the "Your last standup" section. */
+function previousStandup(rt: ProjectRuntime, sprint: number, n: number): string {
+  try {
+    const rel = `.team-memory/sprints/sprint-${String(sprint).padStart(2, "0")}/standups/standup-${n}.md`;
+    return readFileSync(join(rt.project.repo_path, rel), "utf8").slice(0, 4000);
+  } catch {
+    return "(first standup)";
+  }
 }

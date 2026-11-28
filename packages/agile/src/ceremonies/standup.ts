@@ -71,6 +71,8 @@ export async function runStandup(
     number: number;
     mergedSince: string[];
     lastStandup?: string;
+    /** This participant's own work (assigned tasks and their stages): what the answer must be grounded in. */
+    mine?: (participantId: string) => string;
     write: (path: string, content: string) => void;
     render: (name: string, vars: Record<string, string>) => string;
     now?: string;
@@ -86,6 +88,9 @@ export async function runStandup(
       "agent.role": p.role,
       merged: o.mergedSince.join("\n") || "(nothing since the last standup)",
       last: o.lastStandup ?? "(first standup)",
+      // Live run: with no context of their own, agents invented work ("verifying the data ingestion pipeline
+      // against /docs/schema-v2.json") in a project that has neither.
+      mine: o.mine?.(p.id) || "(no tasks assigned to you)",
     });
     items[p.id] = await m.host.structured(p, { prompt, purpose: "standup" }, StandupItem);
   }

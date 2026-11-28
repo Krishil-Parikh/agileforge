@@ -60,6 +60,33 @@ export interface DirectOptions {
   repo?: string;
   approveLocalDownload?: (model: string) => Promise<boolean>;
   sleep?: (ms: number) => Promise<void>;
+  /** Called once per finished call with the exact request and the complete answer (the daemon's call trace). */
+  trace?: (t: LLMCallTrace) => void;
+}
+
+/** One LLM call as it really happened: every message, tool and parameter sent, and everything that came back. */
+export interface LLMCallTrace {
+  attribution: ChatRequest["attribution"];
+  startedAt: number;
+  durationMs: number;
+  request: {
+    profile?: string;
+    model?: { provider: string; model: string };
+    messages: unknown[];
+    tools?: unknown[];
+    maxOutputTokens?: number;
+    temperature?: number;
+    reasoning?: string;
+  };
+  response: {
+    model?: { provider: string; model: string };
+    stopReason?: string;
+    text: string;
+    reasoning?: string;
+    toolCalls: { id: string; name: string; args: unknown }[];
+    usage?: Usage;
+  };
+  error?: string;
 }
 
 export interface ProxyOptions {
@@ -99,6 +126,7 @@ export class DirectLLM implements LLMClient {
       ...(opts.budget ? { budget: opts.budget } : {}),
       ...(opts.sleep ? { sleep: opts.sleep } : {}),
     });
+    this.onTrace = opts.trace;
     this.embeddings = new Embeddings({
       registry: this.registry,
       catalog: this.catalog,
@@ -107,14 +135,18 @@ export class DirectLLM implements LLMClient {
     });
   }
 
+  /** Set after construction when the trace target depends on the caller (the daemon wires its writers). */
+  onTrace: ((t: LLMCallTrace) => void) | undefined;
+
   stream(req: ChatRequest): AsyncIterable<StreamEvent> {
     const { tools, ...rest } = req;
-    return this.router.stream({ ...rest, ...(tools?.length ? { tools: toWireTools(tools) } : {}) });
+    return this.streamWire({ ...rest, ...(tools?.length ? { tools: toWireTools(tools) } : {}) });
   }
 
   /** Same as stream() but takes already-converted wire tools (used by the proxy server). */
   streamWire(req: WireChatRequest & { signal?: AbortSignal }): AsyncIterable<StreamEvent> {
-    return this.router.stream(req);
+    const src = this.router.stream(req);
+    return this.onTrace ? traced(src, req, this.onTrace) : src;
   }
 
   async complete(req: ChatRequest) {
@@ -141,6 +173,63 @@ export class DirectLLM implements LLMClient {
   /** Secrets for the redactor. */
   secrets(): string[] {
     return this.keys.secrets();
+  }
+}
+
+/** Messages as traced: everything kept, except inline binary (images) which is summarised by size. */
+function traceMessages(messages: readonly unknown[]): unknown[] {
+  return JSON.parse(
+    JSON.stringify(messages, (k, v) =>
+      (k === "data" || k === "base64") && typeof v === "string" && v.length > 2048 ? `[binary ${v.length} chars]` : v,
+    ),
+  ) as unknown[];
+}
+
+/** Passes every event through untouched and reports the finished call once (also on error or abort). */
+async function* traced(
+  src: AsyncIterable<StreamEvent>,
+  req: WireChatRequest,
+  emit: (t: LLMCallTrace) => void,
+): AsyncGenerator<StreamEvent> {
+  const startedAt = Date.now();
+  const response: LLMCallTrace["response"] = { text: "", toolCalls: [] };
+  let error: string | undefined;
+  try {
+    for await (const ev of src) {
+      if (ev.type === "text_delta") response.text += ev.text;
+      else if (ev.type === "reasoning_delta") response.reasoning = (response.reasoning ?? "") + ev.text;
+      else if (ev.type === "tool_call_end") response.toolCalls.push({ id: ev.id, name: ev.name, args: ev.args });
+      else if (ev.type === "usage") response.usage = ev.usage;
+      else if (ev.type === "done") {
+        response.model = ev.model;
+        response.stopReason = ev.stopReason;
+      } else if (ev.type === "error") error = `${ev.error.kind}: ${ev.error.message}`;
+      yield ev;
+    }
+  } catch (e) {
+    error = e instanceof Error ? e.message : String(e);
+    throw e;
+  } finally {
+    try {
+      emit({
+        attribution: req.attribution,
+        startedAt,
+        durationMs: Date.now() - startedAt,
+        request: {
+          ...(req.profile ? { profile: req.profile } : {}),
+          ...(req.model ? { model: req.model } : {}),
+          messages: traceMessages(req.messages),
+          ...(req.tools?.length ? { tools: req.tools } : {}),
+          ...(req.maxOutputTokens !== undefined ? { maxOutputTokens: req.maxOutputTokens } : {}),
+          ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
+          ...(req.reasoning ? { reasoning: req.reasoning } : {}),
+        },
+        response,
+        ...(error ? { error } : {}),
+      });
+    } catch {
+      /* tracing never breaks a call */
+    }
   }
 }
 

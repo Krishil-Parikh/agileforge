@@ -239,3 +239,29 @@ test("a daily-quota 429 parks the model for the stated wait: later calls skip st
   expect(p.requests.length).toBe(1); // no retries, and the second call never knocked on the parked model
   expect(backup.requests.length).toBe(2);
 });
+
+test("call trace: the exact request and the complete answer, once per call, also on error", async () => {
+  const traces: import("../src/index.ts").LLMCallTrace[] = [];
+  const p = new FakeProvider({
+    turns: [fake.toolCall("read", { path: "a.ts" }), fake.text("done"), fake.error("auth")],
+  });
+  const registry = new ProviderRegistry().register(p).register(new FakeProvider({}, "backup"));
+  const llm = createLLM({
+    registry,
+    config: cfg(),
+    keys: noKeys,
+    catalog: new ModelCatalog(),
+    sleep: async () => {},
+    trace: (t) => traces.push(t),
+  });
+  const messages = [{ role: "user" as const, content: [{ type: "text" as const, text: "the full prompt" }] }];
+  await llm.complete({ profile: "dev", messages, attribution });
+  await llm.complete({ profile: "dev", messages, maxOutputTokens: 99, attribution });
+  expect(traces.length).toBe(2);
+  expect(traces[0]!.request.messages).toEqual(messages);
+  expect(traces[0]!.request.profile).toBe("dev");
+  expect(traces[0]!.response.toolCalls).toEqual([{ id: expect.any(String), name: "read", args: { path: "a.ts" } }]);
+  expect(traces[1]!.response.text).toBe("done");
+  expect(traces[1]!.request.maxOutputTokens).toBe(99);
+  expect(traces[0]!.attribution).toEqual(attribution);
+});

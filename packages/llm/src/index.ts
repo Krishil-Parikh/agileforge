@@ -9,6 +9,7 @@ export {
   type DirectOptions,
   defaultRegistry,
   handleProxyRequest,
+  type LLMCallTrace,
   type LLMClient,
   ProxyLLM,
   type ProxyOptions,

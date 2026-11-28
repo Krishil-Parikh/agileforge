@@ -2,7 +2,7 @@
 // provided model call that sees the previous documents so they stay consistent. Required-section validation with
 // one retry per doc. The host (orchestrator) injects `render` (prompts/ceremonies) and `write` (model call) —
 // `docs` may not import llm or agents (TA §6.3).
-import { checkSections, type DocKind } from "./sections.ts";
+import { checkSections, type DocKind, unwrapDoc } from "./sections.ts";
 
 export interface DocAuthor {
   write(prompt: string, purpose: string): Promise<string>;
@@ -52,7 +52,7 @@ export async function generateDoc(
     ...(prior.ta ? { ta: prior.ta } : {}),
   };
   const base = author.render(PURPOSES[kind], vars);
-  let doc = (await author.write(base, PURPOSES[kind])).trim();
+  let doc = unwrapDoc(await author.write(base, PURPOSES[kind]));
   let problems = checkSections(kind, doc);
   if (problems.length) {
     const note = o.retryNote ? `\n${o.retryNote(kind, problems)}` : "";
@@ -60,7 +60,7 @@ export async function generateDoc(
       `${base}\n\nYour previous answer failed validation:\n- ${problems.join("\n- ")}\n` +
       "Rewrite the complete document with every required section present and in order." +
       note;
-    doc = (await author.write(retry, `${PURPOSES[kind]}:retry`)).trim();
+    doc = unwrapDoc(await author.write(retry, `${PURPOSES[kind]}:retry`));
     problems = checkSections(kind, doc);
   }
   if (problems.length) throw new Error(`${kind} still invalid after retry: ${problems.join("; ")}`);

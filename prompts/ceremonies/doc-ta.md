@@ -20,4 +20,9 @@ Required sections, in this order, as `##` headings:
 7. Risks
 8. Requirement mapping — a table `| REQ | Component |` with a row for every REQ id in the PRD
 
-Write only the markdown document. No preamble.
+Sections the project does not have (the PRD's Non-goals or the problem statement rule them out, e.g. no database,
+no HTTP API, no UI): keep the `##` heading and write one line, `Not applicable: <reason>`. Never invent a
+database schema, endpoints or screens the project does not have.
+For a command-line tool, list the commands (name, arguments, output format) under APIs instead of OpenAPI.
+
+Write only the markdown document, starting with the `#` title. No preamble, no surrounding code fence.

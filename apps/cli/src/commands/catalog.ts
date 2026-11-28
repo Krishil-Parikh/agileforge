@@ -75,7 +75,14 @@ export function registerCatalog(): void {
         const id = spec.project ? await resolveProject(client, project) : null;
         const r = await spec.run(client, id, posArgs);
         if (r.message) out(green(r.message));
-        if (r.data !== undefined && !r.message) out(JSON.stringify(r.data, null, 2));
+        // A document reads as markdown, not as a JSON string full of 
+.
+        const doc = r.data as { content?: unknown; kind?: unknown; approved?: unknown } | undefined;
+        if (doc && typeof doc.content === "string" && !r.message)
+          out(`${doc.content}
+
+${dim(`— ${String(doc.kind ?? "")}${doc.approved ? " · approved" : " · not approved yet"}`)}`);
+        else if (r.data !== undefined && !r.message) out(JSON.stringify(r.data, null, 2));
         return 0;
       },
     });

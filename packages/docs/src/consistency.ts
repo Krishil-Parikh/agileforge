@@ -3,7 +3,14 @@
 // (≤2), adopting a rewritten doc only when its required sections survive. Pure text; the host injects render+write.
 import type { DocAuthor, DocSet } from "./generate.ts";
 import { extractMermaid } from "./mermaid.ts";
-import { checkSections, type DocKind, extractEndpoints, extractReqIds, extractTables } from "./sections.ts";
+import {
+  checkSections,
+  type DocKind,
+  extractEndpoints,
+  extractReqIds,
+  extractTables,
+  unwrapDoc,
+} from "./sections.ts";
 
 export interface ConsistencyFinding {
   check: "req-coverage" | "er-ddl" | "api-ta";
@@ -114,7 +121,7 @@ export async function fixConsistency(
         content: working[byKind[kind]],
         others,
       });
-      const rewritten = (await author.write(prompt, `doc-consistency:${kind}`)).trim();
+      const rewritten = unwrapDoc(await author.write(prompt, `doc-consistency:${kind}`));
       if (!rewritten || checkSections(kind, rewritten).length) continue;
       working[byKind[kind]] = rewritten;
     }

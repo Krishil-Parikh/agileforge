@@ -228,6 +228,13 @@ export function smeReviewRunner(): PhaseRunner {
       if (files.some((f) => getDoc(fs, f) === null)) return { next: "docs_draft", detail: "documents missing" };
       if (loadReview(rt).openRequests().length) return { next: "docs_draft", detail: "SME change requests open" };
       if (files.every((f) => isApproved(fs, f))) return { next: "sprint_planning", detail: "all approved" };
+      rt.emit({
+        type: "project.waiting",
+        payload: {
+          reason: "review and approve the PRD, technical approach and design",
+          hint: `press 5 in the app, or run: virtualpod docs open prd -p ${rt.project.name}, then virtualpod docs approve -p ${rt.project.name}`,
+        },
+      });
       return { detail: "waiting for SME on the Documents screen" };
     },
   };

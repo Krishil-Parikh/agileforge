@@ -17,6 +17,28 @@ export const REQUIRED_SECTIONS: Record<DocKind, string[]> = {
   DESIGN: ["ER diagram", "Flows", "Sequences", "Screens", "Requirement mapping"],
 };
 
+/**
+ * The document itself, without wrappers small models add (live run, qwen2.5-coder:7b): the whole doc inside one
+ * ```markdown fence, a preamble echoed from the prompt ("## Current DESIGN.md"), chatter after the closing fence.
+ * The nested fences also hid a broken mermaid block from the diagram check.
+ */
+export function unwrapDoc(md: string): string {
+  let s = md.trim();
+  const lines = s.split("\n");
+  const open = lines.findIndex((l, k) => k < 4 && /^```(?:markdown|md)\s*$/i.test(l.trim()));
+  if (open >= 0) {
+    let close = lines.length - 1;
+    while (close > open && lines[close]!.trim() !== "```") close--;
+    const inner = lines.slice(open + 1, close);
+    const fences = inner.filter((l) => /^\s*```/.test(l)).length;
+    // Balanced inner fences: `close` is the outer fence. Otherwise the outer fence was never closed.
+    s = (close > open && fences % 2 === 0 ? inner : lines.slice(open + 1)).join("\n").trim();
+  }
+  const h1 = s.search(/^# /m);
+  if (h1 > 0 && h1 < 400) s = s.slice(h1);
+  return s.trim();
+}
+
 /** Every `## ` heading in the document, in order, trimmed. */
 export function headings(md: string): string[] {
   return md

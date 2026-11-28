@@ -144,3 +144,23 @@ test("git_commit leaves out files outside the task's paths (leases hold at commi
     "nothing to commit inside this task's allowed paths (left out: api/generated.pyc)",
   ]);
 });
+
+test("git_commit survives a stray venv: thousands of outside paths are unstaged in chunks, summarised", async () => {
+  const { mkdirSync } = await import("node:fs");
+  const c = ctx();
+  Bun.spawnSync(["git", "init", "-q"], { cwd: c.root });
+  mkdirSync(join(c.root, "backend"), { recursive: true });
+  mkdirSync(join(c.root, "venv", "Lib", "site-packages", "pkg_with_a_long_directory_name"), { recursive: true });
+  writeFileSync(join(c.root, "backend", "seed.py"), "x = 1\n");
+  for (let i = 0; i < 1500; i++)
+    writeFileSync(join(c.root, "venv", "Lib", "site-packages", "pkg_with_a_long_directory_name", `module_${i}.py`), "");
+  const scoped = {
+    ...c,
+    checkWrite: (p: string) => (p.split("\\").join("/").includes("/backend/") ? undefined : "outside backend/**"),
+  };
+  const r = await invoke(builtinTools().get("git_commit")!, { type: "feat", summary: "seed" }, scoped);
+  expect(r.isError).toBeFalsy();
+  expect(r.content).toContain("(1480 more)");
+  const files = Bun.spawnSync(["git", "show", "--name-only", "--format="], { cwd: c.root }).stdout.toString().trim();
+  expect(files).toBe("backend/seed.py");
+}, 120_000);

@@ -81,12 +81,15 @@ export const gitCommitTool = defineTool({
         .map((s) => s.trim())
         .filter(Boolean);
       for (const f of staged) if (ctx.checkWrite(resolve(ctx.root, f))) outside.push(f);
-      if (outside.length) git(ctx, ["reset", "-q", "--", ...outside]);
+      // Chunked: a stray venv/ or node_modules/ is thousands of paths, past Windows' ~32 KB command line.
+      for (let i = 0; i < outside.length; i += 200) git(ctx, ["reset", "-q", "--", ...outside.slice(i, i + 200)]);
     }
+    const leftOut = () =>
+      `${outside.slice(0, 20).join(", ")}${outside.length > 20 ? `, … (${outside.length - 20} more)` : ""}`;
     if (!git(ctx, ["diff", "--staged", "--quiet"]).code)
       return {
         content: outside.length
-          ? `nothing to commit inside this task's allowed paths (left out: ${outside.join(", ")})`
+          ? `nothing to commit inside this task's allowed paths (left out: ${leftOut()})`
           : "nothing to commit",
         isError: true,
       };
@@ -118,7 +121,7 @@ export const gitCommitTool = defineTool({
     const sha = git(ctx, ["rev-parse", "HEAD"]).out.trim();
     const note =
       (gate.degraded.length ? ` (diagnostics not checked: ${gate.degraded.join(", ")})` : "") +
-      (outside.length ? ` (left out, outside this task's paths: ${outside.join(", ")})` : "");
+      (outside.length ? ` (left out, outside this task's paths: ${leftOut()})` : "");
     return {
       content: `committed ${sha.slice(0, 7)} ${a.type}: ${a.summary}${note}`,
       details: { sha, lsp: gate, ...(outside.length ? { leftOut: outside } : {}) },

@@ -199,3 +199,24 @@ test("loop: every tool call is traced in full (args, complete result, decision);
   expect(recs[0]!.taskId).toBe("T-1");
   expect(recs[1]!.meta?.decision).toBe("denied");
 });
+
+test("loop: getFollowUpMessages continues a run that would stop (pi agent-loop), until it returns none", async () => {
+  // Live run: a local model replied with prose and a code block, the turn ended, nothing was written.
+  const s = setup([
+    fake.text("Here is the code:\n```python\nprint(1)\n```"),
+    fake.toolCall("write", { path: "a.py", content: "print(1)\n" }, "c1"),
+    fake.text("written"),
+  ]);
+  let asked = 0;
+  const r = await s
+    .loop(
+      {},
+      {
+        getFollowUpMessages: () => (asked++ === 0 ? [userText("Nothing is written yet. Use the tools.")] : []),
+      },
+    )
+    .run([userText("create a.py")]);
+  expect(r).toMatchObject({ stopReason: "done", turns: 3, finalText: "written" });
+  expect(readFileSync(join(s.root, "a.py"), "utf8")).toBe("print(1)\n");
+  expect(asked).toBe(2);
+});

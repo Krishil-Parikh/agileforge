@@ -45,6 +45,11 @@ export interface LoopDeps {
   ask?: (reason: string, call: { tool: string; args: unknown }) => Promise<boolean>;
   /** Full tool-call trace (arguments and complete result); memory/graph/dataset tools are recorded as "memory". */
   tracer?: TraceWriter;
+  /**
+   * pi's `getFollowUpMessages`: asked when the agent would stop and no follow-ups are queued. Returning messages
+   * continues the run with them (the worker nudges a task agent that stopped with nothing committed).
+   */
+  getFollowUpMessages?: () => Message[] | Promise<Message[]>;
 }
 
 export type StopReason = "done" | "max_turns" | "aborted" | "error" | "budget";
@@ -196,7 +201,9 @@ export class AgentLoop {
         }
         pending = this.d.queue.takeSteering();
       }
-      const follow = this.d.queue.takeFollowUps();
+      let follow = this.d.queue.takeFollowUps();
+      // Agent would stop here. Check for follow-up messages (pi agent-loop.ts, getFollowUpMessages).
+      if (!follow.length) follow = (await this.d.getFollowUpMessages?.()) ?? [];
       if (!follow.length) break;
       pending = follow;
     }

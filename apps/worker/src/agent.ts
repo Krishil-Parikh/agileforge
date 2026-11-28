@@ -253,7 +253,35 @@ export class AgentRuntime {
     this.session.setLeaf(null);
     this.session.addMarker("task_start", { taskId: t.taskId });
     modes.set(t.mode ?? (p.mode as Mode), `task ${t.taskId}`);
+    // A small local model often "answers" with prose and a code block instead of calling tools, and the turn ends
+    // with nothing written (live run, qwen2.5-coder:7b: three attempts gone in 25 s). While nothing is committed,
+    // nudge it back to the tools a couple of times, inside the same session so it keeps its context.
+    let nudges = 0;
+    const MAX_NUDGES = 2;
+    const committed = () => {
+      const r = Bun.spawnSync(["git", "rev-list", "--count", "integrated..HEAD"], { cwd: t.worktree });
+      return r.exitCode !== 0 || Number(r.stdout.toString().trim()) > 0;
+    };
+    const getFollowUpMessages = () => {
+      if (p.role === "verifier" || t.mode === "integration" || nudges >= MAX_NUDGES || committed()) return [];
+      nudges++;
+      return [
+        {
+          role: "user" as const,
+          content: [
+            {
+              type: "text" as const,
+              text:
+                "You stopped, but nothing is written or committed yet: text in your reply does not change any file. " +
+                "Do the work now through the tools, one call at a time: `write` or `edit` the files, `run_tests`, " +
+                "then `git_commit`. Reply with a tool call, not an explanation.",
+            },
+          ],
+        },
+      ];
+    };
     const loop = new AgentLoop({
+      getFollowUpMessages,
       tracer: this.tracer,
       llm: this.c.llm,
       session: this.session,

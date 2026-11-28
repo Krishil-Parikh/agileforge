@@ -11,6 +11,8 @@ export interface EventPayloads {
   "project.completed": { integratedSha: string };
   /** The lifecycle is stopped on a decision only the SME can make (live run: nothing said so, the run "did not work"). */
   "project.waiting": { reason: string; hint: string };
+  /** A lifecycle phase threw; it is retried a few times before the run waits for the SME. */
+  "project.error": { phase: string; message: string; attempt: number; willRetry: boolean };
   // agent.*
   "agent.spawned": { role: string; displayName: string; pid?: number };
   "agent.status_changed": { from: string; to: string };

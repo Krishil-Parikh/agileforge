@@ -34,9 +34,29 @@ export function unwrapDoc(md: string): string {
     // Balanced inner fences: `close` is the outer fence. Otherwise the outer fence was never closed.
     s = (close > open && fences % 2 === 0 ? inner : lines.slice(open + 1)).join("\n").trim();
   }
+  s = liftHeadings(s);
   const h1 = s.search(/^# /m);
   if (h1 > 0 && h1 < 400) s = s.slice(h1);
   return s.trim();
+}
+
+/** `## Title` / `### Section` / `#### REQ-001` (live run, qwen2.5-coder:7b) → `#` / `##` / `###`. Code fences kept. */
+function liftHeadings(md: string): string {
+  const lines = md.split("\n");
+  let fence = false;
+  const levels: number[] = lines.map((l) => {
+    if (/^\s*```/.test(l)) fence = !fence;
+    const m = !fence && /^(#{1,6}) /.exec(l);
+    return m ? m[1]!.length : 0;
+  });
+  const hs = levels.filter((n) => n > 0);
+  const min = Math.min(7, ...hs);
+  // Only a title written too deep: one heading at the top level, first, everything else below it. A doc with
+  // correct `##` sections and no title is left alone.
+  if (min <= 1 || min === 7 || hs[0] !== min || hs.filter((n) => n === min).length !== 1) return md;
+  const isHeading = levels.map((n) => n > 0);
+  const shift = min - 1;
+  return lines.map((l, i) => (isHeading[i] ? l.slice(shift) : l)).join("\n");
 }
 
 /** Every `## ` heading in the document, in order, trimmed. */

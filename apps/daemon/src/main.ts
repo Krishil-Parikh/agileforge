@@ -127,7 +127,7 @@ export async function startDaemon(opts: StartOptions = {}): Promise<RunningDaemo
         .advance(rt)
         .catch((e) => log(`lifecycle nudge ${rt.id}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`)),
     );
-  const driver = new LifecycleDriver().register(
+  const driver = new LifecycleDriver({ log }).register(
     initializingRunner,
     preflightRunner(opts.preflightAuto ? { auto: opts.preflightAuto } : {}),
     ingestingRunner({ embedder, ...(opts.codeOnlyGraph ? {} : { graphLLM }) }),

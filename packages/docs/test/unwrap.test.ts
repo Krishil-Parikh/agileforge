@@ -29,3 +29,13 @@ test("a PRD requirement without acceptance criteria fails the section check", as
   ]);
   expect(checkSections("PRD", doc("### REQ-001: Load\nReads it.\nAcceptance criteria:\n- line 8 skipped"))).toEqual([]);
 });
+
+test("a document written one heading level too deep is lifted; a titleless doc is left alone", () => {
+  const deep =
+    "## Expense Splitter\n\n### Problem\np\n\n### Requirements\n#### REQ-001: Load\n```\n## not a heading\n```";
+  expect(unwrapDoc(deep)).toBe(
+    "# Expense Splitter\n\n## Problem\np\n\n## Requirements\n### REQ-001: Load\n```\n## not a heading\n```",
+  );
+  const titleless = "## Problem\np\n\n## Users\nu";
+  expect(unwrapDoc(titleless)).toBe(titleless);
+});

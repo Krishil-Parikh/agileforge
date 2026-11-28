@@ -60,6 +60,8 @@ export function plainLine(ev: AnyEvent, o: { plain?: boolean } = {}): string | n
       return `${t} ${who} ${yellow(g("⚑", "APPROVAL"))} ${p.title}`;
     case "approval.resolved":
       return `${t} ${who} approval ${p.status}${p.approvalId ? dim(` ${p.approvalId}`) : ""}`;
+    case "project.error":
+      return `${t} ${who} ${red(g("✕", "ERROR"))} ${p.phase} failed: ${oneLine(p.message, 160)}${p.willRetry ? dim(` (attempt ${p.attempt}, retrying)`) : ""}`;
     case "project.waiting":
       return `${t} ${who} ${yellow(g("⏸", "WAITING"))} waiting for you: ${p.reason} ${dim(`(${p.hint})`)}`;
     case "project.phase_changed":

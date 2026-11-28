@@ -47,26 +47,37 @@ function world() {
   return { rt, act, log, task, emit };
 }
 
-test("loop ladder: debugging → advisor → human (one approval)", async () => {
+test("loop ladder: debugging → advisor → human (one approval), one step per gap, per task", async () => {
   const { rt, act, log, task, emit } = world();
   task("T-1", "working", "dev-01");
-  const loopAlert = () =>
+  let clock = Date.now();
+  const loopAlert = (taskId = "T-1", gapMs = 0) => {
+    clock += gapMs;
     emit({
       type: "supervisor.alert",
       agentId: "dev-01",
-      taskId: "T-1",
+      taskId,
       payload: { detector: "loop", severity: "warn", message: "read called 3×" },
     });
+    rt.store.run("UPDATE events SET ts = $t WHERE seq = (SELECT MAX(seq) FROM events)", { t: clock });
+  };
+  // a burst of alerts is one loop being handled: only the first step
   loopAlert();
+  loopAlert("T-1", 5_000);
+  loopAlert("T-1", 5_000);
   expect((await superviseTick(rt, act)).map((x) => x.action)).toEqual(["debugging"]);
-  loopAlert();
+  loopAlert("T-1", 3 * 60_000);
   expect((await superviseTick(rt, act)).map((x) => x.action)).toEqual(["advisor"]);
-  loopAlert();
-  loopAlert();
+  loopAlert("T-1", 3 * 60_000);
+  loopAlert("T-1", 1_000);
   expect((await superviseTick(rt, act)).map((x) => x.action)).toEqual(["human"]);
   expect(log.filter((l) => l.startsWith("steer dev-01"))).toHaveLength(2);
   expect(rt.repos.approvals.where({ project_id: rt.id, kind: "custom_guidance" })).toHaveLength(1);
   expect(await superviseTick(rt, act)).toEqual([]); // its own alerts are not re-read as loop reports
+  // the agent's next task starts at the bottom of the ladder
+  task("T-2", "working", "dev-01");
+  loopAlert("T-2", 10_000);
+  expect((await superviseTick(rt, act)).map((x) => x.action)).toEqual(["debugging"]);
 });
 
 test("stall: ping, then restart; activity resets", async () => {

@@ -47,10 +47,14 @@ export interface Finding {
 
 interface State {
   cursor: number;
-  loop: Record<string, number>; // agentId → ladder step taken
+  // `${agentId}|${taskId}` → ladder step taken and when (older states stored a bare step per agent)
+  loop: Record<string, number | { step: number; at: number }>;
   stall: Record<string, { at: number; step: number }>; // agentId → last stall action
   done: string[]; // one-shot keys already acted on (burn:T-1, chatter:thread, scope:T-1, drift:T-1)
 }
+
+/** A loop alert inside this window after the last step is the same loop still being handled: no climb. */
+export const LOOP_STEP_GAP_MS = 120_000;
 
 interface EventRow {
   seq: number;
@@ -85,8 +89,16 @@ export async function superviseTick(
     if (e.type !== "supervisor.alert" || !e.agent_id) continue;
     const p = payload(e);
     if (p.detector !== "loop" || p.action) continue; // our own alerts carry `action`
-    const step = (st.loop[e.agent_id] ?? 0) + 1;
-    st.loop[e.agent_id] = step;
+    // Per agent AND task (a new task starts at the bottom), and one step per LOOP_STEP_GAP_MS: the guard often
+    // fires several alerts in a burst, which used to climb debugging → advisor → human within seconds, before the
+    // agent had read the first nudge (live run).
+    const key = `${e.agent_id}|${e.task_id ?? "-"}`;
+    const prevRaw = st.loop[key];
+    const prev = typeof prevRaw === "number" ? { step: prevRaw, at: 0 } : prevRaw;
+    const at = e.ts ?? Date.now();
+    if (prev && at - prev.at < LOOP_STEP_GAP_MS) continue;
+    const step = (prev?.step ?? 0) + 1;
+    st.loop[key] = { step, at };
     const why = String(p.message ?? "");
     if (step === 1) {
       await act.steer(

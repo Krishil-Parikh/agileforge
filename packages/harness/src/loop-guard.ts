@@ -34,6 +34,9 @@ export interface LoopGuardOptions {
   window?: number;
   /** Tools that legitimately repeat (polling a background job). */
   exemptTools?: readonly string[];
+  /** Tools that change files: a turn using one starts a fresh count (re-reading or re-testing after an edit is
+   * progress, not a loop — the upstream guard likewise resets on any different turn). */
+  resetTools?: readonly string[];
 }
 
 export type LoopDetection =
@@ -44,6 +47,7 @@ export class LoopGuard {
   readonly #threshold: number;
   readonly #window: number;
   readonly #exempt: ReadonlySet<string>;
+  readonly #reset: ReadonlySet<string>;
   #turn = 0;
   readonly #calls: Array<{ turn: number; hash: string }> = [];
   readonly #errors = new Map<string, number>();
@@ -53,6 +57,7 @@ export class LoopGuard {
     this.#threshold = Math.max(2, Math.trunc(o.threshold ?? 3));
     this.#window = Math.max(this.#threshold, Math.trunc(o.window ?? 10));
     this.#exempt = new Set(o.exemptTools ?? ["shell_status"]);
+    this.#reset = new Set(o.resetTools ?? ["write", "replace", "hashline", "edit", "apply_patch"]);
   }
 
   /** One completed turn: its calls and their results. Returns a detection the first time a pattern trips. */
@@ -61,7 +66,10 @@ export class LoopGuard {
     results: ReadonlyArray<{ callId: string; content: string; isError?: boolean }>,
   ): LoopDetection | null {
     this.#turn++;
-    const live = calls.filter((c) => !this.#exempt.has(c.name));
+    // Live run: an edit → run_tests → edit → run_tests cycle (3 passed · 1 failed, then fixing) was flagged as a
+    // loop and escalated to the human. Files changed, so earlier identical calls no longer count.
+    if (calls.some((c) => this.#reset.has(c.name))) this.#calls.length = 0;
+    const live = calls.filter((c) => !this.#exempt.has(c.name) && !this.#reset.has(c.name));
     for (const c of live)
       this.#calls.push({ turn: this.#turn, hash: JSON.stringify([c.name, canonicalizeToolCallValue(c.args)]) });
     while (this.#calls.length && this.#calls[0]!.turn <= this.#turn - this.#window) this.#calls.shift();

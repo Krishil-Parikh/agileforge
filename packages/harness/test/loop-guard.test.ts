@@ -40,3 +40,21 @@ test("same error text 3× (line numbers folded) → repeated_error", () => {
   const d = g.recordTurn([call("run_tests", { command: "bun test -t y" }, "4")], [fail("4", 14)]);
   expect(d).toMatchObject({ kind: "repeated_error", toolName: "run_tests", count: 3 });
 });
+
+test("edit → re-test cycles are progress, not a loop (live run: escalated to the human)", () => {
+  const { LoopGuard } = require("../src/loop-guard.ts") as typeof import("../src/loop-guard.ts");
+  const g = new LoopGuard();
+  const ok = [{ callId: "x", content: "FAIL · 3 passed · 1 failed" }];
+  for (let i = 0; i < 5; i++) {
+    expect(
+      g.recordTurn([{ name: "write", args: { path: "tests/test_api.py", content: `v${i}` }, id: "w" }], []),
+    ).toBeNull();
+    expect(g.recordTurn([{ name: "run_tests", args: {}, id: "x" }], ok)).toBeNull();
+    expect(g.recordTurn([{ name: "read", args: { path: "tests/test_api.py" }, id: "r" }], [])).toBeNull();
+  }
+  // without edits in between, the same call still trips at 3
+  const h = new LoopGuard();
+  h.recordTurn([{ name: "run_tests", args: {}, id: "x" }], ok);
+  h.recordTurn([{ name: "run_tests", args: {}, id: "x" }], ok);
+  expect(h.recordTurn([{ name: "run_tests", args: {}, id: "x" }], ok)?.kind).toBe("repeated_tool_call");
+});

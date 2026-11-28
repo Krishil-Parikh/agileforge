@@ -59,6 +59,15 @@ function hasFiles(root: string, pattern: string): boolean {
 export function withJUnit(command: string, junit: string): { command: string; junit: boolean } {
   if (/^bun test\b/.test(command.trim()) && !command.includes("--reporter"))
     return { command: `${command.trim()} --reporter=junit --reporter-outfile="${junit}"`, junit: true };
+  // pytest overrides too (live run: `pytest tests/test_seed.py` merged as "0 passed · 0 failed" — QA was blind to
+  // the counts and trusted the exit code alone). Simple commands only: no pipes/chains where the flag would land
+  // on the wrong program.
+  if (
+    /^(?:\S*python3?(?:\.exe)?\s+-m\s+pytest|\S*pytest(?:\.exe)?)(\s|$)/.test(command.trim()) &&
+    !/--junit-?xml/.test(command) &&
+    !/[|;&]/.test(command)
+  )
+    return { command: `${command.trim()} --junitxml="${junit}"`, junit: true };
   return { command, junit: false };
 }
 

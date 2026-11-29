@@ -4,6 +4,7 @@ import { classifyError } from "../reliability/classify.ts";
 import { normalizePi } from "../stream/normalize.ts";
 import type { StreamEvent } from "../types.ts";
 import { costOf } from "../usage/cost.ts";
+import { outputBudget } from "../usage/output-budget.ts";
 import { piNormalizeContext, piStream, toPiContext, toPiModel } from "./pi-bridge.ts";
 import type { ProviderStreamRequest } from "./provider.ts";
 
@@ -50,7 +51,8 @@ export async function* piBackedStream(cfg: PiBackedConfig, req: ProviderStreamRe
     const events = stream(model, context, {
       apiKey: cfg.apiKey(),
       ...(req.signal ? { signal: req.signal } : {}),
-      ...(req.maxOutputTokens ? { maxTokens: req.maxOutputTokens } : {}),
+      // Every pi-backed provider gets the room its own model has left (usage/output-budget.ts).
+      maxTokens: outputBudget(info, req.messages, tools),
       ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
       ...(req.reasoning && req.reasoning !== "off" && info.reasoning
         ? { reasoning: req.reasoning }

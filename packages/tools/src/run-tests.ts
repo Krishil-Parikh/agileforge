@@ -2,7 +2,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { normalizePytest, pytestWithJUnit } from "@agileforge/shared";
+import { normalizePytest, pytestPython, pytestWithJUnit } from "@agileforge/shared";
 import { z } from "zod";
 import { capTail } from "./truncate.ts";
 import { defineTool, type TestCaseResult, type ToolContext } from "./types.ts";
@@ -13,7 +13,7 @@ export interface Runner {
   junit: boolean;
 }
 
-export function detectRunner(root: string): Runner | null {
+export function detectRunner(root: string, py = "python"): Runner | null {
   const has = (f: string) => existsSync(join(root, f));
   const pkg = has("package.json")
     ? (JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
@@ -48,8 +48,7 @@ export function detectRunner(root: string): Runner | null {
     return {
       name: "pytest",
       junit: true,
-      command: (j, f) =>
-        `python -m pytest -q --continue-on-collection-errors --junitxml="${j}"${f ? ` -k "${f}"` : ""}`,
+      command: (j, f) => `${py} -m pytest -q --continue-on-collection-errors --junitxml="${j}"${f ? ` -k "${f}"` : ""}`,
     };
   if (has("go.mod")) return { name: "go", junit: false, command: () => "go test ./..." };
   if (has("Cargo.toml")) return { name: "cargo", junit: false, command: () => "cargo test" };
@@ -59,8 +58,7 @@ export function detectRunner(root: string): Runner | null {
     return {
       name: "pytest",
       junit: true,
-      command: (j, f) =>
-        `python -m pytest -q --continue-on-collection-errors --junitxml="${j}"${f ? ` -k "${f}"` : ""}`,
+      command: (j, f) => `${py} -m pytest -q --continue-on-collection-errors --junitxml="${j}"${f ? ` -k "${f}"` : ""}`,
     };
   return null;
 }
@@ -82,13 +80,13 @@ function hasFiles(root: string, pattern: string): boolean {
 }
 
 /** A custom `bun test …` command still gets JUnit output, so results stay structured. */
-function customRunner(command: string): Runner {
+function customRunner(command: string, py = "python"): Runner {
   if (/^bun test\b/.test(command.trim()) && !command.includes("--reporter"))
     return { name: "bun", junit: true, command: (j) => `${command.trim()} --reporter=junit --reporter-outfile="${j}"` };
   // pytest: the same shape the QA gate runs (project interpreter + JUnit), so a local pass means a QA pass.
-  if (pytestWithJUnit(command, "x"))
-    return { name: "pytest", junit: true, command: (j) => pytestWithJUnit(command, j)! };
-  return { name: "custom", junit: false, command: () => normalizePytest(command) };
+  if (pytestWithJUnit(command, "x", py))
+    return { name: "pytest", junit: true, command: (j) => pytestWithJUnit(command, j, py)! };
+  return { name: "custom", junit: false, command: () => normalizePytest(command, py) };
 }
 
 /** Minimal JUnit XML reader: <testcase name classname time> with <failure>/<error>/<skipped>. */
@@ -128,7 +126,9 @@ const decode = (s: string) =>
     .replace(/&amp;/g, "&");
 
 export async function runTests(ctx: ToolContext, filter?: string, command?: string) {
-  const runner = command ? customRunner(command) : detectRunner(ctx.root);
+  // Same interpreter as the QA gate (shared/python.ts), so a local pass means a QA pass.
+  const py = pytestPython();
+  const runner = command ? customRunner(command, py) : detectRunner(ctx.root, py);
   if (!runner)
     return {
       ok: false,

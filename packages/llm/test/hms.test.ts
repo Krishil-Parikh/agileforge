@@ -69,7 +69,7 @@ test("streams through the OpenAI-compatible endpoint with DeepSeek compat", asyn
       .join(""),
   ).toBe("391");
   expect(events.at(-1)?.type).toBe("done");
-});
+}, 60_000); // first test to load the vendored pi-ai adapter: slow under a full-suite run
 
 test("lists chat models only and reads HMS_API_KEY", async () => {
   const f = (async () =>

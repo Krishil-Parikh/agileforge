@@ -5,5 +5,6 @@ export * from "./redact.ts";
 export * from "./result.ts";
 export * from "./time.ts";
 export const PACKAGE_NAME = "@agileforge/shared";
+export { PYTHON_CANDIDATES, type PytestProbe, pytestPython } from "./python.ts";
 export { normalizePytest, pytestWithJUnit } from "./test-command.ts";
 export * from "./trace.ts";

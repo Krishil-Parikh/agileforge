@@ -56,7 +56,7 @@ test("streams through the OpenAI-compatible endpoint with DeepSeek compat", asyn
   expect(seen?.url).toBe("https://100milionseek.top/v1/chat/completions");
   expect(seen?.auth).toBe("Bearer hms-test");
   expect(seen?.body.model).toBe("deepseek-v4.1-flash-free");
-  expect(seen?.body.max_tokens).toBe(100);
+  expect(seen?.body.max_tokens).toBe(100 + 24_576); // answer budget + reasoning headroom
   expect(seen?.body.max_completion_tokens).toBeUndefined();
   expect(seen?.body.store).toBeUndefined();
   expect((seen!.body.messages as Array<{ role: string }>)[0]!.role).toBe("system");
@@ -89,4 +89,11 @@ test("100milionseek's busy/saturated answers are retryable overloads, not unknow
     '524 {"title":"Error 524: A timeout occurred"}',
   ])
     expect(classifyError("hms", new Error(m))).toMatchObject({ kind: "overloaded", retryable: true });
+});
+
+test("reasoning headroom keeps the caller's answer budget, capped at the 64K output limit", async () => {
+  const { hmsMaxTokens } = await import("../src/providers/hms.ts");
+  expect(hmsMaxTokens(4000)).toBe(28_576);
+  expect(hmsMaxTokens(undefined)).toBe(8192 + 24_576);
+  expect(hmsMaxTokens(60_000)).toBe(65_536);
 });

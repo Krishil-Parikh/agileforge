@@ -75,7 +75,21 @@ export class HmsProvider implements Provider {
         catalog: this.opts.catalog,
         compat: HMS_COMPAT,
       },
-      req,
+      { ...req, maxOutputTokens: hmsMaxTokens(req.maxOutputTokens) },
     );
   }
+}
+
+/** Reasoning headroom added to the caller's answer budget (see hmsMaxTokens). */
+export const HMS_REASONING_HEADROOM = 24_576;
+const HMS_MAX_OUTPUT = 65_536;
+
+/**
+ * The model always reasons (it ignores `thinking: {type: "disabled"}`) and reasoning counts against max_tokens, so a
+ * caller's answer budget is spent before the answer starts. Live run: the sprint backlog asked for 4000 tokens, got
+ * 4000 tokens of reasoning, empty text and stopReason max_tokens ("output is not JSON"). Output is free here, so the
+ * caller's budget is kept for the answer and reasoning gets headroom on top, within the model's 64K output limit.
+ */
+export function hmsMaxTokens(requested: number | undefined): number {
+  return Math.min(HMS_MAX_OUTPUT, (requested ?? 8192) + HMS_REASONING_HEADROOM);
 }

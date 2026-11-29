@@ -70,6 +70,18 @@ export const BUILTIN_MODELS: ModelInfo[] = [
     dim: 384,
   },
   {
+    // 100milionseek's free DeepSeek (GET /v1/models, 2026-11-29). Free within the daily allowance, so price 0.
+    provider: "hms",
+    id: "deepseek-v4.1-flash-free",
+    kind: "chat",
+    contextWindow: 198_000,
+    maxOutputTokens: 65_536,
+    reasoning: true,
+    tools: true,
+    vision: false,
+    price: { input: 0, output: 0, cachedInput: 0 },
+  },
+  {
     provider: "fake",
     id: "fake-model",
     kind: "chat",

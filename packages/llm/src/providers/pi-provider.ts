@@ -12,6 +12,8 @@ export interface PiBackedConfig {
   baseUrl: () => string;
   apiKey: () => string | undefined;
   catalog: ModelCatalog;
+  /** pi-ai compat overrides for OpenAI-compatible hosts pi does not auto-detect (merged over detectCompat). */
+  compat?: Record<string, unknown>;
   /** Optional adjustment of model info (e.g. discovered Ollama context window). */
   modelInfo?: (id: string) => Promise<ReturnType<ModelCatalog["get"]>>;
 }
@@ -32,7 +34,7 @@ export async function* piBackedStream(cfg: PiBackedConfig, req: ProviderStreamRe
       };
       return;
     }
-    const model = toPiModel(info, cfg.api, cfg.baseUrl());
+    const model = { ...toPiModel(info, cfg.api, cfg.baseUrl()), ...(cfg.compat ? { compat: cfg.compat } : {}) };
     const { systemPrompt, messages } = toPiContext(req.messages, ref, cfg.api);
     const tools = (req.tools ?? []) as unknown as Array<{
       name: string;

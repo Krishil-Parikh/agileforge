@@ -34,7 +34,7 @@ export type Profile = "dev" | "architect" | "judge" | "advisor" | "cheap" | "uti
 export const PROFILES: readonly Profile[] = ["dev", "architect", "judge", "advisor", "cheap", "utility"];
 
 export interface ModelRef {
-  provider: string; // "ollama" | "google" | "fake" | "local"
+  provider: string; // "ollama" | "google" | "hms" | "fake" | "local"
   model: string;
 }
 

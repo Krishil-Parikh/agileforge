@@ -27,6 +27,7 @@ export {
   recordingProvider,
 } from "./providers/fake.ts";
 export { GoogleProvider } from "./providers/google.ts";
+export { HMS_BASE, HMS_COMPAT, HmsProvider } from "./providers/hms.ts";
 export { OllamaProvider } from "./providers/ollama.ts";
 export { type Provider, ProviderRegistry, type ProviderStreamRequest } from "./providers/provider.ts";
 export { classifyError } from "./reliability/classify.ts";

@@ -8,6 +8,7 @@ import type { ModelCatalog } from "./models/catalog.ts";
 import { loadCatalog } from "./models/catalog.user.ts";
 import type { FakeProvider } from "./providers/fake.ts";
 import { GoogleProvider } from "./providers/google.ts";
+import { HmsProvider } from "./providers/hms.ts";
 import { OllamaProvider } from "./providers/ollama.ts";
 import { ProviderRegistry } from "./providers/provider.ts";
 import { type LLMConfig, loadLLMConfig } from "./routing/profiles.ts";
@@ -101,7 +102,8 @@ export type CreateLLMOptions = DirectOptions | ProxyOptions;
 export function defaultRegistry(catalog: ModelCatalog, keys: KeyStore): ProviderRegistry {
   return new ProviderRegistry()
     .register(new OllamaProvider({ catalog }))
-    .register(new GoogleProvider({ catalog, apiKey: () => keys.get("google") }));
+    .register(new GoogleProvider({ catalog, apiKey: () => keys.get("google") }))
+    .register(new HmsProvider({ catalog, apiKey: () => keys.get("hms") }));
 }
 
 export class DirectLLM implements LLMClient {

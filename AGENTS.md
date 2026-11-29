@@ -6,6 +6,6 @@
 4. **Dependency directions** are fixed (TA §6.3) and encoded in `.dependency-cruiser.cjs`.
 5. **Files < ~300 lines, one concern per file**, explicit names, no magic DI.
 6. **Copied code is labelled.** Verbatim copies live in `vendor/<source>/` with their LICENSE, and are recorded in `vendor/PROVENANCE.md`. Adapted files carry a header `// Adapted from <repo>@<sha>:<path> — <what changed>`.
-7. **LLM providers:** Ollama + Gemini (+ `fake` for tests, `local` ONNX for embeddings only).
+7. **LLM providers:** Ollama + Gemini + 100milionseek (`hms`, OpenAI-compatible DeepSeek, key `HMS_API_KEY`) (+ `fake` for tests, `local` ONNX for embeddings only).
 8. **Commits:** small, pushed, through `scripts/commit-as.sh <A|B>` (see `docs/plan/commit-protocol.md`).
 9. `bun run check` must pass before every push.

@@ -1,6 +1,6 @@
 # @agileforge/llm
 
-EVERYTHING LLM: providers (Ollama, Gemini, fake), model catalog, routing, streaming, structured output, cost, embeddings. The only package allowed to talk to a model provider.
+EVERYTHING LLM: providers (Ollama, Gemini, 100milionseek `hms`, fake), model catalog, routing, streaming, structured output, cost, embeddings. The only package allowed to talk to a model provider.
 
 ## Public API
 

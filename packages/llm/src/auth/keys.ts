@@ -7,6 +7,7 @@ import { agileforgeHome } from "../models/catalog.user.ts";
 
 const ENV_NAMES: Record<string, string[]> = {
   google: ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY"],
+  hms: ["HMS_API_KEY"],
 };
 
 export interface KeyStore {

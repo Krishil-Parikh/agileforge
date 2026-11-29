@@ -1,6 +1,7 @@
 // Flaky policy (plan P9-09; TA §19): a failing test is re-run once, in isolation, on the same candidate.
 // Pass on re-run ⇒ flaky: it does NOT block the merge, it is marked (for the QA screen's flaky list) and a
 // small fix task card is produced for the sprint backlog. Still failing ⇒ stable failure, blocks.
+import { pytestPython } from "@agileforge/shared";
 import { shell, type TestRun } from "./runner.ts";
 
 export interface FlakyOutcome {
@@ -20,16 +21,16 @@ export interface FlakyReport {
 }
 
 /** Build the scoped re-run command for one failed test (bun / vitest / pytest / cargo name patterns). */
-export function rerunCommand(runner: string, junitSafe: string): string {
+export function rerunCommand(runner: string, junitSafe: string, py = "python"): string {
   const name = junitSafe.split(">").pop()?.trim().replace(/"/g, "") ?? junitSafe;
   if (runner === "vitest") return `npx vitest run -t "${name}"`;
-  if (runner === "pytest") return `python -m pytest -k "${name.replace(/[^A-Za-z0-9_]+/g, " and ")}"`;
+  if (runner === "pytest") return `${py} -m pytest -k "${name.replace(/[^A-Za-z0-9_]+/g, " and ")}"`;
   if (runner === "cargo") return `cargo test ${name}`;
   return `bun test -t "${name}"`;
 }
 
 async function rerunOne(root: string, runner: string, testId: string, timeoutMs: number): Promise<number | null> {
-  const p = Bun.spawn(shell(rerunCommand(runner, testId)), {
+  const p = Bun.spawn(shell(rerunCommand(runner, testId, pytestPython())), {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",

@@ -3,7 +3,7 @@
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { normalizePytest, pytestWithJUnit } from "@agileforge/shared";
+import { normalizePytest, pytestPython, pytestWithJUnit } from "@agileforge/shared";
 
 export interface TestCase {
   id: string;
@@ -24,7 +24,11 @@ export interface TestRun {
   durationMs: number;
 }
 
-export function detectCommand(root: string, junit: string): { runner: string; command: string; junit: boolean } | null {
+export function detectCommand(
+  root: string,
+  junit: string,
+  py = "python",
+): { runner: string; command: string; junit: boolean } | null {
   const has = (f: string) => existsSync(join(root, f));
   const pkg = has("package.json")
     ? (JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
@@ -41,7 +45,7 @@ export function detectCommand(root: string, junit: string): { runner: string; co
     return {
       runner: "pytest",
       junit: true,
-      command: `python -m pytest -q --continue-on-collection-errors --junitxml="${junit}"`,
+      command: `${py} -m pytest -q --continue-on-collection-errors --junitxml="${junit}"`,
     };
   if (has("go.mod")) return { runner: "go", junit: false, command: "go test ./..." };
   if (has("Cargo.toml")) return { runner: "cargo", junit: false, command: "cargo test" };
@@ -52,7 +56,7 @@ export function detectCommand(root: string, junit: string): { runner: string; co
     return {
       runner: "pytest",
       junit: true,
-      command: `python -m pytest -q --continue-on-collection-errors --junitxml="${junit}"`,
+      command: `${py} -m pytest -q --continue-on-collection-errors --junitxml="${junit}"`,
     };
   return null;
 }
@@ -65,14 +69,14 @@ function hasFiles(root: string, pattern: string): boolean {
 }
 
 /** A card/project `bun test …` override still gets JUnit output for per-test results. */
-export function withJUnit(command: string, junit: string): { command: string; junit: boolean } {
+export function withJUnit(command: string, junit: string, py = "python"): { command: string; junit: boolean } {
   if (/^bun test\b/.test(command.trim()) && !command.includes("--reporter"))
     return { command: `${command.trim()} --reporter=junit --reporter-outfile="${junit}"`, junit: true };
   // pytest overrides too (live run: `pytest tests/test_seed.py` merged as "0 passed · 0 failed" — QA was blind to
   // the counts), run on the project's interpreter (`python -m pytest`; a bare `pytest` was another Python's).
-  const py = pytestWithJUnit(command, junit);
-  if (py) return { command: py, junit: true };
-  return { command: normalizePytest(command), junit: false };
+  const pyCmd = pytestWithJUnit(command, junit, py);
+  if (pyCmd) return { command: pyCmd, junit: true };
+  return { command: normalizePytest(command, py), junit: false };
 }
 
 export function parseJUnit(xml: string): TestCase[] {
@@ -115,7 +119,11 @@ export async function runSuite(
   opts: { override?: string; timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<TestRun> {
   const junit = join(mkdtempSync(join(tmpdir(), "af-qa-")), "junit.xml");
-  const det = opts.override ? { runner: "custom", ...withJUnit(opts.override, junit) } : detectCommand(root, junit);
+  // One interpreter for QA and the developer's run_tests: the first whose pytest really collects (shared/python.ts).
+  const py = pytestPython();
+  const det = opts.override
+    ? { runner: "custom", ...withJUnit(opts.override, junit, py) }
+    : detectCommand(root, junit, py);
   const started = Date.now();
   if (!det)
     return {

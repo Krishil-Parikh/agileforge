@@ -6,8 +6,13 @@ export interface RetryPolicy {
   maxMs: number;
 }
 export const DEFAULT_RETRY: RetryPolicy = { maxRetries: 3, baseMs: 1000, maxMs: 30_000 };
-/** A provider-requested wait up to this long is honoured on the same model; anything longer fails over now. */
-export const MAX_WAIT_MS = 65_000;
+/**
+ * A provider-requested wait up to this long is honoured on the same model; anything longer (a daily quota: "retry in
+ * 8h49m") fails over now. Five minutes covers per-minute limits and overload back-offs: live run, Cloudflare's 524 from
+ * an overloaded host says `"retry_after":120`, which the old 65 s cut-off read as a quota, so the router gave up after
+ * one attempt and the task blocked.
+ */
+export const MAX_WAIT_MS = 300_000;
 
 /** Delay before retry `attempt` (0-based), honouring provider retry-after; full jitter. */
 export function backoffMs(attempt: number, err: LLMError, p: RetryPolicy = DEFAULT_RETRY, rand = Math.random): number {

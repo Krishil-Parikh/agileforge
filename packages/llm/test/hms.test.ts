@@ -91,3 +91,17 @@ test("100milionseek's busy/saturated answers are retryable overloads, not unknow
   ])
     expect(classifyError("hms", new Error(m))).toMatchObject({ kind: "overloaded", retryable: true });
 });
+
+test("Cloudflare's 524 with retry_after 120 is retried on the same model, not treated as a daily quota", async () => {
+  const { classifyError } = await import("../src/reliability/classify.ts");
+  const { backoffMs, shouldRetry } = await import("../src/reliability/retry.ts");
+  const e = classifyError(
+    "hms",
+    new Error('524 {"title":"Error 524: A timeout occurred","status":524,"retryable":true,"retry_after":120}'),
+  );
+  expect(e).toMatchObject({ kind: "overloaded", retryable: true, retryAfter: 120 });
+  expect(shouldRetry(e, 0)).toBe(true);
+  expect(backoffMs(0, e)).toBe(120_250);
+  // A daily quota still fails over at once.
+  expect(shouldRetry({ ...e, kind: "rate_limited", retryAfter: 8 * 3600 }, 0)).toBe(false);
+});

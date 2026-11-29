@@ -2,7 +2,13 @@ import type { LLMError, LLMErrorKind } from "../types.ts";
 
 const RULES: Array<[RegExp, LLMErrorKind, boolean]> = [
   [/\b429\b|rate.?limit|quota|resource.?exhausted|too many requests/i, "rate_limited", true],
-  [/\b(503|529)\b|overloaded|unavailable|try again later/i, "overloaded", true],
+  // "service is busy" / "saturated": 100milionseek's 503 upstream_busy|upstream_saturated, whose message carries no
+  // status code (live run: classified unknown, so the router gave up on the first attempt). 524: Cloudflare timeout.
+  [
+    /\b(503|524|529)\b|overloaded|unavailable|try again (later|in a moment)|service is busy|upstream_(busy|saturated)/i,
+    "overloaded",
+    true,
+  ],
   [/\b(401|403)\b|api.?key|unauthori[sz]ed|permission denied|invalid.*credential/i, "auth", false],
   [
     /context.?(length|window)|too many tokens|maximum context|prompt is too long|exceeds.*token/i,

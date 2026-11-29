@@ -80,3 +80,13 @@ test("lists chat models only and reads HMS_API_KEY", async () => {
   expect(await new HmsProvider({ catalog: new ModelCatalog(), apiKey: () => undefined }).available()).toBe(false);
   expect(createKeyStore({ env: { HMS_API_KEY: "hms-x" }, path: "/nonexistent" }).get("hms")).toBe("hms-x");
 });
+
+test("100milionseek's busy/saturated answers are retryable overloads, not unknown errors", async () => {
+  const { classifyError } = await import("../src/reliability/classify.ts");
+  for (const m of [
+    "The service is busy right now. Please try again in a moment.",
+    "upstream_saturated",
+    '524 {"title":"Error 524: A timeout occurred"}',
+  ])
+    expect(classifyError("hms", new Error(m))).toMatchObject({ kind: "overloaded", retryable: true });
+});

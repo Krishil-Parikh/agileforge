@@ -190,7 +190,15 @@ export function docsDraftRunner(opts: DocsPhaseOptions): PhaseRunner {
       if (open.length)
         input.decisions += `\n\nSME change requests (address every one):\n${open.map((c) => `- [${c.doc} / ${c.section}] ${c.text}`).join("\n")}`;
       const docs = {} as DocSet;
+      // A doc the SME already approved is read-only (putDoc refuses it): keep it as written and revise only the
+      // others against it. Live run: the SME approved DESIGN, asked for PRD/TA changes, and every revision pass
+      // failed with "approved doc is read-only: DESIGN.md".
+      const locked = (kind: DocKind) => isApproved(fs, FILE[kind]) && getDoc(fs, FILE[kind]) !== null;
       for (const kind of ALL) {
+        if (locked(kind)) {
+          docs[KEY[kind]] = getDoc(fs, FILE[kind])!;
+          continue;
+        }
         let content = await generateDoc(kind, author, input, {
           ...(docs.prd ? { prd: docs.prd } : {}),
           ...(docs.ta ? { ta: docs.ta } : {}),
@@ -200,6 +208,7 @@ export function docsDraftRunner(opts: DocsPhaseOptions): PhaseRunner {
       }
       const fixed = await fixConsistency(docs, author, { maxRounds: 2 });
       for (const kind of ALL) {
+        if (locked(kind)) continue;
         const content = fixed.docs[KEY[kind]];
         const version = putDoc(fs, FILE[kind], content);
         registerDoc(rt, kind, version, content);

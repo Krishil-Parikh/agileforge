@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { putDoc } from "@agileforge/docs";
+import { getDoc, putDoc } from "@agileforge/docs";
 import type { LLMClient } from "@agileforge/llm";
 import { loadReview, saveReview } from "../src/docs-phase.ts";
 import {
@@ -248,6 +248,30 @@ test("docsDraftRunner: writes the three docs + registers rows, then smeReview ga
   for (const f of ["PRD.md", "TECHNICAL_APPROACH.md", "DESIGN.md"]) approveDoc(fs, f);
   const go = await smeReviewRunner().run({ rt, signal: new AbortController().signal });
   expect(go.next).toBe("sprint_planning");
+});
+
+test("docsDraftRunner: a revision pass keeps an SME-approved doc and rewrites only the others", async () => {
+  const { rt } = project();
+  const calls: string[] = [];
+  const llm = stubLLM({
+    "doc-prd": () => (calls.push("prd"), PRD_OK),
+    "doc-ta": () => (calls.push("ta"), TA_OK),
+    "doc-design": () => (calls.push("design"), DESIGN_OK),
+  });
+  await docsDraftRunner({ llm }).run({ rt, signal: new AbortController().signal });
+  const fs = docsFs(rt);
+  const { approveDoc } = await import("@agileforge/docs");
+  approveDoc(fs, "DESIGN.md");
+  const approved = getDoc(fs, "DESIGN.md");
+  const rv = loadReview(rt);
+  rv.comment("PRD.md", "Goals", "quantify");
+  saveReview(rt, rv);
+  calls.length = 0;
+  const out = await docsDraftRunner({ llm }).run({ rt, signal: new AbortController().signal });
+  expect(out.next).toBe("sme_review");
+  expect(calls).not.toContain("design");
+  expect(getDoc(fs, "DESIGN.md")).toBe(approved);
+  expect(loadReview(rt).openRequests()).toEqual([]);
 });
 
 test("driver: a nudge during a run is not lost — the runner runs once more (P10-15)", async () => {

@@ -163,7 +163,10 @@ export class Router {
                 usage: ev.usage,
               });
             }
-            if (ev.type !== "usage" && ev.type !== "done") emitted = true;
+            // Reasoning is only shown and logged, never acted on, so a failure after reasoning alone is still
+            // retried. Live run (100milionseek): the connection reset minutes into a reasoning stream and failed
+            // whole lifecycle phases (sprint_planning, docs_draft) that one retry would have saved.
+            if (ev.type !== "usage" && ev.type !== "done" && ev.type !== "reasoning_delta") emitted = true;
             yield ev;
             if (ev.type === "done") {
               circuit.success();

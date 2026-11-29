@@ -74,6 +74,22 @@ test("router retries retryable errors, then falls back and records the fallback"
   expect(fallbacks).toEqual(["fake->backup"]);
 });
 
+test("a failure after only reasoning is retried; after text it is not", async () => {
+  const reset = fake.error("network", "ECONNRESET")[0]!;
+  const p = new FakeProvider({
+    turns: [[{ type: "reasoning_delta", text: "thinking…" }, reset], fake.text("answer")],
+  });
+  const { llm } = llmWith(p);
+  const r = await llm.complete({ profile: "dev", messages: [], attribution });
+  expect(textOf(r.message)).toBe("answer");
+  expect(p.requests.length).toBe(2);
+
+  const q = new FakeProvider({ turns: [[{ type: "text_delta", text: "half" }, reset], fake.text("never")] });
+  const { llm: llm2 } = llmWith(q);
+  await expect(llm2.complete({ profile: "dev", messages: [], attribution })).rejects.toThrow(/ECONNRESET/);
+  expect(q.requests.length).toBe(1);
+});
+
 test("auth errors trip the circuit immediately (no retries)", async () => {
   const p = new FakeProvider({ turns: [fake.error("auth")] });
   const { llm, backup } = llmWith(p, new FakeProvider({ turns: [fake.text("ok")] }, "backup"));

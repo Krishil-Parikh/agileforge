@@ -32,3 +32,4 @@ export {
 } from "./rules.ts";
 export * from "./types.ts";
 export const PACKAGE_NAME = "@agileforge/policy";
+export { type ShellRisk, type ShellScope, shellRisk } from "./shell-risk.ts";

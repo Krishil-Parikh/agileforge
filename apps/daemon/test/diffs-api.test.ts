@@ -61,4 +61,9 @@ test("diff entries by state, blame with agent + task, routes validate input", as
   );
   expect((await get("/file?path=../etc/passwd")).status).toBe(400);
   expect((await get("/diffs?state=bogus")).status).toBe(400);
+  const files = (await (await get("/files")).json()) as { data: { sha: string; files: string[] } };
+  expect(files.data.files).toEqual(expect.arrayContaining(["a.ts", "b.ts"]));
+  expect(files.data.sha).toBe(revParse(repo, INTEGRATED));
+  const all = (await (await get("/diffs?state=merged&all=1")).json()) as { data: { entries: { sha: string }[] } };
+  expect(all.data.entries.map((e) => e.sha)).toContain(second);
 }, 60_000);

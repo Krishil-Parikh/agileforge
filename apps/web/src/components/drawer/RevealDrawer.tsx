@@ -96,7 +96,7 @@ export const RevealDrawer: React.FC<RevealDrawerProps> = ({
           </div>
 
           <div className="flex items-center gap-4 text-xs text-[#8E8E8E] font-mono">
-            <span className="hidden sm:inline">{live ? `${totalPRs} features merged · ${agents.length} agents` : '38 PRs merged · all agents active'}</span>
+            <span className="hidden sm:inline">{live ? `${totalPRs} ${totalPRs === 1 ? 'feature' : 'features'} merged, ${agents.length} people` : '38 PRs merged · all agents active'}</span>
             <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#FCFCFB] border border-[#E7E6DF] text-[#161616]">
               {isOpen ? 'Click to collapse' : 'Pull up reference'}
             </span>

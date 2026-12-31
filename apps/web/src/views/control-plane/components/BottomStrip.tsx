@@ -80,7 +80,7 @@ export const BottomStrip: React.FC = () => {
           <div className="hidden md:flex items-center gap-3 text-[10.5px] mono">
             <span>{messages.length} messages</span>
             <span className="text-[#C9C6BC]">·</span>
-            <span>{totalPRs} features merged</span>
+            <span>{totalPRs} {totalPRs === 1 ? 'feature' : 'features'} merged</span>
             <span className="text-[#C9C6BC]">·</span>
             <span>{activeAgentsCount} working</span>
           </div>

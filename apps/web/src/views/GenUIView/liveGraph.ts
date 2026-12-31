@@ -26,7 +26,7 @@ export function buildLiveGraph(agents: Agent[], edges: WorkspaceEdge[]): { nodes
         skill: agent.claimedSkill,
         status: agent.status,
         task: agent.currentTask ?? 'Waiting for work',
-        branch: agent.activeBranch ?? 'main',
+        branch: agent.activeBranch ?? 'No branch yet',
         coverage: '',
       },
     })),

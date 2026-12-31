@@ -48,7 +48,7 @@ const ScrumMasterNode: React.FC<NodeProps> = ({ data }) => {
         </span>
       </div>
       <p className="text-[11px] text-[#5B5B5B] font-mono">
-        Orchestration Root · Continuous Sync
+        Hands out the work
       </p>
       <Handle
         type="source"
@@ -66,7 +66,7 @@ const AgentNode: React.FC<NodeProps> = ({ data, selected }) => {
 
   return (
     <div
-      className={`px-4 py-3 rounded-xl bg-[#FCFCFB] border transition-all duration-200 min-w-[220px] shadow-sm select-none cursor-pointer ${
+      className={`px-4 py-3 rounded-xl bg-[#FCFCFB] border transition-all duration-200 w-[232px] shadow-sm select-none cursor-pointer ${
         selected
           ? 'border-[#E60000] ring-2 ring-[#E60000]/20 shadow-md'
           : 'border-[#E7E6DF] hover:border-[#161616]'
@@ -78,16 +78,16 @@ const AgentNode: React.FC<NodeProps> = ({ data, selected }) => {
         className="!bg-[#161616] !w-2.5 !h-2.5 !border-2 !border-[#FCFCFB]"
       />
       
-      <div className="flex items-center justify-between mb-1.5">
-        <div className="flex items-center gap-1.5">
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <span
             className={`w-2 h-2 rounded-full ${
-              isReviewing ? 'bg-[#161616] animate-pulse' : 'bg-[#E60000]'
+              isReviewing ? 'bg-[#161616] animate-pulse' : /^Waiting for work/.test(d.task) ? 'bg-[#C9C6BC]' : 'bg-[#E60000]'
             }`}
           />
           <span className="text-xs font-semibold text-[#161616]">{d.name}</span>
         </div>
-        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F4F3EE] text-[#5B5B5B]">
+        <span className="truncate text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F4F3EE] text-[#5B5B5B]">
           {d.skill || 'Standby'}
         </span>
       </div>
@@ -342,7 +342,7 @@ export const BuildPhase: React.FC<BuildPhaseProps> = ({ agents, onFinishBuild, l
       <div className="w-full px-8 py-3.5 border-b border-[#E7E6DF] bg-[#FCFCFB] flex items-center justify-between z-10 select-none">
         <div className="flex items-center gap-3">
           <span className="text-xs font-semibold text-[#161616]">
-            {buildingCount} agents building · {reviewCount} in review · {blockedCount} blocked
+            {buildingCount} {buildingCount === 1 ? 'agent' : 'agents'} building, {reviewCount} in review, {blockedCount} blocked
           </span>
           <span className="text-xs text-[#8E8E8E]">·</span>
           <span className="text-xs text-[#5B5B5B] font-mono">

@@ -32,6 +32,10 @@ export function readableTurn(text: string, round: number): string {
       : "No open questions.";
     return [agreed, open].filter(Boolean).join("\n\n");
   }
+  if (/^# Standup\b/.test(text)) {
+    const said = parseStandup(text);
+    if (said.length) return said.map((u) => `${u.name}: ${updateText(u).replace(/\n/g, ". ")}`).join("\n");
+  }
   return readableRuling(text) ?? text.trim();
 }
 

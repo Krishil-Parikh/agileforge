@@ -30,6 +30,9 @@ test("text: brief, clustering JSON and standups become readable", () => {
   expect(readableTurn("## Kickoff brief — x\nYou are Dev…\n## Problem statement\nBuild it\n## Rules\nno", 0)).toBe(
     "Kickoff brief\n\nBuild it",
   );
+  expect(readableTurn("# Standup — sprint 1 · #1\n### Dev One\n**Done**\n- T-001\n\n### QA\nno_update", 0)).toBe(
+    "Dev One: Done: T-001\nQA: Nothing to report.",
+  );
   expect(readableTurn('{"decisions":[{"decision":"Use bun"}],"summary":"Settled."}', 3)).toBe("Settled.");
   expect(readableTurn('{"questions":[{"id":"q1","question":"Which db?","options":["a"]}],"agreed":["bun"]}', 2)).toBe(
     "Already agreed: bun\n\nOpen questions:\n- Which db?",

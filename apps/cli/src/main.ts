@@ -76,7 +76,11 @@ const DISPLAY_FLAGS = /^--(theme|ascii|reduced-motion|no-color)(=|$)/;
 
 export async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
-  if (!cmd || cmd === "web") return runWeb(await connect(), rest);
+  if (!cmd || cmd === "web")
+    return runWeb(await connect(), rest, async () => {
+      await stop();
+      return (await connect({ quiet: true })).endpoint;
+    });
   // Display flags (--theme light --ascii --reduced-motion --no-color) belong to the terminal app.
   if (cmd === "tui" || DISPLAY_FLAGS.test(cmd)) {
     // First run: no Gemini key and no Ollama yet → guided setup before the app opens.

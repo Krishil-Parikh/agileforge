@@ -5,9 +5,11 @@
 import type { DaemonClient } from "@agileforge/events";
 import { stop } from "@agileforge/events";
 import { bold, dim, green, red, yellow } from "../table.ts";
+import { setupOpenRouter } from "./setup-openrouter.ts";
 
 export interface SetupStatus {
   gemini: { present: boolean; source: "env" | "file" | null };
+  openrouter?: { keys: number; model: string };
   ollama: string[] | null;
   ollamaNoTools?: string[];
   chain: string[];
@@ -63,7 +65,7 @@ const flag = (args: string[], name: string) => {
 /** True when no model provider is usable yet (no Gemini key and no Ollama): bare `virtualpod` runs setup first. */
 export async function needsSetup(client: DaemonClient): Promise<boolean> {
   const s = await client.get<SetupStatus>("/setup/status").catch(() => null);
-  return !!s && !s.gemini.present && s.ollama === null;
+  return !!s && !s.gemini.present && !s.openrouter?.keys && s.ollama === null;
 }
 
 export async function runSetup(
@@ -71,6 +73,7 @@ export async function runSetup(
   args: string[],
   out: (s: string) => void = (s) => console.log(s),
 ): Promise<number> {
+  if (args.includes("--openrouter")) return setupOpenRouter(connect, flag(args, "model"), out);
   let client = await connect();
   out(bold("virtualpod setup"));
   const s = await client.get<SetupStatus>("/setup/status");

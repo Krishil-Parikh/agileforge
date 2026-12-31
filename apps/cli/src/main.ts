@@ -25,6 +25,7 @@ start here:
   virtualpod web [--port <n>] [--no-open]
   virtualpod tui                   open the terminal app
   virtualpod setup                 connect a model: Gemini key and/or local Ollama (re-run any time)
+  virtualpod setup --openrouter [--model <id>]   use OpenRouter with the keys in .env (OPENROUTER_API_KEY=key_1,key_2)
   virtualpod setup --ollama-model qwen2.5-coder:7b   use one local Ollama model for everything
   virtualpod doctor                check this machine
   virtualpod logs [--full]         every LLM, tool and memory call, with full input and output

@@ -32,7 +32,19 @@ export function readableTurn(text: string, round: number): string {
       : "No open questions.";
     return [agreed, open].filter(Boolean).join("\n\n");
   }
-  return text.trim();
+  return readableRuling(text) ?? text.trim();
+}
+
+/** The judge's ruling is raw JSON too; its decisions also arrive one by one as `meeting.decision`. */
+function readableRuling(text: string): string | null {
+  if (!text.trimStart().startsWith("{")) return null;
+  try {
+    const v = JSON.parse(text) as { decisions?: { decision: string }[]; summary?: string };
+    if (!Array.isArray(v.decisions)) return null;
+    return v.summary?.trim() || v.decisions.map((d) => d.decision).join("\n");
+  } catch {
+    return null;
+  }
 }
 
 export interface StandupUpdate {

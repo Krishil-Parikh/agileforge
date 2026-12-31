@@ -2,12 +2,16 @@ import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useScrum } from '../context/ScrumContext';
 import { Odometer } from './common/Odometer';
+import { useProjectOrNull } from '../../../app/ProjectContext';
+import { useAutopilot } from '../hooks/useAutopilot';
+import { useStreamHealth } from '../hooks/useStreamHealth';
 import { ShieldAlert, Zap } from 'lucide-react';
 
 export const TopBar: React.FC = () => {
+  const streamHealth = useStreamHealth();
+  const [autopilot, setAutopilot, canAutopilot] = useAutopilot();
+  const project = useProjectOrNull();
   const {
-    autopilot,
-    setAutopilot,
     selectedMeet,
     activeTab,
     elapsedSeconds,
@@ -16,10 +20,11 @@ export const TopBar: React.FC = () => {
     setIsSmeModalOpen,
     triggerDebate,
     live,
-    projectName,
+    projectName: kickoffName,
     sprintLabel
   } = useScrum();
 
+  const projectName = project?.state.data?.project.name ?? kickoffName;
   const isUrgent = !live && remainingSeconds < 120;
 
   const stage = live ? sprintLabel : 'Sprint 03';
@@ -86,7 +91,7 @@ export const TopBar: React.FC = () => {
           </div>
 
           <span className="text-[10.5px] font-bold tracking-wider text-[#E60000] uppercase">
-            LIVE
+            {live && streamHealth === 'disconnected' ? 'OFFLINE' : 'LIVE'}
           </span>
 
           {!live && <>
@@ -128,10 +133,12 @@ export const TopBar: React.FC = () => {
           <span>Inject Debate</span>
         </button>
 
-        {/* Autopilot / Manual Segmented Toggle (a demo setting: a real team always runs on its own and asks you when it needs you) */}
-        {!live && <div className="relative flex items-center bg-[#F4F3EE] p-1 rounded-full border border-[#E2E0D9]">
+        {/* Autopilot / Manual Segmented Toggle (with a real team, autopilot answers the routine approvals: team, documents and sprint plans) */}
+        {canAutopilot && <div className="relative flex items-center bg-[#F4F3EE] p-1 rounded-full border border-[#E2E0D9]">
           <button
             onClick={() => setAutopilot(true)}
+            aria-pressed={autopilot}
+            title={live ? 'AgileForge approves the team, the documents and the sprint plans for you' : undefined}
             className={`relative z-10 px-3 py-1 text-[11px] font-semibold tracking-wider uppercase transition-colors cursor-pointer ${
               autopilot ? 'text-[#FFFFFF]' : 'text-[#5B5B5B] hover:text-[#161616]'
             }`}
@@ -140,6 +147,8 @@ export const TopBar: React.FC = () => {
           </button>
           <button
             onClick={() => setAutopilot(false)}
+            aria-pressed={!autopilot}
+            title={live ? 'You approve everything yourself' : undefined}
             className={`relative z-10 px-3 py-1 text-[11px] font-semibold tracking-wider uppercase transition-colors cursor-pointer ${
               !autopilot ? 'text-[#FFFFFF]' : 'text-[#5B5B5B] hover:text-[#161616]'
             }`}

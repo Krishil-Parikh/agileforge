@@ -200,7 +200,7 @@ export const RightInspector: React.FC = () => {
                 className="w-full py-2 bg-[#161616] hover:bg-[#2B2B2B] text-[#FFFFFF] text-[11.5px] font-semibold rounded-[8px] transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-[0.98]"
               >
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#0F8A4B]" />
-                <span>{live ? 'Approve the pending decision' : 'Force Quorum Consensus'}</span>
+                <span>{live ? 'Ask the team to settle it' : 'Force Quorum Consensus'}</span>
               </button>
             </div>
           </div>

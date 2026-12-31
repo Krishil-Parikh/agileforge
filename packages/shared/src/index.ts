@@ -1,6 +1,8 @@
 export * from "./format.ts";
 export * from "./glob.ts";
 export * from "./ids.ts";
+export { nestedTestEnv } from "./nested-tests.ts";
+export { killTree, ownGroup } from "./process.ts";
 export * from "./redact.ts";
 export * from "./result.ts";
 export * from "./time.ts";

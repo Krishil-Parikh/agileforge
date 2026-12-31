@@ -33,7 +33,11 @@ export function applyWorkspaceEvent(snapshot: WorkspaceSnapshot, event: Workspac
       };
     }
     case 'message.created':
-      if (snapshot.messages.some((message) => message.id === event.payload.id)) return snapshot;
+      if (snapshot.messages.some((message) => message.id === event.payload.id)) {
+        // The same message again is a repeat, unless it is a question that now asks about something else.
+        if (!event.payload.question || snapshot.messages.some((message) => message.id === event.payload.id && JSON.stringify(message) === JSON.stringify(event.payload))) return snapshot;
+        return { ...next, messages: upsert(snapshot.messages, event.payload) };
+      }
       return { ...next, messages: [...snapshot.messages, event.payload] };
     case 'phase.changed':
       if (snapshot.phaseId === event.payload.phaseId) return { ...next };

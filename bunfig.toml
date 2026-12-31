@@ -4,3 +4,5 @@ preload = ["@opentui/solid/preload"]
 [test]
 preload = ["@opentui/solid/preload"]
 timeout = 30000
+# apps/web is a React app with its own runner (bun run web:test).
+pathIgnorePatterns = ["apps/web/**"]

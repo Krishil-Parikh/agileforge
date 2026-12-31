@@ -31,6 +31,7 @@ const APPS = {
   daemon: ["orchestrator"],
   tui: ["events"],
   cli: ["events"],
+  gateway: ["events"],
 };
 // Transitive closure: a package may use what its allowed deps re-export only via their front door,
 // but direct imports must be on an allowed edge. We allow direct edges to the transitive closure so
@@ -53,7 +54,7 @@ for (const [name] of Object.entries(ALLOWED)) {
 }
 for (const [name, deps] of Object.entries(APPS)) {
   const ok = closure(APPS, name); ok.add("shared");
-  if (name === "tui" || name === "cli") { ok.clear(); ok.add("events"); ok.add("shared"); }
+  if (["tui", "cli", "gateway"].includes(name)) { ok.clear(); ok.add("events"); ok.add("shared"); }
   const banned = ALL.filter((p) => !ok.has(p));
   if (banned.length) edgeRules.push({
     name: `edge-app-${name}`, severity: "error", comment: `apps/${name} may only import: ${[...ok].join(", ")}`,
@@ -84,7 +85,7 @@ module.exports = {
   options: {
     tsConfig: { fileName: "tsconfig.json" },
     doNotFollow: { path: "node_modules" },
-    exclude: { path: "(^vendor/|^\.upstream/|node_modules)" },
+    exclude: { path: "(^vendor/|^apps/web/|^\.upstream/|node_modules)" },
     tsPreCompilationDeps: true,
     enhancedResolveOptions: { exportsFields: ["exports"], conditionNames: ["import", "bun", "default"] },
   },

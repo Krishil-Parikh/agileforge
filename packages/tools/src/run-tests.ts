@@ -2,7 +2,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { normalizePytest, pytestPython, pytestWithJUnit } from "@agileforge/shared";
+import { nestedTestEnv, normalizePytest, pytestPython, pytestWithJUnit } from "@agileforge/shared";
 import { z } from "zod";
 import { capTail } from "./truncate.ts";
 import { defineTool, type TestCaseResult, type ToolContext } from "./types.ts";
@@ -137,10 +137,12 @@ export async function runTests(ctx: ToolContext, filter?: string, command?: stri
       output: "no test runner detected",
       exitCode: null,
     };
-  const junit = join(mkdtempSync(join(tmpdir(), "af-junit-")), "junit.xml");
+  const out = mkdtempSync(join(tmpdir(), "af-junit-"));
+  const junit = join(out, "junit.xml");
   const r = await ctx.sandbox.run(runner.command(junit, filter), {
     cwd: ctx.root,
     timeoutMs: 20 * 60_000,
+    env: nestedTestEnv(out),
     ...(ctx.signal ? { signal: ctx.signal } : {}),
     ...(ctx.onOutput ? { onOutput: ctx.onOutput } : {}),
   });

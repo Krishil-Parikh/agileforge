@@ -42,7 +42,7 @@ Phase: P2
 Task: P2-05
 Provenance: vendor/pi/ai (none)        # only when vendored code is touched
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ```
 
 Types: `feat`, `fix`, `chore`, `vendor`, `test`, `docs`, `refactor`, `ci`.

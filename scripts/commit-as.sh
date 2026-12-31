@@ -15,7 +15,7 @@ if [[ $# -gt 0 ]]; then git add -- "$@"; fi
 if git diff --cached --quiet; then echo "nothing staged" >&2; exit 1; fi
 msg="$subject"
 [[ -n "$body" ]] && msg="$msg"$'\n\n'"$body"
-msg="$msg"$'\n\n'"Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+msg="$msg"$'\n\n'"Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 git -c user.name="$login" -c user.email="$email" commit -q -m "$msg"
 gh auth switch -u "$login" >/dev/null 2>&1
 branch="$(git rev-parse --abbrev-ref HEAD)"

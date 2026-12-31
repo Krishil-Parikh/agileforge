@@ -36,7 +36,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({ artifacts }) => 
           </span>
           <span className="text-xs text-[#8E8E8E]">·</span>
           <span className="text-xs text-[#5B5B5B] font-mono">
-            Cryptographically signed specs
+            {artifacts ? 'Written by the team' : 'Cryptographically signed specs'}
           </span>
         </div>
 

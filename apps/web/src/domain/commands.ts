@@ -13,6 +13,8 @@ export type WorkspaceCommand =
 export interface CommandResult {
   accepted: boolean;
   commandId: string;
+  /** What the command led to, in a sentence for the person who gave it. */
+  note?: string;
 }
 
 const COMMAND_TYPES: WorkspaceCommand['type'][] = [

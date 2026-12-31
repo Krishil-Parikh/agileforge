@@ -1,30 +1,35 @@
 import React, { useEffect, useState } from 'react';
 import { useWorkspace } from '../state/WorkspaceProvider';
-import { VIEW_ORDER, VIEW_REGISTRY, type WorkspaceMode } from '../views/viewRegistry';
+import { PROJECT_VIEW_ORDER, VIEW_ORDER, VIEW_REGISTRY, type WorkspaceMode } from '../views/viewRegistry';
 import { selectIsEmptyWorkspace, selectOpenQuestions } from '../domain/selectors';
-import type { WorkspaceMessage } from '../domain/types';
+import { useAnswer } from '../state/useAnswer';
+import { LiveHeaderLeft, LiveHeaderRight } from './LiveHeader';
+import { useProjectOrNull } from './ProjectContext';
+import { useRoute } from './route';
 import { PendingDecisions } from '../components/common/PendingDecisions';
+import { ToastCaption } from '../components/common/ToastCaption';
 import { readConfig } from './config';
 import { MockWorkspaceRepository } from '../repositories/MockWorkspaceRepository';
 import { startWorkspaceSimulation } from '../adapters/simulation';
 
 const appConfig = readConfig();
 
-function WorkspaceSwitcher({ mode, onChange }: { mode: WorkspaceMode; onChange: (mode: WorkspaceMode) => void }) {
+function WorkspaceSwitcher({ mode, order, onChange, left, right }: { mode: WorkspaceMode; order: WorkspaceMode[]; onChange: (mode: WorkspaceMode) => void; left?: React.ReactNode; right?: React.ReactNode }) {
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const index = VIEW_ORDER.indexOf(mode);
+    const index = order.indexOf(mode);
     const next = event.key === 'ArrowRight'
-      ? VIEW_ORDER[(index + 1) % VIEW_ORDER.length]
-      : VIEW_ORDER[(index - 1 + VIEW_ORDER.length) % VIEW_ORDER.length];
+      ? order[(index + 1) % order.length]
+      : order[(index - 1 + order.length) % order.length];
     onChange(next);
   };
 
   return (
     <nav className="fixed inset-x-0 top-0 z-[100] flex h-11 items-center justify-center border-b border-[#E7E6DF] bg-[#FFFFFF]/95 px-4 shadow-[0_1px_8px_rgba(22,22,22,0.06)] backdrop-blur-md">
+      {left}
       <div className="flex items-center gap-1 rounded-lg border border-[#E2E0D9] bg-[#F4F3EE] p-1" role="tablist" aria-label="Workspace view" onKeyDown={handleKeyDown}>
-        {VIEW_ORDER.map((viewId) => {
+        {order.map((viewId) => {
           const entry = VIEW_REGISTRY[viewId];
           const selected = mode === viewId;
           return (
@@ -43,6 +48,7 @@ function WorkspaceSwitcher({ mode, onChange }: { mode: WorkspaceMode; onChange: 
           );
         })}
       </div>
+      {right}
     </nav>
   );
 }
@@ -65,9 +71,22 @@ function StatusBanner({ kind, message, actionLabel, onAction }: { kind: 'error' 
   );
 }
 
-export function WorkspaceShell() {
-  const [mode, setMode] = useState<WorkspaceMode>('genui');
-  const { snapshot, repository, status, error, commandError, retry, refresh, live, executeCommand } = useWorkspace();
+interface WorkspaceShellProps {
+  /** The open view, when the address decides it. Without it the shell keeps its own. */
+  mode?: WorkspaceMode;
+  onModeChange?: (mode: WorkspaceMode) => void;
+  onPalette?: () => void;
+}
+
+export function WorkspaceShell({ mode: givenMode, onModeChange, onPalette }: WorkspaceShellProps = {}) {
+  const [ownMode, setOwnMode] = useState<WorkspaceMode>('genui');
+  const mode = givenMode ?? ownMode;
+  const setMode = onModeChange ?? setOwnMode;
+  const project = useProjectOrNull();
+  const route = useRoute();
+  const answerDecision = useAnswer();
+  const showsDecisions = mode === 'standup' || (route.page === 'project' && route.view === 'workbench' && route.section === 'decisions');
+  const { snapshot, repository, status, error, commandError, commandNote, clearCommand, retry, refresh, live } = useWorkspace();
   const ActiveView = VIEW_REGISTRY[mode].Component;
   const isEmpty = status === 'ready' && selectIsEmptyWorkspace(snapshot);
 
@@ -78,20 +97,9 @@ export function WorkspaceShell() {
     return stop;
   }, [repository]);
 
-  const answerDecision = (message: WorkspaceMessage, text: string) => {
-    const question = message.question;
-    if (question?.kind === 'documents' && /^approve/i.test(text)) {
-      void executeCommand({ type: 'prd.accept', workspaceId: snapshot.workspaceId, artifactId: 'art-prd' }).catch(() => undefined);
-      return;
-    }
-    void executeCommand({
-      type: 'sme.directive.submit', workspaceId: snapshot.workspaceId, meetId: message.meetId, directive: text, ...(question ? { questionId: question.id } : {}),
-    }).catch(() => undefined);
-  };
-
   return (
     <>
-      <WorkspaceSwitcher mode={mode} onChange={setMode} />
+      <WorkspaceSwitcher mode={mode} order={project ? PROJECT_VIEW_ORDER : VIEW_ORDER} onChange={setMode} left={<LiveHeaderLeft />} right={onPalette && <LiveHeaderRight onPalette={onPalette} />} />
       <div className="pt-11">
         {status === 'loading' && (
           <div role="status" aria-live="polite" className="mx-auto max-w-3xl px-4 py-16 text-center text-[14px] text-[#5B5B5B]">
@@ -111,8 +119,9 @@ export function WorkspaceShell() {
           <StatusBanner kind="warning" message={error?.message ?? 'Data may be stale — refresh to reconcile.'} actionLabel="Refresh" onAction={refresh} />
         )}
         {commandError && (
-          <StatusBanner kind="error" message={`Command failed: ${commandError.message}`} />
+          <StatusBanner kind="error" message={`Command failed: ${commandError.message}`} actionLabel={live ? 'Dismiss' : undefined} onAction={clearCommand} />
         )}
+        <ToastCaption message={commandNote} onDismiss={clearCommand} />
         {isEmpty && (
           <div role="status" className="mx-auto max-w-3xl px-4 py-16 text-center">
             <p className="text-[16px] font-semibold text-[#161616]">This workspace is empty</p>
@@ -130,7 +139,7 @@ export function WorkspaceShell() {
             <ActiveView />
           </React.Suspense>
         )}
-        {live && status !== 'loading' && mode !== 'standup' && (
+        {live && status !== 'loading' && !showsDecisions && (
           // The GenUI screens show their own questions (the meeting's, the documents'); anything else the team needs from you appears here, in any view.
           // The Standup screen has panels for all of it, and this card would sit on top of them.
           <PendingDecisions

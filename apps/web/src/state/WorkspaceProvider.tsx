@@ -26,6 +26,9 @@ interface WorkspaceContextValue {
   streamHealth: StreamHealth;
   lastEventAt: string | null;
   commandError: Error | null;
+  /** What the last command led to, as the backend put it. */
+  commandNote: string | null;
+  clearCommand: () => void;
   retry: () => void;
   refresh: () => void;
 }
@@ -68,6 +71,8 @@ export function WorkspaceProvider({
   const [streamHealth, setStreamHealth] = React.useState<StreamHealth>('unknown');
   const [lastEventAt, setLastEventAt] = React.useState<string | null>(null);
   const [commandError, setCommandError] = React.useState<Error | null>(null);
+  const [commandNote, setCommandNote] = React.useState<string | null>(null);
+  const clearCommand = useCallback(() => { setCommandNote(null); setCommandError(null); }, []);
   const [attempt, setAttempt] = React.useState(0);
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const hasSnapshot = React.useRef(false);
@@ -120,7 +125,9 @@ export function WorkspaceProvider({
   const executeCommand = useCallback(async (command: WorkspaceCommand) => {
     setCommandError(null);
     try {
-      return await repository.execute(command);
+      const result = await repository.execute(command);
+      setCommandNote(result.note ?? null);
+      return result;
     } catch (nextError) {
       const normalized = nextError instanceof Error ? nextError : new Error('Workspace command failed');
       setCommandError(normalized);
@@ -150,7 +157,7 @@ export function WorkspaceProvider({
   return (
     <WorkspaceContext.Provider value={{
       snapshot, repository, publishEvent: store.apply, executeCommand, live: repository.live === true,
-      status, error, streamHealth, lastEventAt, commandError, retry, refresh,
+      status, error, streamHealth, lastEventAt, commandError, commandNote, clearCommand, retry, refresh,
     }}>
       {children}
     </WorkspaceContext.Provider>

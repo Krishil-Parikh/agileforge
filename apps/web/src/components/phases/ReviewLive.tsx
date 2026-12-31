@@ -11,7 +11,7 @@ interface ReviewLiveProps {
 
 /** The last stretch: the sprints are closed and the team is verifying the integrated project and preparing the final branch. */
 export const ReviewLive: React.FC<ReviewLiveProps> = ({ sprints, artifacts, messages }) => {
-  const reports = artifacts.filter((a) => a.filename.endsWith('sprint_report.md') || a.filename.endsWith('retrospective.md') || a.filename.endsWith('review.md'));
+  const reports = artifacts.filter((a) => a.filename.endsWith('sprint_report.md') || a.filename.endsWith('retrospective.md') || a.filename.endsWith('review.md') || a.filename.endsWith('retro.md'));
   const [selected, setSelected] = useState(0);
   const current = reports[Math.min(selected, Math.max(reports.length - 1, 0))];
   const verification = messages.filter((m) => /verification|final branch|repair/i.test(m.text) && m.kind === 'system').slice(-4);

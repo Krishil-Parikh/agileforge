@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/daemon';
 import type { MemoryApi, MemoryGraphData, MemoryHit } from '../domain/memory';
 import { HttpStandupApi } from '../views/standup/adapters/workspaceRepository';
 import type { StandupApi } from '../views/standup/models/standup';
@@ -51,17 +52,17 @@ export class HttpWorkspaceRepository implements WorkspaceRepository {
     options: HttpRepositoryOptions = {},
   ) {
     this.standup = new HttpStandupApi(baseUrl, (input, init) => this.fetcher(input, init), (url) => this.eventSourceFactory(url));
-    this.timeoutMs = options.timeoutMs ?? 10000;
+    this.timeoutMs = options.timeoutMs ?? 30000;
     this.maxReconnectAttempts = options.maxReconnectAttempts ?? 5;
     this.reconnectBaseMs = options.reconnectBaseMs ?? 1000;
   }
 
-  private async fetchJson(input: string, init?: RequestInit): Promise<unknown> {
+  private async fetchJson(input: string, init?: RequestInit, failure: (response: Response) => Error | Promise<Error> = (response) => mapSnapshotHttpError(response.status)): Promise<unknown> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
       const response = await this.fetcher(input, { ...init, signal: controller.signal });
-      if (!response.ok) throw mapSnapshotHttpError(response.status);
+      if (!response.ok) throw await failure(response);
       return await response.json() as unknown;
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
@@ -86,7 +87,7 @@ export class HttpWorkspaceRepository implements WorkspaceRepository {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(command),
-    });
+    }, async (response) => new Error(await errorMessage(response)));
     if (typeof data !== 'object' || data === null) throw new Error('Workspace command failed: malformed response');
     return data as CommandResult;
   }

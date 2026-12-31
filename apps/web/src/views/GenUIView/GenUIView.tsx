@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion';
 import type { Agent, ArtifactFile, PhaseId, Skill, TranscriptMessage } from '../../types';
 import { TopBar } from '../../components/TopBar';
-import { Spine } from '../../components/Spine';
+import { PHASES, Spine } from '../../components/Spine';
 import { KickoffPhase } from '../../components/phases/KickoffPhase';
 import { BrainstormPhase } from '../../components/phases/BrainstormPhase';
 import { PRDPhase } from '../../components/phases/PRDPhase';
@@ -15,6 +15,9 @@ import { PRDReview } from '../../components/phases/PRDReview';
 import { ReviewLive } from '../../components/phases/ReviewLive';
 import { ShipLive } from '../../components/phases/ShipLive';
 import { ToastCaption } from '../../components/common/ToastCaption';
+import { SetupLive } from '../../components/phases/SetupLive';
+import { useProjectOrNull } from '../../app/ProjectContext';
+import { navigate, projectHref } from '../../app/route';
 import { useWorkspace } from '../../state/WorkspaceProvider';
 import { selectAnswers, selectOpenQuestions } from '../../domain/selectors';
 import { buildLiveGraph } from './liveGraph';
@@ -45,8 +48,10 @@ const GENUI_MEET_ID = 'meet-01';
  * only navigation, overlays, and presentational flags stay local.
  */
 export function GenUIView() {
-  const { snapshot, executeCommand, live } = useWorkspace();
+  const { snapshot, executeCommand, live, streamHealth } = useWorkspace();
   const workspaceId = snapshot.workspaceId;
+  const project = useProjectOrNull();
+  const projectName = project?.state.data?.project.name;
 
   const currentActivePhase = snapshot.phaseId as PhaseId;
   const [viewingPhase, setViewingPhase] = useState<PhaseId>(() => snapshot.phaseId as PhaseId);
@@ -256,6 +261,7 @@ export function GenUIView() {
   };
 
   const handleRestartSprint = () => {
+    if (project) { navigate('#/new'); return; } // each project keeps its own history: a new one is a new project
     setCompletedPhases([]);
     setViewingPhase('kickoff');
     setToastMessage('New Sprint initialized — Awaiting mission brief');
@@ -303,7 +309,7 @@ export function GenUIView() {
     for (let index = snapshot.messages.length - 1; index >= 0; index -= 1) {
       const message = snapshot.messages[index];
       if (message.kind !== 'system') continue;
-      if (/^Starting the pod meeting/.test(message.text)) return null;
+      if (/^(Starting the pod meeting|The run resumed)/.test(message.text)) return null;
       if (/^(The run stopped|The run was stopped|The documents were not accepted)/.test(message.text)) return message.text;
     }
     return null;
@@ -313,14 +319,15 @@ export function GenUIView() {
     <div className="min-h-screen bg-[#FCFCFB] text-[#161616] flex flex-col font-sans selection:bg-[#E60000]/15 selection:text-[#161616]">
       <TopBar
         currentPhase={viewingPhase}
-        isLive={true}
+        isLive={!project || (streamHealth !== 'disconnected' && !project.state.data?.project.paused && project.state.data?.project.phase !== 'completed')}
         autoPlay={autoPlay}
         onToggleAutoPlay={() => setAutoPlay(!autoPlay)}
         playbackSpeed={playbackSpeed}
         onChangePlaybackSpeed={() => setPlaybackSpeed((s) => (s === 1 ? 2 : s === 2 ? 4 : 1))}
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSettings={() => (project ? navigate(projectHref(workspaceId, 'workbench', 'team')) : setIsSettingsOpen(true))}
+        settingsLabel={project ? 'Team' : undefined}
         live={live}
-        projectName={snapshot.meets.find((meet) => meet.title.startsWith('Kickoff meeting:'))?.title.replace(/^Kickoff meeting:\s*/, '')}
+        projectName={projectName ?? snapshot.meets.find((meet) => meet.title.startsWith('Kickoff meeting:'))?.title.replace(/^Kickoff meeting:\s*/, '')}
       />
       <ToastCaption message={toastMessage} onDismiss={() => setToastMessage(null)} />
       {runStopped && (
@@ -333,7 +340,7 @@ export function GenUIView() {
         <Spine
           currentActivePhase={currentActivePhase}
           viewingPhase={viewingPhase}
-          completedPhases={completedPhases}
+          completedPhases={live ? PHASES.slice(0, PHASES.findIndex((phase) => phase.id === currentActivePhase)).map((phase) => phase.id) : completedPhases}
           onSelectPhase={handleSelectPhase}
           onReturnToLive={handleReturnToLive}
         />
@@ -345,7 +352,7 @@ export function GenUIView() {
           <AnimatePresence mode="wait" initial={false}>
             {viewingPhase === 'kickoff' && (
               <motion.div key="kickoff" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.24 }} className="w-full flex justify-center">
-                <KickoffPhase agents={agents} onStartMeet={handleKickoffSubmit} live={live} />
+                {project ? <SetupLive /> : <KickoffPhase agents={agents} onStartMeet={handleKickoffSubmit} live={live} />}
               </motion.div>
             )}
             {viewingPhase === 'brainstorm' && (

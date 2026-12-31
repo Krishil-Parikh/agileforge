@@ -13,6 +13,8 @@ interface TopBarProps {
   /** A real backend is attached: no demo loop controls, and the project's own name is shown. */
   live?: boolean;
   projectName?: string;
+  /** What the settings button opens, when it is not the settings dialog. */
+  settingsLabel?: string;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -24,6 +26,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenSettings,
   live = false,
   projectName = '',
+  settingsLabel = 'Settings',
 }) => {
   return (
     <header className="h-14 border-b border-[#E7E6DF] bg-[#FCFCFB]/90 backdrop-blur-md sticky top-0 z-40 px-6 flex items-center justify-between select-none">
@@ -72,16 +75,16 @@ export const TopBar: React.FC<TopBarProps> = ({
             )}
             <span className={`relative inline-flex rounded-full h-2 w-2 ${isLive ? 'bg-[#E60000]' : 'bg-[#8E8E8E]'}`} />
           </span>
-          <span className="text-xs font-mono font-medium text-[#161616]">Live</span>
+          <span className="text-xs font-mono font-medium text-[#161616]">{isLive ? 'Live' : 'Idle'}</span>
         </div>
 
         <button
           onClick={onOpenSettings}
           className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#5B5B5B] hover:text-[#161616] hover:bg-[#F4F3EE] transition-all"
-          aria-label="Open system settings"
+          aria-label={settingsLabel === 'Settings' ? 'Open system settings' : `Open ${settingsLabel.toLowerCase()}`}
         >
           <Settings className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Settings</span>
+          <span className="hidden sm:inline">{settingsLabel}</span>
         </button>
       </div>
     </header>

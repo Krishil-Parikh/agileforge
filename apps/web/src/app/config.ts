@@ -7,7 +7,8 @@ export interface AppConfig {
 
 export function readConfig(env: Record<string, string | undefined> = import.meta.env): AppConfig {
   const rawTransport = env.VITE_TRANSPORT;
-  const transport: AppConfig['transport'] = rawTransport === 'http-sse' || rawTransport === 'http-websocket' ? rawTransport : 'mock';
+  // The demo is for tests and design work: without a setting the app talks to the gateway that serves it.
+  const transport: AppConfig['transport'] = rawTransport === 'mock' || rawTransport === 'http-websocket' ? rawTransport : 'http-sse';
   return {
     apiBaseUrl: env.VITE_API_BASE_URL ?? '',
     workspaceId: env.VITE_WORKSPACE_ID ?? 'workspace-demo',

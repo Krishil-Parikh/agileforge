@@ -15,7 +15,7 @@ export const RosterPanel: React.FC<RosterPanelProps> = ({ agents, skills, live =
       <div className="flex items-center justify-between pb-3 border-b border-[#E7E6DF]">
         <div className="flex items-center gap-3">
           <span className="text-xs font-semibold text-[#161616]">
-            Active Agent Bench ({agents.length} generic templates)
+            Active Agent Bench ({agents.length} {live ? 'on the team' : 'generic templates'})
           </span>
           <span className="text-xs text-[#8E8E8E]">·</span>
           <span className="text-xs text-[#5B5B5B] font-mono">
@@ -23,7 +23,7 @@ export const RosterPanel: React.FC<RosterPanelProps> = ({ agents, skills, live =
           </span>
         </div>
         <span className="text-[11px] font-mono text-[#8E8E8E]">
-          Single-template architecture
+          {live ? '' : 'Single-template architecture'}
         </span>
       </div>
 

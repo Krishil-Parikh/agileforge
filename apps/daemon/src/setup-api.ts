@@ -19,9 +19,11 @@ import {
 } from "@agileforge/llm";
 import { AppError } from "@agileforge/shared";
 import { type HttpRouter, json } from "./http.ts";
+import { configureOpenRouter, type OpenRouterStatus, openRouterStatus } from "./openrouter-setup-api.ts";
 
 export interface SetupStatus {
   gemini: { present: boolean; source: "env" | "file" | null };
+  openrouter: OpenRouterStatus;
   ollama: string[] | null;
   /** Installed Ollama models that cannot call tools (agents cannot use them). */
   ollamaNoTools: string[];
@@ -55,6 +57,7 @@ export async function setupStatus(): Promise<SetupStatus> {
   for (const m of ollama ?? []) if ((await ollamaToolSupport(m)) === false) ollamaNoTools.push(m);
   return {
     gemini: { present, source: fromEnv ? "env" : present ? "file" : null },
+    openrouter: openRouterStatus(),
     ollama,
     ollamaNoTools,
     chain: currentChain(),
@@ -127,6 +130,10 @@ export function setupRoutes(r: HttpRouter) {
   r.post("/setup/gemini", async (req) => {
     const body = (await req.json().catch(() => ({}))) as { key?: string };
     return json(await configureGemini(body.key));
+  });
+  r.post("/setup/openrouter", async (req) => {
+    const body = (await req.json().catch(() => ({}))) as { model?: string };
+    return json(await configureOpenRouter(body.model));
   });
   r.post("/setup/ollama", async (req) => {
     const body = (await req.json().catch(() => ({}))) as { model?: string };

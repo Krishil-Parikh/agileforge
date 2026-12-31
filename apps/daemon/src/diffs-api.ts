@@ -53,9 +53,10 @@ function logEntries(repo: string, range: string[], state: DiffEntry["state"], si
   return out;
 }
 
-export function diffEntries(repo: string, state: DiffEntry["state"], now = Date.now()): DiffEntry[] {
+export function diffEntries(repo: string, state: DiffEntry["state"], now = Date.now(), all = false): DiffEntry[] {
   if (!tryRevParse(repo, INTEGRATED)) return [];
   if (state === "merged") {
+    if (all) return logEntries(repo, ["--max-count=500", INTEGRATED], "merged");
     const midnight = new Date(now);
     midnight.setHours(0, 0, 0, 0);
     return logEntries(repo, [INTEGRATED], "merged", midnight.getTime());
@@ -113,7 +114,16 @@ export function diffsRoutes(r: HttpRouter, deps: { hub: ProjectHub }): void {
     const state = (url.searchParams.get("state") ?? "merged") as DiffEntry["state"];
     if (!["committed", "merged", "reverted"].includes(state))
       return fail(400, "bad_request", "state: committed|merged|reverted");
-    return json({ entries: diffEntries(repoOf(p.id!), state) });
+    return json({ entries: diffEntries(repoOf(p.id!), state, Date.now(), url.searchParams.has("all")) });
+  });
+
+  // Every file of the integrated branch (a file tree to browse).
+  r.get("/projects/:id/files", (_q, p) => {
+    const repo = repoOf(p.id!);
+    const sha = tryRevParse(repo, INTEGRATED);
+    if (!sha) return json({ sha: null, files: [] });
+    const g = gitRaw(repo, ["ls-tree", "-r", "-z", "--name-only", sha]);
+    return json({ sha, files: g.out.split("\0").filter(Boolean).slice(0, 20_000) });
   });
 
   r.get("/projects/:id/diff", (_q, p, url) => {

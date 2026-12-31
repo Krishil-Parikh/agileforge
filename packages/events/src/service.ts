@@ -23,8 +23,9 @@ const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const SOURCE = /\.(ts|tsx|md|ya?ml|json)$/;
 
 /**
- * Newest modification time of the code a daemon runs (apps and packages sources, agent profiles, prompts). After an
- * update the CLI compares it with the running daemon's and restarts a stale one, so nobody debugs old code.
+ * Newest modification time of the code a daemon runs (daemon and worker apps, packages, agent profiles, prompts).
+ * After an update the CLI compares it with the running daemon's and restarts a stale one, so nobody debugs old code.
+ * Clients (web, gateway, cli, tui) do not count: editing a screen must never restart a daemon with a team at work.
  */
 export function codeStamp(root = REPO_ROOT): number {
   let newest = 0;
@@ -51,7 +52,7 @@ export function codeStamp(root = REPO_ROOT): number {
         return [];
       }
     })())
-      walk(join(root, top, d, "src"), 0);
+      if (top !== "apps" || d === "daemon" || d === "worker") walk(join(root, top, d, "src"), 0);
   walk(join(root, "profiles"), 0);
   walk(join(root, "prompts"), 0);
   return Math.floor(newest);

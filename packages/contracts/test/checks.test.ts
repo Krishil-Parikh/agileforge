@@ -36,7 +36,7 @@ test("type_def compiles a consumer against declared symbols (skips if tsc unavai
   expect(r.detail).toContain("2 declared symbols");
   const empty = await runContractCheck({ root, kind: "type_def", spec: "nothing here" });
   expect(empty.ok).toBe(false);
-});
+}, 30_000); // starts a real compiler, slow when the suites run side by side
 
 test("event_schema validates samples against the JSON block schema", async () => {
   const spec =

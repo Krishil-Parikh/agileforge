@@ -1,12 +1,14 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { defineConfig } from 'vitest/config';
+import { defineConfig, type UserConfig } from 'vite';
+import type { ViteUserConfig } from 'vitest/config';
 
 // `vite build` output is served by apps/gateway. In dev, everything that is not the UI goes to a running gateway.
 const gateway = process.env.AF_GATEWAY_URL ?? 'http://127.0.0.1:4600';
 
-export default defineConfig({
+// vitest brings its own copy of vite, so its `defineConfig` rejects plugins typed by ours: only the `test` block is typed by it.
+const config: UserConfig & { test: ViteUserConfig['test'] } = {
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(__dirname, '.') } },
   server: {
@@ -19,4 +21,6 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
   },
-});
+};
+
+export default defineConfig(config);

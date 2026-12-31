@@ -34,7 +34,8 @@ function Changes({ task }: { task: string }) {
     }
     return [...bySha.values()];
   }, [list.data, filter]);
-  const chosen = selected ?? commits[0]?.[0] ?? null;
+  // Open on the team's own work; the memory notes AgileForge writes after each merge come second.
+  const chosen = selected ?? commits.flat().find((e) => !e.path.startsWith('.team-memory/')) ?? commits[0]?.[0] ?? null;
   const diff = useResource<{ diff: string }>(chosen ? () => api.get(`diff?sha=${chosen.sha}&path=${encodeURIComponent(chosen.path)}`) : null, `${chosen?.sha}:${chosen?.path}`);
   return (
     <>

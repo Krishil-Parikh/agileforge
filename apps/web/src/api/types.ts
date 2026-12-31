@@ -45,7 +45,11 @@ export interface Overview {
   agreements: string | null;
   sprintPlan: { taskIds: string[]; points: number; capacity: number } | null;
   sprints: { id: string; number: number; goal: string; status: string; startedAt: number | null; completedAt: number | null; tasks: number; done: number }[];
+  /** Every task the team thought of; `scheduled` ones are on the board already. */
+  backlog?: BacklogItem[];
 }
+
+export interface BacklogItem { id: string; title: string; lane: string; reqIds: string[]; dependsOn: string[]; estimate: string; scheduled: boolean }
 
 export interface DaemonEvent { seq: number; ts: number; type: string; payload: Record<string, unknown>; agentId: string | null; taskId: string | null }
 

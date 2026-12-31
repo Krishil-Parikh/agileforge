@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { Overview, ProjectState, TaskView } from '../../../api/types';
+import type { BacklogItem, Overview, ProjectState, TaskView } from '../../../api/types';
 import { useAction } from '../../../api/useResource';
 import { useProject, useProjectData } from '../../../app/ProjectContext';
 import { navigate, projectHref } from '../../../app/route';
@@ -38,19 +38,20 @@ export function BoardSection({ item }: { item: string }) {
         {(s) => {
           const selected = s.tasks.find((t) => t.id === item);
           const tasks = s.tasks.filter((t) => !sprint || t.sprintId === sprint);
+          const later = sprint ? [] : (overview.data?.backlog ?? []).filter((b) => !b.scheduled);
           return (
             <>
               <div className="mb-4 flex flex-wrap gap-2">
                 <button type="button" aria-pressed={!sprint} onClick={() => setSprint('')} className={`rounded-lg border px-3 py-1.5 text-[13px] ${sprint ? 'border-[#E2E0D9] text-[#5B5B5B]' : 'border-[#161616] font-medium'}`}>All tasks</button>
                 {overview.data?.sprints.map((sp) => <button key={sp.id} type="button" aria-pressed={sprint === sp.id} title={sp.goal} onClick={() => setSprint(sp.id)} className={`rounded-lg border px-3 py-1.5 text-[13px] ${sprint === sp.id ? 'border-[#161616] font-medium' : 'border-[#E2E0D9] text-[#5B5B5B]'}`}>Sprint {sp.number}, {sp.done} of {sp.tasks} done</button>)}
               </div>
-              {overview.data?.sprintPlan && s.project.phase === 'sprint_planning' && <PlanEditor plan={overview.data.sprintPlan} tasks={s.tasks} onChanged={() => { overview.reload(); state.reload(); }} />}
+              {overview.data?.sprintPlan && s.project.phase === 'sprint_planning' && <PlanEditor plan={overview.data.sprintPlan} backlog={overview.data.backlog ?? []} onChanged={() => { overview.reload(); state.reload(); }} />}
               <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
                 {COLUMNS.map((column, i) => {
                   const here = tasks.filter((t) => columnOf(t) === i);
                   return (
                     <div key={column.title} className="min-w-0 rounded-xl bg-[#F4F3EE] p-2">
-                      <h3 className="flex justify-between px-1 pb-2 pt-1 text-[12.5px] font-medium text-[#5B5B5B]"><span>{column.title}</span><span className="tabular-nums">{here.length}</span></h3>
+                      <h3 className="flex justify-between px-1 pb-2 pt-1 text-[12.5px] font-medium text-[#5B5B5B]"><span>{column.title}</span><span className="tabular-nums">{here.length + (i === 0 ? later.length : 0)}</span></h3>
                       <div className="space-y-2">
                         {here.map((t) => (
                           <button key={t.id} type="button" onClick={() => open(t.id)} className={`block w-full rounded-lg border bg-white p-2.5 text-left hover:border-[#161616] ${t.id === item ? 'border-[#161616]' : 'border-[#E2E0D9]'}`}>
@@ -58,6 +59,13 @@ export function BoardSection({ item }: { item: string }) {
                             <span className="mt-1 line-clamp-3 text-[13px] font-medium leading-snug">{t.title}</span>
                             <span className="mt-1.5 block truncate text-[12px] text-[#5B5B5B]">{s.agents.find((a) => a.id === t.assignedAgentId)?.displayName ?? 'Nobody yet'}</span>
                           </button>
+                        ))}
+                        {i === 0 && later.map((b) => (
+                          <div key={b.id} className="rounded-lg border border-dashed border-[#D5D3CA] p-2.5">
+                            <span className="text-[12px] text-[#5B5B5B]">{b.id}, size {b.estimate}</span>
+                            <span className="mt-1 line-clamp-3 text-[13px] font-medium leading-snug">{b.title}</span>
+                            <span className="mt-1.5 block truncate text-[12px] text-[#5B5B5B]">{b.dependsOn.length ? `After ${b.dependsOn.join(', ')}` : words(b.lane)}</span>
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -73,17 +81,17 @@ export function BoardSection({ item }: { item: string }) {
   );
 }
 
-function PlanEditor({ plan, tasks, onChanged }: { plan: NonNullable<Overview['sprintPlan']>; tasks: TaskView[]; onChanged: () => void }) {
+function PlanEditor({ plan, backlog, onChanged }: { plan: NonNullable<Overview['sprintPlan']>; backlog: BacklogItem[]; onChanged: () => void }) {
   const { api } = useProject();
   const action = useAction();
   const change = (verb: 'add' | 'remove', taskId: string) => void action.run(() => api.post('plan', { action: verb, taskId })).then(onChanged);
-  const waiting = tasks.filter((t) => !t.sprintId && !plan.taskIds.includes(t.id) && !['done', 'canceled'].includes(t.stage));
+  const waiting = backlog.filter((t) => !t.scheduled && !plan.taskIds.includes(t.id));
   return (
     <Card className="mb-4">
       <h3 className="text-[14px] font-semibold">Plan for the next sprint</h3>
       <p className="mb-2 text-[13px] text-[#5B5B5B]">{plan.points} points of {plan.capacity} the team can take. Add or remove tasks before you approve it.</p>
       <ul className="space-y-1 text-[13px]">
-        {plan.taskIds.map((id) => <li key={id} className="flex items-center gap-2"><Button disabled={action.busy} onClick={() => change('remove', id)}>Remove</Button><span>{id} {tasks.find((t) => t.id === id)?.title}</span></li>)}
+        {plan.taskIds.map((id) => <li key={id} className="flex items-center gap-2"><Button disabled={action.busy} onClick={() => change('remove', id)}>Remove</Button><span>{id} {backlog.find((t) => t.id === id)?.title}</span></li>)}
         {waiting.map((t) => <li key={t.id} className="flex items-center gap-2 text-[#5B5B5B]"><Button disabled={action.busy} onClick={() => change('add', t.id)}>Add</Button><span>{t.id} {t.title}</span></li>)}
       </ul>
       <Outcome action={action} />

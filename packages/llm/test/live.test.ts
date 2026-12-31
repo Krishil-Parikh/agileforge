@@ -17,7 +17,7 @@ test.skipIf(!ollamaUp)(
   async () => {
     const llm = createLLM({ config: undefined });
     const r = await llm.complete({
-      profile: "dev",
+      model: { provider: "ollama", model: "auto" },
       messages: [{ role: "user", content: [{ type: "text", text: "Add 2 and 3 using the add tool." }] }],
       tools: [{ name: "add", description: "Add two numbers", args: z.object({ a: z.number(), b: z.number() }) }],
       maxOutputTokens: 1024,

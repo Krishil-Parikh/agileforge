@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ensureDeveloper, ProjectHub, setStage } from "@agileforge/orchestrator";
+import { ensureDeveloper, ProjectHub, requestApproval, setStage, writeProjectInput } from "@agileforge/orchestrator";
 import { HttpRouter } from "../src/http.ts";
 import { type TaskControlDeps, taskControlRoutes } from "../src/index.ts";
 
@@ -142,15 +142,21 @@ test("plan add/remove edits the stored sprint plan and nudges", async () => {
   const { rt, call, nudges } = setup();
   rt.tx(() =>
     rt.store.run("INSERT OR REPLACE INTO project_inputs (key, value_json) VALUES ('sprint_plan', $v)", {
-      v: JSON.stringify({ sprint: 1, goal: "g", taskIds: ["T-100"], points: 3, capacity: 8, notes: [] }),
+      v: JSON.stringify({ sprint: 1, goal: "g", taskIds: ["T-100"], points: 3, capacity: 4, notes: [] }),
     }),
   );
+  const card = (id: string, estimate: string) => ({ id, title: id, estimate, depends_on: [], lane: "backend" });
+  writeProjectInput(rt, "backlog", {
+    epics: [{ stories: [{ tasks: [card("T-100", "M"), card("T-099", "S")] }] }],
+  });
+  requestApproval(rt, { kind: "sprint_plan", title: "old", payload: { why: "g" }, agentId: null });
   let res = await call("POST", `/projects/${rt.id}/plan`, { action: "add", taskId: "T-099" });
   let body = await data<{ plan: { taskIds: string[] } }>(res);
-  expect(body.plan.taskIds).toEqual(["T-100", "T-099"]);
+  expect(body.plan).toMatchObject({ taskIds: ["T-100", "T-099"], points: 5, notes: ["5 pts exceeds capacity 4"] });
+  expect(rt.repos.approvals.where({ project_id: rt.id })[0]!.title).toBe("Sprint 1 plan (5/4 pts, 2 tasks)");
   res = await call("POST", `/projects/${rt.id}/plan`, { action: "remove", taskId: "T-100" });
   body = await data<{ plan: { taskIds: string[] } }>(res);
-  expect(body.plan.taskIds).toEqual(["T-099"]);
+  expect(body.plan).toMatchObject({ taskIds: ["T-099"], points: 2, notes: [] });
   expect((await call("POST", `/projects/${rt.id}/plan`, { action: "nope" }))!.status).toBe(404);
   expect(nudges()).toBeGreaterThanOrEqual(2);
 });

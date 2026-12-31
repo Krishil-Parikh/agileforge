@@ -1,6 +1,7 @@
 // SprintPlanning phase runner (plan P9-12; TA §16.2, §16.7): PRD → backlog (P9-01) → capacity plan (P9-04) →
 // `sprint_plan` approval → persist the sprint row, task cards and `sprints/sprint-NN/plan.md`. After the
 // approval resolves, the next advance() finalizes and moves to sprint_active.
+
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -19,6 +20,7 @@ import { ceremony } from "./ceremony.ts";
 import { docsFs } from "./docs-phase.ts";
 import type { ProjectRuntime } from "./hub.ts";
 import type { PhaseOutcome, PhaseRunner } from "./lifecycle.ts";
+import { planTitle } from "./plan-edit.ts";
 import type { AgentHost } from "./single-task.ts";
 import { taskCardYaml } from "./task-card.ts";
 import type { TeamProposal } from "./team.ts";
@@ -144,7 +146,7 @@ export function sprintPlanningRunner(deps: SprintDeps): PhaseRunner {
         writeProjectInput(rt, "sprint_plan", next);
         requestApproval(rt, {
           kind: "sprint_plan",
-          title: `Sprint ${number} plan (${next.points}/${next.capacity} pts, ${next.taskIds.length} tasks)`,
+          title: planTitle(next),
           payload: {
             why: next.goal,
             plan: next,

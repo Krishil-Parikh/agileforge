@@ -78,6 +78,7 @@ export {
 export { mergeListeners } from "./integrator.ts";
 export { type KickoffOptions, kickoffRunner, RuntimeMeetingHost, seatParticipant } from "./kickoff.ts";
 export { checkpointTaskMerged, type MergeEffectsDeps, queueMerge, registerMergeEffects } from "./merge-effects.ts";
+export * from "./plan-edit.ts";
 export * from "./roster.ts";
 export { type SprintDeps, sprintHistory, sprintPlanningRunner, sprintPlanRow } from "./sprints.ts";
 export { retroRunner, type SprintRunDeps, sprintActiveRunner, sprintReviewRunner } from "./sprints-run.ts";

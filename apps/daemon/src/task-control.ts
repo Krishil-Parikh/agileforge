@@ -4,7 +4,7 @@
 // task's leases and drops it from the merge queue. Owner: apps/daemon.
 import { aheadBehind, INTEGRATED, listWorktrees, revParse } from "@agileforge/gitops";
 import type { ProjectHub, ProjectRuntime } from "@agileforge/orchestrator";
-import { mergeQueue, taskView, writeSessionLeaf } from "@agileforge/orchestrator";
+import { editSprintPlan, mergeQueue, taskView, writeSessionLeaf } from "@agileforge/orchestrator";
 import { ConflictError, NotFoundError } from "@agileforge/shared";
 import type { HttpRouter } from "./http.ts";
 import { json } from "./http.ts";
@@ -71,28 +71,9 @@ export function taskControlRoutes(r: HttpRouter, deps: TaskControlDeps): void {
   r.post("/projects/:id/plan", async (req, p) => {
     const rt = deps.hub.get(p.id!);
     const body = (await req.json().catch(() => ({}))) as { action?: string; taskId?: string };
-    const stored = rt.store.get<{ value_json: string }>(
-      "SELECT value_json FROM project_inputs WHERE key='sprint_plan'",
-    );
-    if (!stored) throw new NotFoundError("sprint plan", rt.id);
-    const plan = JSON.parse(stored.value_json) as {
-      taskIds: string[];
-      points: number;
-      capacity: number;
-      [k: string]: unknown;
-    };
     const taskId = String(body.taskId ?? "");
-    if (body.action === "add") {
-      if (!taskId || plan.taskIds.includes(taskId)) return json({ plan });
-      plan.taskIds.push(taskId);
-    } else if (body.action === "remove") {
-      plan.taskIds = plan.taskIds.filter((x) => x !== taskId);
-    } else throw new NotFoundError("plan action", String(body.action));
-    rt.tx(() =>
-      rt.store.run("INSERT OR REPLACE INTO project_inputs (key, value_json) VALUES ('sprint_plan', $v)", {
-        v: JSON.stringify(plan),
-      }),
-    );
+    if (body.action !== "add" && body.action !== "remove") throw new NotFoundError("plan action", String(body.action));
+    const plan = editSprintPlan(rt, { [body.action]: [taskId] });
     deps.nudge(rt);
     return json({ plan });
   });

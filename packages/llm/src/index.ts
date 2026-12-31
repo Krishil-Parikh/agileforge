@@ -1,6 +1,6 @@
 // @agileforge/llm — the only package that talks to model providers (TA §7, rule P2).
 
-export { createKeyStore, type KeyStore, keysPath, saveKey } from "./auth/keys.ts";
+export { createKeyStore, type KeyStore, keysPath, NO_KEYS_ENV, saveKey } from "./auth/keys.ts";
 export { composeSystem, type PromptParts, prefixKey } from "./caching/prompt-cache.ts";
 export {
   type CreateLLMOptions,
@@ -19,6 +19,12 @@ export { type ActiveEmbedder, Embeddings } from "./embeddings/embed.ts";
 export { BUILTIN_MODELS, ModelCatalog, type ModelInfo } from "./models/catalog.ts";
 export { agileforgeHome, loadCatalog } from "./models/catalog.user.ts";
 export {
+  checkOpenRouterKeys,
+  type OpenRouterKeyCheck,
+  openRouterKeys,
+  putModelFirst,
+} from "./openrouter-setup.ts";
+export {
   FakeProvider,
   type FakeTurn,
   fake,
@@ -29,6 +35,7 @@ export {
 export { GoogleProvider } from "./providers/google.ts";
 export { HMS_BASE, HMS_COMPAT, HmsProvider } from "./providers/hms.ts";
 export { OllamaProvider } from "./providers/ollama.ts";
+export { OPENROUTER_DEFAULT_MODEL, OpenRouterProvider } from "./providers/openrouter.ts";
 export { type Provider, ProviderRegistry, type ProviderStreamRequest } from "./providers/provider.ts";
 export { classifyError } from "./reliability/classify.ts";
 export { handoff } from "./routing/handoff.ts";

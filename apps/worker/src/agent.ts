@@ -97,6 +97,7 @@ export const taskCardText = (t: TaskAssignment) =>
   [
     `Current task: ${t.taskId} — ${t.title}`,
     `Branch: ${t.branch} (your worktree is the workspace root)`,
+    `Workspace: ${t.worktree}. Every command already starts there: use relative paths and never \`cd\` out of it.`,
     t.allowedPaths.length ? `Allowed paths (writes elsewhere are refused): ${t.allowedPaths.join(", ")}` : "",
     t.acceptance.length ? `Acceptance criteria:\n${t.acceptance.map((a) => `- ${a}`).join("\n")}` : "",
     t.reqIds.length ? `Requirements: ${t.reqIds.join(", ")}` : "",
@@ -309,6 +310,12 @@ export class AgentRuntime {
             extraRules: this.privateRules(),
             autoApprove: this.c.autoApprove ?? false,
             mode: () => this.session.currentMode(),
+            scope: {
+              root: t.worktree,
+              own: [this.c.agentDir],
+              readable: skills.skills.map((s) => s.baseDir),
+              mainCheckout: this.c.repo,
+            },
           }),
         ],
       },

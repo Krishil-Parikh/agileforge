@@ -9,6 +9,8 @@ import {
   kindForTool,
   type PermissionConfig,
   type Ruleset,
+  type ShellScope,
+  shellRisk,
   toRuleset,
 } from "@agileforge/policy";
 
@@ -31,6 +33,8 @@ export function permissionHook(
     mode?: () => string;
     /** Rules evaluated with the profile's (e.g. private-memory denials, TA §13.2); a matching deny always wins. */
     extraRules?: Ruleset;
+    /** The agent's folders. With it, a shell command that destroys something or leaves them asks (or is refused). */
+    scope?: ShellScope;
   } = {},
 ) {
   const rules = [...(opts.extraRules ?? []), ...toRuleset(perms)];
@@ -40,10 +44,12 @@ export function permissionHook(
     const subject =
       c.tool === "shell" ? String(args.command ?? "") : String(args.path ?? args.patch ?? args.from ?? "*");
     const mode = opts.mode?.();
-    const d =
+    const ruled =
       c.tool === "shell"
         ? evaluateShell(subject, rules, mode ? { mode } : {})
         : evaluateRule(action, subject, rules, mode ? { mode } : {});
+    if (ruled.effect === "deny") return { action: "deny", reason: ruled.reason };
+    const d = (c.tool === "shell" && opts.scope && shellRisk(subject, opts.scope)) || ruled;
     if (d.effect === "deny") return { action: "deny", reason: d.reason };
     if (d.effect === "ask") {
       if (opts.autoApprove) return { action: "allow" };

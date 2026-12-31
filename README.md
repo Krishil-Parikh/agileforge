@@ -22,6 +22,8 @@ through connecting a model:
 
 - **Gemini** (recommended): paste a free key from <https://aistudio.google.com/apikey>. It is checked with Google
   before it is saved. Setup chains every Gemini Flash model your key can use; each has its own free daily quota.
+- **OpenRouter** (optional, many models): copy `.env.example` to `.env`, set `OPENROUTER_API_KEY=key_1,key_2`, then run
+  `virtualpod setup --openrouter --model <id>`. When a key is rate limited or out of credits, the next one takes over.
 - **Ollama** (optional, local, no quota): install from <https://ollama.com> and `ollama pull qwen2.5-coder:7b`.
 
 ## Use
@@ -31,6 +33,7 @@ virtualpod                 open the web app (first run walks you through setup)
 virtualpod web --port N    the same on another port (default 4600)
 virtualpod tui             the terminal app
 virtualpod setup           change the Gemini key / rebuild the model chain (re-run any time)
+virtualpod setup --openrouter [--model <id>]   put an OpenRouter model first, using the keys in .env
 virtualpod doctor          check this machine
 virtualpod logs [--full]   every LLM, tool and memory call with its complete input and output
 virtualpod help            all commands

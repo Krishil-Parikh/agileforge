@@ -124,8 +124,17 @@ export function documentsRoutes(r: HttpRouter, deps: DocumentsDeps): void {
       .map((f) => Number(/v(\d+)\.md$/.exec(f)?.[1]))
       .filter(Number.isFinite)
       .sort((a, b) => a - b);
-    const validator = await resolveValidator();
     const review = loadReview(fs);
+    // `?brief`: what a live screen polls — the validators below take seconds per document.
+    if (url.searchParams.has("brief"))
+      return json({
+        kind: file,
+        content,
+        version: versions.at(-1) ?? 0,
+        approved: isApproved(fs, file),
+        openRequests: review.openRequests(file).length,
+      });
+    const validator = await resolveValidator();
     return json({
       kind: file,
       content,

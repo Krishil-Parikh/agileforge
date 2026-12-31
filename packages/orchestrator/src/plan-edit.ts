@@ -21,7 +21,7 @@ export function editSprintPlan(rt: ProjectRuntime, change: { add?: string[]; rem
     ...edited,
     // A goal someone wrote stays; the counted one is counted again.
     goal: /^Sprint \d+: \d+ tasks?, /.test(plan.goal)
-      ? `Sprint ${plan.sprint}: ${edited.taskIds.length} tasks, ${edited.points} pts (capacity ${edited.capacity})`
+      ? `Sprint ${plan.sprint}: ${edited.taskIds.length} ${edited.taskIds.length === 1 ? "task" : "tasks"}, ${edited.points} pts (capacity ${edited.capacity})`
       : plan.goal,
     notes: [...new Set(edited.notes)].filter(
       (n) =>

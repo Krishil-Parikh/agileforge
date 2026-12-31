@@ -50,9 +50,9 @@ export const TopBar: React.FC = () => {
           <span className="font-bold text-[17px] tracking-tight text-[#161616]">
             CONTROL PLANE
           </span>
-          <span className="text-[10px] font-semibold tracking-wider uppercase px-1.5 py-0.5 bg-[#F4F3EE] text-[#5B5B5B] rounded-[3px] border border-[#E2E0D9]">
+          {!live && <span className="text-[10px] font-semibold tracking-wider uppercase px-1.5 py-0.5 bg-[#F4F3EE] text-[#5B5B5B] rounded-[3px] border border-[#E2E0D9]">
             V2 DECK
-          </span>
+          </span>}
         </div>
       </div>
 
@@ -134,7 +134,7 @@ export const TopBar: React.FC = () => {
         </button>
 
         {/* Autopilot / Manual Segmented Toggle (with a real team, autopilot answers the routine approvals: team, documents and sprint plans) */}
-        {canAutopilot && <div className="relative flex items-center bg-[#F4F3EE] p-1 rounded-full border border-[#E2E0D9]">
+        {canAutopilot && <div className="relative grid shrink-0 grid-cols-2 items-center bg-[#F4F3EE] p-1 rounded-full border border-[#E2E0D9]">
           <button
             onClick={() => setAutopilot(true)}
             aria-pressed={autopilot}
@@ -161,7 +161,7 @@ export const TopBar: React.FC = () => {
             layout
             transition={{ type: 'spring', stiffness: 520, damping: 30, mass: 0.7 }}
             className={`absolute top-1 bottom-1 rounded-full ${
-              autopilot ? 'left-1 w-[82px] bg-[#161616]' : 'left-[86px] w-[70px] bg-[#5B5B5B]'
+              autopilot ? 'left-1 right-1/2 bg-[#161616]' : 'left-1/2 right-1 bg-[#5B5B5B]'
             }`}
           />
         </div>}

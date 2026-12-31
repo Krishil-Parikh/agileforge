@@ -26,7 +26,7 @@ export function optionsOf(a: ApprovalView): Option[] {
   ];
 }
 
-export function contextOf(a: ApprovalView): string {
+export function contextOf(a: ApprovalView, titleOf: (taskId: string) => string = () => ""): string {
   const p = a.payload as {
     why?: string;
     command?: string;
@@ -42,7 +42,9 @@ export function contextOf(a: ApprovalView): string {
     command ? `Command: ${command}` : "",
     p.impact ? `Impact: ${p.impact}` : "",
     p.undo ? `To undo: ${p.undo}` : "",
-    p.plan?.taskIds?.length ? `Tasks: ${p.plan.taskIds.join(", ")}` : "",
+    p.plan?.taskIds?.length
+      ? `Tasks:\n${p.plan.taskIds.map((id) => `- ${id} ${titleOf(id)}`.trimEnd()).join("\n")}`
+      : "",
     p.plan?.notes?.length ? `Notes:\n${p.plan.notes.map((n) => `- ${n}`).join("\n")}` : "",
     p.diff ? clip(p.diff, 1500) : "",
   ]
@@ -57,7 +59,11 @@ function answerText(a: ApprovalView): string {
   return [label || verb, r.text ?? r.reason].filter(Boolean).join(": ");
 }
 
-export function approvalMessages(approvals: ApprovalView[], nameOf: (id: string | null) => string) {
+export function approvalMessages(
+  approvals: ApprovalView[],
+  nameOf: (id: string | null) => string,
+  titleOf?: (taskId: string) => string,
+) {
   const out: { ts: number; message: WireMessage }[] = [];
   for (const a of approvals) {
     if (SILENT.has(a.kind)) continue;
@@ -75,7 +81,7 @@ export function approvalMessages(approvals: ApprovalView[], nameOf: (id: string 
         kind: "question",
         question: {
           id: a.id,
-          context: contextOf(a),
+          context: contextOf(a, titleOf),
           kind: meeting ? "meeting" : "approval",
           options: optionsOf(a).map((o) => o.label),
         },

@@ -19,6 +19,7 @@ export interface Overview {
   createdAt: number;
   wizard: Record<string, unknown> | null;
   sprints: SprintOverview[];
+  backlog?: { id: string; title: string }[];
 }
 
 export interface Sources {

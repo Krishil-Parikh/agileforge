@@ -25,8 +25,9 @@ export function diffSnapshots(before: WireSnapshot, after: WireSnapshot): Change
     for (const item of after[key]) {
       const was = old.get(item.id);
       if (was) kept++;
-      if (!was || (key !== "messages" && JSON.stringify(was) !== JSON.stringify(item)))
-        out.push({ type, payload: item });
+      // What was said stays said; only an open question can change (the plan it asks about was edited).
+      const fixed = key === "messages" && !("question" in item && item.question);
+      if (!was || (!fixed && JSON.stringify(was) !== JSON.stringify(item))) out.push({ type, payload: item });
     }
     if (kept < old.size) return null;
   }

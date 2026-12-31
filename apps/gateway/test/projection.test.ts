@@ -131,6 +131,9 @@ test("diff: changes only; something that vanished asks for a reset", () => {
   expect(diffSnapshots(s(["a"]), s(["a"]))).toEqual([]);
   expect(diffSnapshots(s(["a"]), s(["a", "b"]))).toEqual([{ type: "agent.updated", payload: { id: "b" } }]);
   expect(diffSnapshots(s(["a", "b"]), s(["a"]))).toBeNull();
+  const asks = (text: string) =>
+    ({ ...s([]), messages: [{ id: "q-1", text, question: { id: "1" } }] }) as unknown as WireSnapshot;
+  expect(diffSnapshots(asks("1 task"), asks("2 tasks"))).toMatchObject([{ type: "message.created" }]);
 });
 
 test("memory: wiki links and folders connect notes, each pair once", () => {

@@ -84,7 +84,11 @@ function narrate(ev: AnyEvent, src: Sources): string | null {
 }
 
 export function buildMessages(src: Sources): { ts: number; message: WireMessage }[] {
-  const out = [...approvalMessages(src.approvals, (id) => displayName(src, id)), ...gateMessages(src.feed.story)];
+  const titleOf = (id: string) => (src.overview.backlog ?? []).find((t) => t.id === id)?.title ?? "";
+  const out = [
+    ...approvalMessages(src.approvals, (id) => displayName(src, id), titleOf),
+    ...gateMessages(src.feed.story),
+  ];
   let meet = "kickoff-01";
   let lastText = "";
   for (const ev of src.feed.story) {

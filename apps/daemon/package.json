@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@agileforge/agile": "workspace:*",
     "@agileforge/docs": "workspace:*",
     "@agileforge/env": "workspace:*",
     "@agileforge/events": "workspace:*",

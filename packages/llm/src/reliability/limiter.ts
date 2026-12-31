@@ -51,6 +51,7 @@ export const DEFAULT_LIMITS: Record<string, LimiterConfig> = {
   google: { concurrency: 8, rpm: 300 },
   // 100milionseek refuses a 6th concurrent request per account (429 session_limit_reached).
   hms: { concurrency: 5, rpm: 600 },
+  openrouter: { concurrency: 8, rpm: 600 },
   fake: { concurrency: 64, rpm: 100_000 },
   local: { concurrency: 1, rpm: 100_000 },
 };

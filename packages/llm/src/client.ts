@@ -10,6 +10,7 @@ import type { FakeProvider } from "./providers/fake.ts";
 import { GoogleProvider } from "./providers/google.ts";
 import { HmsProvider } from "./providers/hms.ts";
 import { OllamaProvider } from "./providers/ollama.ts";
+import { OpenRouterProvider } from "./providers/openrouter.ts";
 import { ProviderRegistry } from "./providers/provider.ts";
 import { type LLMConfig, loadLLMConfig } from "./routing/profiles.ts";
 import { type BudgetGuard, Router } from "./routing/router.ts";
@@ -103,7 +104,8 @@ export function defaultRegistry(catalog: ModelCatalog, keys: KeyStore): Provider
   return new ProviderRegistry()
     .register(new OllamaProvider({ catalog }))
     .register(new GoogleProvider({ catalog, apiKey: () => keys.get("google") }))
-    .register(new HmsProvider({ catalog, apiKey: () => keys.get("hms") }));
+    .register(new HmsProvider({ catalog, apiKey: () => keys.get("hms") }))
+    .register(new OpenRouterProvider({ catalog, apiKeys: () => keys.all("openrouter") }));
 }
 
 export class DirectLLM implements LLMClient {

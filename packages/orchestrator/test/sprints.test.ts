@@ -213,6 +213,8 @@ test("active dispatches the ready task, completes when done, review + retro clos
   const retro = await retroRunner({ llm: llm(), host }).run({ rt, signal: sig() });
   // backlog fully done → verifying; agreements recorded.
   expect(retro.next).toBe("verifying");
+  const said = rt.store.all<{ type: string }>("SELECT type FROM events WHERE type LIKE 'meeting.%' ORDER BY seq");
+  expect(said.map((e) => e.type)).toEqual(expect.arrayContaining(["meeting.started", "meeting.turn", "meeting.ended"]));
   expect((await import("../src/index.ts")).readProjectInput(rt, "team_agreements", "")).toContain(
     "rebase before merge",
   );

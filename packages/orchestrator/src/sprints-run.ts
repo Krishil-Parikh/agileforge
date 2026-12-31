@@ -349,6 +349,17 @@ export function sprintReviewRunner(deps: SprintRunDeps): PhaseRunner {
   };
 }
 
+/** What one member said in the retro, as the meeting room shows it. */
+function retroTurnText(r: Retro): string {
+  const part = (label: string, items: string[]) => (items.length ? [`${label}: ${items.join("; ")}`] : []);
+  const lines = [
+    ...part("Went well", r.wentWell),
+    ...part("Went badly", r.wentBadly),
+    ...part("We agree to", r.agreements),
+  ];
+  return lines.join("\n") || "Nothing to add.";
+}
+
 export function retroRunner(deps: SprintRunDeps): PhaseRunner {
   return {
     phase: "retro",
@@ -362,6 +373,12 @@ export function retroRunner(deps: SprintRunDeps): PhaseRunner {
       const cid = `retro-${sprint.number}`;
       const host = new RuntimeMeetingHost(rt, cid, cid, deps.llm, signal);
       const rounds: Record<string, Retro> = {};
+      rt.tx(() =>
+        rt.emit({
+          type: "meeting.started",
+          payload: { meetingId: cid, kind: "retro", participants: (proposal?.roster.seats ?? []).map((s) => s.id) },
+        }),
+      );
       for (const s of proposal?.roster.seats ?? []) {
         const pr = seatParticipant(s, rt.project.name);
         const prompt = ceremony("retro", {
@@ -369,7 +386,15 @@ export function retroRunner(deps: SprintRunDeps): PhaseRunner {
           facts: `${sprint.number} sprints' worth of turns`,
           standup: "(see standup files)",
         });
-        rounds[s.id] = (await host.structured(pr, { prompt, purpose: "retro" }, RetroRound)) as Retro;
+        const said = (await host.structured(pr, { prompt, purpose: "retro" }, RetroRound)) as Retro;
+        rounds[s.id] = said;
+        rt.tx(() =>
+          rt.emit({
+            type: "meeting.turn",
+            agentId: s.id,
+            payload: { meetingId: cid, round: 1, text: retroTurnText(said) },
+          }),
+        );
       }
       const md = renderRetroMd(
         sprint.number,
@@ -377,7 +402,9 @@ export function retroRunner(deps: SprintRunDeps): PhaseRunner {
         rounds,
         Object.fromEntries((proposal?.roster.seats ?? []).map((s) => [s.id, s.displayName])),
       );
-      writeFileTo(rt, `.team-memory/sprints/sprint-${String(sprint.number).padStart(2, "0")}/retro.md`, md);
+      const summaryPath = `.team-memory/sprints/sprint-${String(sprint.number).padStart(2, "0")}/retro.md`;
+      writeFileTo(rt, summaryPath, md);
+      rt.tx(() => rt.emit({ type: "meeting.ended", payload: { meetingId: cid, summaryPath } }));
       const agreements = agreementsPrompt(rounds);
       if (agreements) writeProjectInput(rt, "team_agreements", agreements);
       rt.tx(() =>

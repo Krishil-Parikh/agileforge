@@ -4,6 +4,7 @@ import type { EnvReport, SetupStatus } from '../../api/types';
 import { useAction, useResource } from '../../api/useResource';
 import { words } from '../../components/ui/format';
 import { Button, Field, inputClass, Loaded, Outcome, Section, Table, Tag, type Tone } from '../../components/ui/kit';
+import { OpenRouterForm } from './OpenRouterForm';
 
 const TONE: Record<string, Tone> = { ok: 'good', missing: 'bad', outdated: 'warn', degraded: 'warn', optional: 'neutral' };
 
@@ -33,6 +34,7 @@ export function MachinePage({ daemon }: { daemon: Daemon }) {
                 <div className="mt-4 space-y-2"><Button disabled={service.busy} onClick={() => void service.run(restart, 'The background service restarted.').then(refresh)}>{service.busy ? 'Restarting…' : 'Restart the background service'}</Button><Outcome action={service} /></div>
               </div>
               <div className="space-y-6">
+                <OpenRouterForm daemon={daemon} status={s.openrouter} onDone={async () => { await restart(); refresh(); }} />
                 <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void gemini.run(async () => { await daemon.post('/setup/gemini', key.trim() ? { key: key.trim() } : {}); setKey(''); await restart(); }, 'Gemini is ready.').then(refresh); }}>
                   <Field label="Google Gemini key" hint={s.gemini.present ? 'A key is saved. Enter another one to replace it.' : 'Checked with Google, then stored on this computer only.'}><input type="password" autoComplete="off" className={inputClass} value={key} onChange={(e) => setKey(e.target.value)} /></Field>
                   <Button type="submit" disabled={gemini.busy || (!key.trim() && !s.gemini.present)}>{gemini.busy ? 'Checking…' : 'Use Gemini'}</Button>

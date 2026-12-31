@@ -107,7 +107,8 @@ export interface EnvReport {
   degradedModes: string[];
 }
 
-export interface SetupStatus { gemini: { present: boolean; source: string | null }; ollama: string[] | null; ollamaNoTools: string[]; chain: string[]; home: string }
+export interface OpenRouterKeyCheck { key: number; state: 'works' | 'rate_limited' | 'no_credits' | 'rejected' | 'no_answer'; detail?: string }
+export interface SetupStatus { gemini: { present: boolean; source: string | null }; openrouter: { keys: number; model: string }; ollama: string[] | null; ollamaNoTools: string[]; chain: string[]; home: string }
 
 export interface Ingest {
   phase: string;

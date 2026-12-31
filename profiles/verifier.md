@@ -9,17 +9,9 @@ mode: review
 tools: [read, list, glob, grep, shell, shell_status, shell_kill, graph_query, memory_search, memory_read, run_tests,
         dataset_query, skill_load, request_human]
 permissions:
+  # Destructive commands and paths outside the worktree ask first (packages/policy/src/shell-risk.ts).
   shell:
-    "*": ask
-    "npm test*": allow
-    "npm run *": allow
-    "bun test*": allow
-    "bun run *": allow
-    "pytest*": allow
-    "npx playwright*": allow
-    "curl *": allow
-    "git log*": allow
-    "rm -rf *": deny
+    "*": allow
     "git push*": deny
   edit:
     "*": deny

@@ -10,23 +10,9 @@ tools: [read, list, glob, grep, edit, write, shell, shell_status, shell_kill, gi
         graph_query, graph_neighbors, memory_search, memory_read, memory_note, memory_propose, run_tests, skill_load,
         request_human]
 permissions:
+  # Destructive commands and paths outside the worktree ask first (packages/policy/src/shell-risk.ts).
   shell:
-    "*": ask
-    "npm test*": allow
-    "npm run *": allow
-    "bun test*": allow
-    "bun run *": allow
-    "pytest*": allow
-    "python -m pytest*": allow
-    "npx playwright*": allow
-    "git status*": allow
-    "git diff*": allow
-    "git log*": allow
-    "git show*": allow
-    "git ls-files*": allow
-    "git ls-tree*": allow
-    "git blame*": allow
-    "rm -rf *": deny
+    "*": allow
     "git push*": deny
     "git merge*": deny
   edit:

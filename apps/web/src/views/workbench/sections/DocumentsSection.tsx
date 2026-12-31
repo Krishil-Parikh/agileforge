@@ -31,7 +31,14 @@ function Studio({ kind }: { kind: Kind }) {
   const [text, setText] = useState('');
   const [compare, setCompare] = useState<number | null>(null);
   const action = useAction();
-  const review = (body: Record<string, unknown>, done: string) => action.run(() => api.post(`documents/${kind}/review`, body), done).then((ok) => { if (ok) { doc.reload(); state.reload(); } return ok; });
+  const review = (body: Record<string, unknown>, done?: string) => action.run(() => api.post(`documents/${kind}/review`, body), done).then((ok) => { if (ok) { doc.reload(); state.reload(); } return ok; });
+  /** What is typed goes along as a comment, so nobody has to press two buttons. */
+  const askForChanges = async () => {
+    const note = text.trim();
+    if (note && !(await review({ action: 'comment', section, text: note }))) return;
+    setText('');
+    await review({ action: 'request-changes', text: note || 'Please address the open comments.' }, 'The authors will revise it.');
+  };
   const diff = useResource<{ diff: string[] }>(compare === null || !doc.data ? null : () => api.get(`documents/${kind}?diffA=${compare}&diffB=${doc.data!.version}`), `${kind}:${compare}:${doc.data?.version}`);
 
   if (doc.error && !doc.data) return <Empty>This document has not been written yet. The team drafts it after the kickoff.</Empty>;
@@ -72,7 +79,7 @@ function Studio({ kind }: { kind: Kind }) {
                 <textarea aria-label="Comment" placeholder="What should change?" className={`${inputClass} min-h-20`} value={text} onChange={(e) => setText(e.target.value)} />
                 <div className="flex flex-wrap gap-2">
                   <Button disabled={action.busy || !text.trim()} onClick={() => void review({ action: 'comment', section, text: text.trim() }, 'Comment added.').then((ok) => { if (ok) setText(''); })}>Add comment</Button>
-                  <Button disabled={action.busy || (d.openRequests === 0 && !d.comments.some((c) => !c.resolved))} onClick={() => void review({ action: 'request-changes', text: 'Please address the open comments.' }, 'The authors will revise it.')}>Ask for changes</Button>
+                  <Button disabled={action.busy || (!text.trim() && !d.comments.some((c) => !c.resolved))} onClick={() => void askForChanges()}>Ask for changes</Button>
                 </div>
               </div>
               <Outcome action={action} />

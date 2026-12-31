@@ -121,7 +121,7 @@ function toRichMessage(item: WorkspaceMessage, roleOf: (id: string) => string | 
     meetId: item.meetId,
     senderId: item.senderId,
     senderName: item.senderName,
-    senderRole: roleOf(item.senderId) ?? (item.senderId === 'sme-01' ? 'Business SME' : item.senderId === 'agent-sm' ? 'Scrum Master' : 'Developer'),
+    senderRole: roleOf(item.senderId) ?? (item.senderId === 'sme-01' ? 'Business SME' : item.senderId === 'agent-sm' ? 'Scrum Master' : item.senderName === 'AgileForge' ? 'Service' : item.senderId === 'agent-judge' ? 'Decides debates' : 'Developer'),
     timestamp: item.timestamp,
     timeOffsetSec: 0,
     text: item.text,

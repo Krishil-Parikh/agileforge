@@ -10,4 +10,7 @@ export function ago(ts: number, now = Date.now()): string {
   return `${Math.floor(s / 86_400)} d ago`;
 }
 /** `sprint_active` → "Sprint active". */
-export const words = (id: string) => { const t = id.replace(/[_.-]+/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+/** Ids whose plain form would read as jargon. */
+const NAMED: Record<string, string> = { sme_review: 'Document review', qa: 'QA', docs_draft: 'Writing documents', sme: 'You' };
+
+export const words = (id: string) => { if (NAMED[id]) return NAMED[id]; const t = id.replace(/[_.-]+/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };

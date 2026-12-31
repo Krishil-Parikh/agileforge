@@ -124,7 +124,7 @@ export const LeftRail: React.FC = () => {
                 </div>
 
                 <span className="text-[10.5px] text-[#5B5B5B]/80 font-normal shrink-0">
-                  {agent.role === 'scrum_master' ? 'Scrum' : agent.role.charAt(0).toUpperCase() + agent.role.slice(1)}
+                  {live ? agent.roleTitle : agent.role === 'scrum_master' ? 'Scrum' : agent.role.charAt(0).toUpperCase() + agent.role.slice(1)}
                 </span>
               </motion.div>
             );
@@ -138,7 +138,7 @@ export const LeftRail: React.FC = () => {
           <span className="text-[11px] font-bold tracking-wider uppercase text-[#5B5B5B]">
             SKILLS BENCH
           </span>
-          <span className="text-[10px] mono text-[#5B5B5B]">{live ? `${skills.length} on the team` : '5 mapped'}</span>
+          <span className="text-[10px] mono text-[#5B5B5B]">{live ? `${skills.length} available` : '5 mapped'}</span>
         </div>
 
         <div className="flex flex-col gap-1.5">

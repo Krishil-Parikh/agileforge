@@ -90,7 +90,7 @@ export function GenUIView() {
         claimedSkill: agent.claimedSkill,
         status: toGenUIStatus(agent.status),
         currentTask: agent.activeTask,
-        activeBranch: agent.activeBranch ?? 'main',
+        activeBranch: agent.activeBranch ?? 'No branch yet',
         contextUsagePercent: agent.contextUsagePercent ?? 0,
         avatarColor: agent.avatarColor ?? '#5B5B5B',
         terminal: agent.terminal,

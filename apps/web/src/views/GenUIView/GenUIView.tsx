@@ -117,8 +117,10 @@ export function GenUIView() {
     const roleBySender = new Map(snapshot.agents.map((agent) => [agent.id, agent.role]));
     // With a real backend the human's answers and the decision cards for documents and approvals are shown where they belong (the question card,
     // the document review, the decisions panel), not as lines in the meeting transcript.
+    // The meeting screen starts where the meeting starts, not with the preparation before it.
+    const opened = live ? snapshot.messages.findIndex((message) => /^Starting the pod meeting/.test(message.text)) : -1;
     const shown = live
-      ? snapshot.messages.filter((message) => message.kind !== 'answer' && !(message.question && message.question.kind !== 'meeting'))
+      ? snapshot.messages.slice(Math.max(0, opened)).filter((message) => message.kind !== 'answer' && !(message.question && message.question.kind !== 'meeting'))
       : snapshot.messages;
     return shown.map((message): TranscriptMessage => {
       const question = message.kind === 'question' ? message.question : undefined;
@@ -146,7 +148,7 @@ export function GenUIView() {
         meetId: message.meetId,
         speakerId: message.senderId,
         speakerName: message.senderName,
-        speakerRole: roleBySender.get(message.senderId) ?? 'Workspace participant',
+        speakerRole: roleBySender.get(message.senderId) ?? (live ? '' : 'Workspace participant'),
         avatarColor: avatarBySender.get(message.senderId) ?? '#5B5B5B',
         timestamp: message.timestamp,
         content: message.text,

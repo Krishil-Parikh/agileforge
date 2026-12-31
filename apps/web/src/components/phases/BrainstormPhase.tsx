@@ -67,7 +67,7 @@ export const BrainstormPhase: React.FC<BrainstormPhaseProps> = ({
             {live ? (title ?? 'Kickoff meeting') : 'Meet 01: Architecture & Data Invariants'}
           </h2>
           <p className="text-xs text-[#5B5B5B] mt-0.5">
-            Autonomous agent sync · Business SME supervision active
+            {live ? 'The team debates the open questions. You are asked when only you can decide.' : 'Autonomous agent sync · Business SME supervision active'}
           </p>
         </div>
 

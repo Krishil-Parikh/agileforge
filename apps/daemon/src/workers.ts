@@ -2,7 +2,7 @@
 // (the worker reconciles its own ledger on start); stop with SIGTERM then SIGKILL.
 import { join } from "node:path";
 import { type AgentHost, agentPaths, type ProjectRuntime } from "@agileforge/orchestrator";
-import { randomToken } from "@agileforge/shared";
+import { killTree, randomToken } from "@agileforge/shared";
 import { parseJson } from "@agileforge/store";
 
 /** Skills mounted for an agent (roster, TA §14.3); the worker loads only these. */
@@ -12,6 +12,7 @@ const skillsOf = (rt: ProjectRuntime, agentId: string): string[] =>
 export const WORKER_ENTRY = join(import.meta.dir, "..", "..", "worker", "src", "main.ts");
 
 interface WorkerProc {
+  rt: ProjectRuntime;
   projectId: string;
   agentId: string;
   token: string;
@@ -94,6 +95,7 @@ export class WorkerSupervisor implements AgentHost {
       windowsHide: true,
     });
     const w: WorkerProc = {
+      rt,
       projectId: rt.id,
       agentId,
       token,
@@ -106,7 +108,11 @@ export class WorkerSupervisor implements AgentHost {
       stopping: false,
     };
     this.workers.set(this.key(rt.id, agentId), w);
-    rt.tx(() => rt.emit({ type: "agent.status_changed", agentId, payload: { from: "stopped", to: "idle" } }));
+    rt.tx(() => {
+      // A pause belongs to the process it was asked of; a new one starts awake.
+      if (rt.repos.agents.get(agentId)?.status === "paused") rt.repos.agents.update(agentId, { status: "idle" });
+      rt.emit({ type: "agent.status_changed", agentId, payload: { from: "stopped", to: "idle" } });
+    });
     void (async () => {
       const errText = proc.stderr ? await new Response(proc.stderr as ReadableStream).text().catch(() => "") : "";
       const code = await proc.exited;
@@ -155,7 +161,9 @@ export class WorkerSupervisor implements AgentHost {
     const w = this.workers.get(this.key(projectId, agentId));
     if (!w) return;
     w.stopping = true;
-    w.proc.kill("SIGTERM");
+    // Windows ends a process at once, so the worker cannot stop the commands it was running: end them with it.
+    if (process.platform === "win32") killTree(w.proc.pid);
+    else w.proc.kill("SIGTERM");
     const t = setTimeout(() => w.proc.kill("SIGKILL"), graceMs);
     await w.proc.exited;
     clearTimeout(t);
@@ -184,7 +192,7 @@ export class WorkerSupervisor implements AgentHost {
     await Promise.all(this.of(projectId).map((w) => this.control(w, "/pause")));
   }
   async resumeAgents(projectId: string): Promise<void> {
-    await Promise.all(this.of(projectId).map((w) => this.control(w, "/resume")));
+    await Promise.all(this.of(projectId).map((w) => this.resumeAgent(projectId, w.agentId)));
   }
   async stopAgents(projectId: string): Promise<void> {
     await Promise.all(this.of(projectId).map((w) => this.stop(w.projectId, w.agentId)));
@@ -193,11 +201,19 @@ export class WorkerSupervisor implements AgentHost {
   // ---- per-agent control (design §6.9: p pause, k kill and restart from the last cursor) ----
   async pauseAgent(projectId: string, agentId: string): Promise<boolean> {
     const w = this.workers.get(this.key(projectId, agentId));
-    return w ? this.control(w, "/pause") : false;
+    if (!w || !(await this.control(w, "/pause"))) return false;
+    w.rt.tx(() => w.rt.repos.agents.update(agentId, { status: "paused" }));
+    return true;
   }
   async resumeAgent(projectId: string, agentId: string): Promise<boolean> {
     const w = this.workers.get(this.key(projectId, agentId));
-    return w ? this.control(w, "/resume") : false;
+    if (!w || !(await this.control(w, "/resume"))) return false;
+    const { agents, tasks } = w.rt.repos;
+    if (agents.get(agentId)?.status === "paused") {
+      const busy = tasks.where({ project_id: projectId, assigned_agent_id: agentId, stage: "working" }).length > 0;
+      w.rt.tx(() => agents.update(agentId, { status: busy ? "working" : "idle" }));
+    }
+    return true;
   }
   /** Kill and let the next dispatch respawn it; the new process reconciles its ledger from the durable cursor. */
   async restartAgent(projectId: string, agentId: string): Promise<void> {

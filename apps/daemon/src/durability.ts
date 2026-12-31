@@ -84,16 +84,17 @@ export function durabilityRoutes(
     r.post(`/projects/:id/agents/:aid/${action}`, async (_q, p) => {
       const rt = ctx.hub.get(p.id!);
       rt.repos.agents.require(p.aid!);
-      if (action === "pause") await ctx.supervisor.pauseAgent(p.id!, p.aid!);
-      else if (action === "resume") await ctx.supervisor.resumeAgent(p.id!, p.aid!);
-      else await ctx.supervisor.restartAgent(p.id!, p.aid!);
-      rt.tx(() =>
-        rt.emit({
-          type: "agent.status_changed",
-          agentId: p.aid!,
-          payload: { from: "?", to: action === "pause" ? "paused" : action === "resume" ? "working" : "stopped" },
-        }),
-      );
+      if (action !== "restart") {
+        // The worker reports its own change of state; all that is left to say is when there is no worker to ask.
+        const done = await (action === "pause"
+          ? ctx.supervisor.pauseAgent(p.id!, p.aid!)
+          : ctx.supervisor.resumeAgent(p.id!, p.aid!));
+        return done
+          ? json({ ok: true })
+          : fail(409, "conflict", `${p.aid} is not running, so there is nothing to ${action}`);
+      }
+      await ctx.supervisor.restartAgent(p.id!, p.aid!);
+      rt.tx(() => rt.emit({ type: "agent.status_changed", agentId: p.aid!, payload: { from: "?", to: "stopped" } }));
       return json({ ok: true });
     });
   }

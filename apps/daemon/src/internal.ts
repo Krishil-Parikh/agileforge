@@ -17,6 +17,7 @@ import { APPROVAL_KINDS, type ApprovalKind } from "@agileforge/policy";
 import type { ApprovalStatus, ToolExecState } from "@agileforge/store";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
+import { answerBudgetAlarm } from "./budget-answer.ts";
 import { fail, type HttpRouter, json } from "./http.ts";
 import type { WorkerSupervisor } from "./workers.ts";
 
@@ -232,6 +233,7 @@ export function internalRoutes(
       status: body.decision as Exclude<ApprovalStatus, "pending">,
       response: body.response ?? null,
     });
+    await answerBudgetAlarm(ctx.supervisor, row);
     // Approvals drive lifecycle waits (sprint_plan, debate_deadlock, sme_doc_review): re-enter the driver.
     ctx.nudge?.(rt);
     return json(approvalView(row));

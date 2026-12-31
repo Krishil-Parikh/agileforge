@@ -22,6 +22,7 @@ const STORY = new Set([
   "project.paused",
   "project.resumed",
   "project.waiting",
+  "llm.error",
   "project.error",
   "project.forked",
   "task.stage_changed",

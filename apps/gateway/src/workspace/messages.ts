@@ -27,6 +27,11 @@ export function displayName(src: Sources, id: string | null | undefined): string
   return src.state.agents.find((a) => a.id === id)?.displayName ?? id;
 }
 
+/** Providers answer errors as JSON: keep the sentence in it. */
+function plainError(text: string): string {
+  return /"message"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(text)?.[1] ?? text;
+}
+
 function narrate(ev: AnyEvent, src: Sources): string | null {
   switch (ev.type) {
     case "project.phase_changed":
@@ -61,6 +66,11 @@ function narrate(ev: AnyEvent, src: Sources): string | null {
       return ev.payload.severity === "info" ? null : `Watch: ${clip(ev.payload.message, 240)}`;
     case "agent.crashed":
       return `${displayName(src, ev.agentId)} crashed${ev.payload.error ? `: ${clip(ev.payload.error, 200)}` : "."}`;
+    // Only what a person has to fix; everything else is retried or falls back on its own.
+    case "llm.error":
+      return ev.payload.kind === "auth"
+        ? `The model provider ${ev.payload.provider} refused the key, so the team uses the next model: ${clip(plainError(ev.payload.message), 240)}`
+        : null;
     case "ingest.completed":
       return `Read the project: ${ev.payload.nodes} code symbols, ${ev.payload.chunks} text chunks, ${ev.payload.datasets} datasets.`;
     case "cost.budget_warning":
@@ -76,6 +86,7 @@ function narrate(ev: AnyEvent, src: Sources): string | null {
 export function buildMessages(src: Sources): { ts: number; message: WireMessage }[] {
   const out = [...approvalMessages(src.approvals, (id) => displayName(src, id)), ...gateMessages(src.feed.story)];
   let meet = "kickoff-01";
+  let lastText = "";
   for (const ev of src.feed.story) {
     const base = { id: `e-${ev.seq}`, timestamp: clock(ev.ts) };
     if (ev.type === "meeting.started") meet = wireMeetId(ev.payload.meetingId);
@@ -105,11 +116,13 @@ export function buildMessages(src: Sources): { ts: number; message: WireMessage 
       });
     } else {
       const text = narrate(ev, src);
-      if (text)
-        out.push({
-          ts: ev.ts,
-          message: { ...base, meetId: meet, senderId: "system", senderName: "AgileForge", text, kind: "system" },
-        });
+      // The same news again (a refused key is reported on every call) is not news.
+      if (!text || text === lastText) continue;
+      lastText = text;
+      out.push({
+        ts: ev.ts,
+        message: { ...base, meetId: meet, senderId: "system", senderName: "AgileForge", text, kind: "system" },
+      });
     }
   }
   return out.sort((a, b) => a.ts - b.ts);

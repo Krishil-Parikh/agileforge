@@ -43,14 +43,7 @@ for (let i = 0; i < iterations; i++) {
     await api.post(`/projects/${p.id}/tasks/run`, {
       card: { id: "T-001", title: "Sleep then crash", allowed_paths: ["**"] },
     });
-    // `sleep` matches the developer profile's `"*": ask` shell rule, so the human approves it first.
-    const ap = await until(
-      async () =>
-        (await api.get<Array<{ id: string; status: string }>>(`/projects/${p.id}/approvals?status=pending`))[0],
-      30_000,
-      "privileged_shell approval",
-    );
-    await api.post(`/projects/${p.id}/approvals/${ap.id}`, { decision: "approved" });
+    // An ordinary command runs without asking anyone.
     await until(
       async () => ((await api.events(p.id, 0)).some((e) => e.type === "tool.started") ? true : undefined),
       30_000,

@@ -15,6 +15,7 @@ import {
   rebaseOnto,
   revParse,
   startIntegration,
+  tryRevParse,
   worktreeDir,
 } from "@agileforge/gitops";
 import { LeaseManager } from "@agileforge/scheduler";
@@ -47,7 +48,8 @@ export function setStage(rt: ProjectRuntime, taskId: string, to: TaskStage, reas
 /** Ensures the project repo exists with an `integrated` branch (ingestion does this in P7; M1 may run first). */
 export function ensureRepo(rt: ProjectRuntime): string {
   const p = rt.project;
-  if (!existsSync(p.repo_path) || !existsSync(`${p.repo_path}/.git`)) {
+  // In place, the folder can be a repository already (even one without commits) that has no `integrated` branch yet.
+  if (!existsSync(`${p.repo_path}/.git`) || !tryRevParse(p.repo_path, INTEGRATED)) {
     normaliseRepo(
       p.source_type === "github_url"
         ? { type: "github_url", url: p.source_uri! }

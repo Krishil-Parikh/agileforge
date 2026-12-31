@@ -10,7 +10,7 @@ export function MeetingTimer({ elapsed, remaining, paused, over, overtime }: { e
       {remaining !== null && (
         <span title="Time left before the meeting is closed">
           <span className="mr-1 font-sans text-[10px] uppercase tracking-[0.12em] text-[#8E8E8E]">Left</span>
-          <span data-testid="remaining" className={overtime ? 'text-[#E60000]' : ''}>{formatClock(remaining)}</span>
+          <span data-testid="remaining" className={overtime ? 'text-[#E60000]' : ''}>{formatClock(Math.ceil(remaining))}</span>
         </span>
       )}
       {paused && !over && <span className="rounded-full border border-[#B8860B]/50 bg-[#FFF7E0] px-2 py-0.5 font-sans text-[10.5px] font-semibold text-[#6B4E00]">Paused</span>}

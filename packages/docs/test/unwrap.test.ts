@@ -73,3 +73,11 @@ test("a diagram type written on the fence line moves to its own line", () => {
     "# D\n## Flows\n   ```mermaid\n   flowchart TD\n   A --> B\n   ```",
   );
 });
+
+test("numbered or decorated section headings are the required sections", () => {
+  const md =
+    "# P\n## 1. Problem\nx\n## **2. Users**\n## 3) Goals:\n### 4.1 REQ-001: Add\n### 4.2 Notes\n```sh\n## 1. Problem\n```\n## 7. Extra";
+  expect(unwrapDoc(md)).toBe(
+    "# P\n## Problem\nx\n## Users\n## Goals\n### REQ-001: Add\n### 4.2 Notes\n```sh\n## 1. Problem\n```\n## 7. Extra",
+  );
+});

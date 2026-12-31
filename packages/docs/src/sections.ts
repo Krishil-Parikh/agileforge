@@ -36,7 +36,7 @@ export function unwrapDoc(md: string): string {
   }
   // "```mermaid flowchart TD" on one line (live run): the diagram type belongs on the next line.
   s = s.replace(/^(\s*)```mermaid[ \t]+(\S.*)$/gm, "$1```mermaid\n$1$2");
-  s = liftHeadings(s);
+  s = plainHeadings(liftHeadings(s));
   const h1 = s.search(/^# /m);
   if (h1 > 0 && h1 < 400) s = s.slice(h1);
   return s.trim();
@@ -59,6 +59,33 @@ function liftHeadings(md: string): string {
   const isHeading = levels.map((n) => n > 0);
   const shift = min - 1;
   return lines.map((l, i) => (isHeading[i] ? l.slice(shift) : l)).join("\n");
+}
+
+const SECTION_NAMES = new Map(
+  Object.values(REQUIRED_SECTIONS)
+    .flat()
+    .map((n) => [n.toLowerCase(), n]),
+);
+
+/**
+ * `## 1. Problem`, `## **Problem**`, `## Problem:` → `## Problem`; `### 4.1 REQ-001: Title` → `### REQ-001: Title`.
+ * The prompts list the sections as a numbered list, so models number the headings too. Live run: every first draft
+ * was refused for it and written a second time, minutes per document. Other headings and code fences are kept.
+ */
+function plainHeadings(md: string): string {
+  let fence = false;
+  return md
+    .split("\n")
+    .map((l) => {
+      if (/^\s*```/.test(l)) fence = !fence;
+      const m = fence ? null : /^(#{2,3}) [\s*]*(?:\d+(?:\.\d+)*[.):]?\s+)?(.*?)[\s*]*$/.exec(l);
+      if (!m) return l;
+      const text = m[2]!.replace(/^\*+/, "");
+      if (m[1] === "###") return /^REQ-\d+/i.test(text) ? `### ${text}` : l;
+      const name = SECTION_NAMES.get(text.replace(/[\s*:]+$/, "").toLowerCase());
+      return name ? `## ${name}` : l;
+    })
+    .join("\n");
 }
 
 /**

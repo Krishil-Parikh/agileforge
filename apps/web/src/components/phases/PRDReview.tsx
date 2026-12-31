@@ -11,13 +11,15 @@ interface PRDReviewProps {
   awaitingDecision: boolean;
   onAccept: (artifactId: string) => void;
   onRequestChanges: (feedback: string) => void;
+  /** What has happened since the team started writing, oldest first. */
+  progress?: { id: string; text: string; timestamp: string }[];
 }
 
 /**
  * The real documents, read by a real person. Nothing here accepts on a timer: the team starts building only when the Accept button is pressed
  * (or declines with feedback and the documents come back revised).
  */
-export const PRDReview: React.FC<PRDReviewProps> = ({ documents, awaitingDecision, onAccept, onRequestChanges }) => {
+export const PRDReview: React.FC<PRDReviewProps> = ({ documents, awaitingDecision, onAccept, onRequestChanges, progress = [] }) => {
   const [selected, setSelected] = useState(0);
   const [asking, setAsking] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -41,7 +43,14 @@ export const PRDReview: React.FC<PRDReviewProps> = ({ documents, awaitingDecisio
       </div>
 
       {documents.length === 0 ? (
-        <p className="rounded-2xl border border-[#E7E6DF] bg-[#FCFCFB] p-6 text-sm text-[#5B5B5B]">The documents are being written. They appear here when the meeting is done.</p>
+        <div className="rounded-2xl border border-[#E7E6DF] bg-[#FCFCFB] p-6 text-sm text-[#5B5B5B]">
+          <p>The team is writing the PRD, the technical approach and the design, one after the other. All three appear here together when they are finished, usually after several minutes.</p>
+          {progress.length > 0 && (
+            <ol aria-label="Progress" className="mt-4 space-y-1.5 text-[13px]">
+              {progress.map((step) => <li key={step.id} className="flex gap-3"><span className="shrink-0 tabular-nums">{step.timestamp}</span><span className="text-[#161616]">{step.text}</span></li>)}
+            </ol>
+          )}
+        </div>
       ) : (
         <>
           <div role="tablist" aria-label="Documents" className="mb-3 flex gap-1 rounded-lg border border-[#E7E6DF] bg-[#F4F3EE] p-1">

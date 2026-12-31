@@ -157,6 +157,11 @@ export function GenUIView() {
     });
   }, [snapshot.messages, snapshot.agents, smeOverlay, live, answers]);
 
+  const writingSteps = useMemo(() => {
+    const from = snapshot.messages.map((message) => /^Writing the PRD/.test(message.text)).lastIndexOf(true);
+    return from < 0 ? [] : snapshot.messages.slice(from).filter((message) => message.kind === 'system');
+  }, [snapshot.messages]);
+
   const documents = useMemo(() => snapshot.artifacts.filter((artifact) => ['art-prd', 'art-tech', 'art-design'].includes(artifact.id)), [snapshot.artifacts]);
   const artifactFiles: ArtifactFile[] | undefined = useMemo(
     () => (live ? snapshot.artifacts.filter((artifact) => artifact.markdownContent).map((artifact) => ({
@@ -365,7 +370,7 @@ export function GenUIView() {
             {viewingPhase === 'prd' && (
               <motion.div key="prd" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.24 }} className="w-full flex justify-center">
                 {live
-                  ? <PRDReview documents={documents} awaitingDecision={Boolean(documentQuestion)} onAccept={handleAcceptDocuments} onRequestChanges={handleRequestChanges} />
+                  ? <PRDReview documents={documents} awaitingDecision={Boolean(documentQuestion)} onAccept={handleAcceptDocuments} onRequestChanges={handleRequestChanges} progress={writingSteps} />
                   : <PRDPhase agents={agents} onAcceptAllAndAdvance={handlePRDAccepted} />}
               </motion.div>
             )}

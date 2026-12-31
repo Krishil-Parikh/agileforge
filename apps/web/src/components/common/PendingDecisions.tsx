@@ -9,7 +9,7 @@ interface PendingDecisionsProps {
   onAnswer: (message: WorkspaceMessage, text: string) => void;
 }
 
-function DecisionCard({ message, onAnswer }: { message: WorkspaceMessage; onAnswer: PendingDecisionsProps['onAnswer'] }) {
+export function DecisionCard({ message, onAnswer }: { message: WorkspaceMessage; onAnswer: PendingDecisionsProps['onAnswer'] }) {
   const question = message.question as WorkspaceQuestion;
   const [reply, setReply] = useState('');
   const options = question.options && question.options.length ? question.options : ['Approve', 'Decline'];

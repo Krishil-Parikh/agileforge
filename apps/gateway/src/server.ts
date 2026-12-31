@@ -1,6 +1,6 @@
 // The web app's only server: static files, the workspace contract, the standup API, and a proxy to the daemon.
 import { resolve } from "node:path";
-import { type DaemonClient, DaemonError } from "@agileforge/events";
+import { type DaemonClient, DaemonError, type Endpoint } from "@agileforge/events";
 import { problem, refuse, sse, staticFile } from "./http.ts";
 import { proxy } from "./proxy.ts";
 import { standupRoute } from "./standup/routes.ts";
@@ -17,9 +17,11 @@ export interface GatewayOptions {
   client: DaemonClient;
   port?: number;
   dist?: string;
+  /** Stops the daemon and starts it again (new model settings load at start). */
+  restart?: () => Promise<Endpoint>;
 }
 
-export function serveGateway({ client, port = DEFAULT_PORT, dist = WEB_DIST }: GatewayOptions) {
+export function serveGateway({ client, port = DEFAULT_PORT, dist = WEB_DIST, restart }: GatewayOptions) {
   const hubs = new HubRegistry(client, attachAutopilot);
 
   async function workspace(req: Request, id: string, rest: string[], url: URL): Promise<Response> {
@@ -64,6 +66,11 @@ export function serveGateway({ client, port = DEFAULT_PORT, dist = WEB_DIST }: G
           return res;
         }
         if (area === "workspace" && id) return await workspace(req, decodeURIComponent(id), rest, url);
+        if (area === "gw" && id === "restart" && req.method === "POST") {
+          if (!restart) return problem(501, "Run `virtualpod daemon restart` in a terminal.");
+          client.endpoint = await restart();
+          return Response.json({ data: { restarted: true } });
+        }
         if (area === "gw") return await toolsRoute(client, req, [id, ...rest].join("/"), url);
         return staticFile(dist, url.pathname);
       } catch (e) {

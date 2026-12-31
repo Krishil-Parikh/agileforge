@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, FileText, MessageSquareWarning, ShieldCheck } from 'lucide-react';
+import { Markdown } from '../ui/Markdown';
 import type { WorkspaceArtifact } from '../../domain/types';
 
 interface PRDReviewProps {
@@ -65,9 +66,9 @@ export const PRDReview: React.FC<PRDReviewProps> = ({ documents, awaitingDecisio
               <span>{current.title} · {current.currentVersion}</span>
               <span>{current.acceptedCount} of {current.totalRequired} signed off</span>
             </header>
-            <pre className="max-h-[52vh] overflow-y-auto whitespace-pre-wrap font-sans text-[13px] leading-[21px] text-[#161616]" data-testid="document-text">
-              {current.markdownContent || 'This document has no text yet.'}
-            </pre>
+            <div className="max-h-[52vh] overflow-y-auto" data-testid="document-text">
+              <Markdown text={current.markdownContent || 'This document has no text yet.'} />
+            </div>
           </article>
 
           <div className="mb-5 flex flex-wrap items-center gap-2 text-[11px] text-[#5B5B5B]">

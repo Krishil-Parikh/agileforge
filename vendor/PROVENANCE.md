@@ -95,3 +95,6 @@ One row per copied unit (TA §8.1). `Commit` is the pinned upstream SHA from `up
 | vendor/deepseek-harness/packages/preset/agent-preset-registry/src/definition.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/preset/agent-preset-registry/src/definition.ts | MIT | none |
 | vendor/deepseek-harness/packages/preset/agent-preset-registry/src/types.ts | deepseek-ai/deepseek-harness | 2e39e70496 | packages/preset/agent-preset-registry/src/types.ts | MIT | none |
 | vendor/deepseek-harness/.agents/notes/implemented/architecture/2026-06-13-capability-seams.md | deepseek-ai/deepseek-harness | 2e39e70496 | .agents/notes/implemented/architecture/2026-06-13-capability-seams.md | MIT | none |
+| apps/web/ | engineering council (the maintainers' own repository) | 59f66aa45e | frontend/agentic-scrum-control-plane | own work | copied, then bound to the AgileForge gateway; `src/{api,app/Live*,components/{ui,palette},views/{projects,workbench}}` are new here |
+| apps/gateway/src/standup/{state,view,transcript}.ts | engineering council (the maintainers' own repository) | 59f66aa45e | standup/{state,presentation,transcript}.py | own work | **TypeScript port** |
+| apps/web/src/views/standup/call/ | Atoll92/agent-standup | see THIRD_PARTY_NOTICES.md | ideas and some logic of its call screen | MIT | rewritten in React and TypeScript |

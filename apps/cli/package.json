@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@agileforge/events": "workspace:*",
+    "@agileforge/gateway": "workspace:*",
     "@agileforge/shared": "workspace:*",
     "@agileforge/tui": "workspace:*"
   },

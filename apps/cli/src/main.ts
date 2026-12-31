@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
-// agileforge — CLI entry. With no arguments it starts the daemon if needed and opens the TUI (design §6.1).
-// Every TUI action is also available as a CLI command (design §12).
+// agileforge — CLI entry. With no arguments it starts the daemon if needed and opens the web app; `tui` opens the
+// terminal app (design §6.1). Every app action is also available as a CLI command (design §12).
 import { discover, readService, stop } from "@agileforge/events";
 import "./commands/project.ts";
 import "./commands/durability.ts";
@@ -9,6 +9,7 @@ import "./commands/logs.ts";
 import { registerCatalog } from "./commands/catalog.ts";
 import { doctor } from "./commands/doctor.ts";
 import { needsSetup, runSetup } from "./commands/setup.ts";
+import { runWeb } from "./commands/web.ts";
 import { connect, daemonCommand } from "./connect.ts";
 import { COMMANDS, type CommandContext } from "./registry.ts";
 
@@ -17,10 +18,12 @@ registerCatalog();
 
 import { dim, green, red } from "./table.ts";
 
-const HELP = `virtualpod — an autonomous Agile software team in your terminal
+const HELP = `virtualpod — an autonomous Agile software team on your machine
 
 start here:
-  virtualpod                       open the app (first run walks you through setup)
+  virtualpod                       open the web app
+  virtualpod web [--port <n>] [--no-open]
+  virtualpod tui                   open the terminal app
   virtualpod setup                 connect a model: Gemini key and/or local Ollama (re-run any time)
   virtualpod setup --ollama-model qwen2.5-coder:7b   use one local Ollama model for everything
   virtualpod doctor                check this machine
@@ -73,15 +76,16 @@ const DISPLAY_FLAGS = /^--(theme|ascii|reduced-motion|no-color)(=|$)/;
 
 export async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
-  // Bare `agileforge` (or only display flags: --theme light --ascii --reduced-motion --no-color) opens the TUI.
-  if (!cmd || DISPLAY_FLAGS.test(cmd)) {
+  if (!cmd || cmd === "web") return runWeb(await connect(), rest);
+  // Display flags (--theme light --ascii --reduced-motion --no-color) belong to the terminal app.
+  if (cmd === "tui" || DISPLAY_FLAGS.test(cmd)) {
     // First run: no Gemini key and no Ollama yet → guided setup before the app opens.
     if (process.stdin.isTTY && (await needsSetup(await connect({ quiet: true })))) {
       console.log("Welcome to virtualpod. One quick step first: connect a model.\n");
       if ((await runSetup(() => connect({ quiet: true }), [])) !== 0) return 1;
     }
     const { runTui } = await import("@agileforge/tui");
-    await runTui({ connect: () => connect({ quiet: true }), argv });
+    await runTui({ connect: () => connect({ quiet: true }), argv: cmd === "tui" ? rest : argv });
     return 0;
   }
   if (cmd === "help" || cmd === "--help" || cmd === "-h") {

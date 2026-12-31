@@ -116,7 +116,9 @@ test("token burn pauses at > 2× the median finished task and raises budget_limi
   usage("T-2", 0.2);
   usage("T-3", 0.15);
   expect(await superviseTick(rt, act)).toEqual([]);
-  usage("T-3", 0.2); // 0.35 > 2 × 0.1 median
+  usage("T-3", 0.09); // 0.24 > 2 × 0.1 median, but too little to stop anyone
+  expect(await superviseTick(rt, act)).toEqual([]);
+  usage("T-3", 0.11);
   expect((await superviseTick(rt, act)).map((x) => x.detector)).toEqual(["token_burn"]);
   expect(log).toEqual(["pause dev-02"]);
   expect(rt.repos.approvals.where({ project_id: rt.id, kind: "budget_limit" })).toHaveLength(1);

@@ -7,7 +7,7 @@
 // | Detector    | Rule (defaults)                                        | Ladder                                        |
 // | loop        | worker LoopGuard alert (same call 3×/10 turns, error 3×)| debugging mode → ask_advisor → human          |
 // | stall       | working, no event for 10 min                            | ping → restart worker                         |
-// | token burn  | task spend > 2× median per finished task                | pause agent + budget_limit approval           |
+// | token burn  | task spend > 2× median per finished task, and > $0.25  | pause agent + budget_limit approval           |
 // | chatter     | > 20 messages in one a2a thread                         | architect decides; DMs frozen (router cap)    |
 // | scope creep | 3 write refusals on one task (leases / allowed paths)   | notify the Scrum Master: re-scope?            |
 // | drift       | merged diff touches files outside the task's paths      | flag in review                                |
@@ -26,6 +26,8 @@ export interface SupervisorActions {
 export interface SupervisorConfig {
   stallMs: number;
   burnFactor: number;
+  /** Spending less than this on a task is never an alarm: twice the median of cheap tasks is still cheap. */
+  burnFloorUsd: number;
   chatterMessages: number;
   scopeRefusals: number;
 }
@@ -33,6 +35,7 @@ export interface SupervisorConfig {
 export const DEFAULT_SUPERVISOR: SupervisorConfig = {
   stallMs: 10 * 60_000,
   burnFactor: 2,
+  burnFloorUsd: 0.25,
   chatterMessages: 20,
   scopeRefusals: 3,
 };
@@ -183,13 +186,13 @@ export async function superviseTick(
   if (median > 0)
     for (const t of tasks.filter((x) => x.stage === "working" && x.assigned_agent_id)) {
       const usd = spend(t.id);
-      if (usd <= cfg.burnFactor * median || !once(`burn:${t.id}`)) continue;
+      if (usd <= Math.max(cfg.burnFactor * median, cfg.burnFloorUsd) || !once(`burn:${t.id}`)) continue;
       await act.pause(t.assigned_agent_id!);
       requestApproval(rt, {
         kind: "budget_limit",
         title: `${t.id} spent $${usd.toFixed(2)} — ${(usd / median).toFixed(1)}× the median task`,
         payload: {
-          why: "Token burn: the agent was paused. Raise the budget for this task, or give direction.",
+          why: "This task costs much more than the others, so the agent was paused. Approve to let it continue, or say what it should do differently. Declining keeps it paused.",
           taskId: t.id,
         },
         agentId: t.assigned_agent_id,

@@ -50,7 +50,7 @@ export const SetupLive: React.FC = () => {
         {started && project.paused && <Button kind="primary" className="mt-5 px-5 py-2.5" disabled={action.busy} onClick={() => void action.run(() => api.post('resume')).then(state.reload)}>Resume</Button>}
         {!started && <Button kind="primary" className="mt-5 px-5 py-2.5" disabled={action.busy} onClick={() => void action.run(() => api.post('start')).then(() => { overview.reload(); state.reload(); })}>Start the team</Button>}
         <div className="mt-3"><Outcome action={action} /></div>
-        {project.phase === 'team_forming' && <div className="mt-8"><h2 className="mb-3 text-[17px] font-semibold">The proposed team</h2><Roster /></div>}
+        {project.phase === 'team_forming' && snapshot.agents.length > 1 && <div className="mt-8"><h2 className="mb-3 text-[17px] font-semibold">The proposed team</h2><Roster /></div>}
         {lines.length > 0 && <div className="mt-8"><h2 className="mb-2 text-[14px] font-semibold">So far</h2><ul className="space-y-1 text-[13px]">{lines.map((m) => <li key={m.id} className="flex gap-3"><span className="shrink-0 tabular-nums text-[#5B5B5B]">{m.timestamp}</span><span>{m.text}</span></li>)}</ul></div>}
       </div>
       <Card className="h-fit max-h-[75vh] overflow-y-auto p-5">
@@ -58,7 +58,7 @@ export const SetupLive: React.FC = () => {
         <Markdown text={project.problemStatement} />
         {wizard?.constraints && <><h3 className="mb-1 mt-4 text-[13px] font-semibold">Constraints</h3><p className="whitespace-pre-wrap text-[13px]">{wizard.constraints}</p></>}
         {files.length > 0 && <><h3 className="mb-1 mt-4 text-[13px] font-semibold">Files</h3><ul className="text-[12px]">{files.map((f) => <li key={f} className="break-all">{f}</li>)}</ul></>}
-        <p className="mt-4 text-[12px] text-[#5B5B5B]">Code: {project.repoPath}{project.lastActivity ? `. Last change ${clock(project.lastActivity)}` : ''}</p>
+        <p className="mt-4 text-[12px] text-[#5B5B5B]">Code: <span className="break-all">{project.repoPath}</span>{project.lastActivity ? `. Last change ${clock(project.lastActivity)}` : ''}</p>
       </Card>
     </div>
   );

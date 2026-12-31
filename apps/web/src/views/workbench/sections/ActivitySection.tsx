@@ -15,6 +15,7 @@ export function ActivitySection() {
   const [group, setGroup] = useState<Group>('story');
   const [agent, setAgent] = useState('');
   const [open, setOpen] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [shown, setShown] = useState(120);
   const after = useRef<number | null>(null);
   const lastSeq = state.data?.lastSeq;
@@ -31,6 +32,7 @@ export function ActivitySection() {
         const next = await api.get<DaemonEvent[]>(`events?after=${after.current}&limit=5000`);
         if (!active) return;
         setError(null);
+        setLoaded(true);
         if (next.length) {
           after.current = next[next.length - 1].seq;
           setEvents((previous) => [...previous, ...next.filter((e) => e.type !== 'agent.text_delta')].slice(-KEEP));
@@ -56,7 +58,7 @@ export function ActivitySection() {
         </select>
       </div>
       {error && <Problem>{error}</Problem>}
-      {rows.length === 0 ? <Empty>Nothing of this kind has happened yet.</Empty> : (
+      {rows.length === 0 && !loaded ? !error && <p role="status" className="py-6 text-[13px] text-[#5B5B5B]">Loading…</p> : rows.length === 0 ? <Empty>Nothing of this kind has happened yet.</Empty> : (
         <ol className="divide-y divide-[#EDECE7] border-y border-[#E2E0D9] text-[13px]">
           {rows.slice(0, shown).map((e) => (
             <li key={e.seq}>

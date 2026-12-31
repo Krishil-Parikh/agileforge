@@ -1,7 +1,7 @@
 // Flaky policy (plan P9-09; TA §19): a failing test is re-run once, in isolation, on the same candidate.
 // Pass on re-run ⇒ flaky: it does NOT block the merge, it is marked (for the QA screen's flaky list) and a
 // small fix task card is produced for the sprint backlog. Still failing ⇒ stable failure, blocks.
-import { pytestPython } from "@agileforge/shared";
+import { killTree, ownGroup, pytestPython } from "@agileforge/shared";
 import { shell, type TestRun } from "./runner.ts";
 
 export interface FlakyOutcome {
@@ -35,8 +35,9 @@ async function rerunOne(root: string, runner: string, testId: string, timeoutMs:
     stdout: "pipe",
     stderr: "pipe",
     windowsHide: true,
+    ...ownGroup,
   });
-  const timer = setTimeout(() => p.kill("SIGKILL"), timeoutMs);
+  const timer = setTimeout(() => killTree(p.pid, "SIGKILL"), timeoutMs);
   try {
     await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
     return await p.exited;

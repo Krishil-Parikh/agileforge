@@ -3,7 +3,7 @@
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { normalizePytest, pytestPython, pytestWithJUnit } from "@agileforge/shared";
+import { killTree, nestedTestEnv, normalizePytest, ownGroup, pytestPython, pytestWithJUnit } from "@agileforge/shared";
 
 export interface TestCase {
   id: string;
@@ -118,7 +118,8 @@ export async function runSuite(
   root: string,
   opts: { override?: string; timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<TestRun> {
-  const junit = join(mkdtempSync(join(tmpdir(), "af-qa-")), "junit.xml");
+  const dir = mkdtempSync(join(tmpdir(), "af-qa-"));
+  const junit = join(dir, "junit.xml");
   // One interpreter for QA and the developer's run_tests: the first whose pytest really collects (shared/python.ts).
   const py = pytestPython();
   const det = opts.override
@@ -141,11 +142,12 @@ export async function runSuite(
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
-    env: { ...process.env, CI: "1" },
+    env: { ...process.env, ...nestedTestEnv(dir), CI: "1" },
     windowsHide: true,
+    ...ownGroup,
   });
-  const timer = setTimeout(() => p.kill("SIGKILL"), opts.timeoutMs ?? 20 * 60_000);
-  opts.signal?.addEventListener("abort", () => p.kill("SIGTERM"));
+  const timer = setTimeout(() => killTree(p.pid, "SIGKILL"), opts.timeoutMs ?? 20 * 60_000);
+  opts.signal?.addEventListener("abort", () => killTree(p.pid));
   const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
   const exitCode = await p.exited;
   clearTimeout(timer);

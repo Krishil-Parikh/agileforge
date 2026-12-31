@@ -6,7 +6,7 @@ import type { LLMError, ModelRef, StopReason, StreamEvent, Usage } from "../type
 export interface NormalizeOptions {
   model: ModelRef;
   /** Converts provider usage into ours (cost computed from our catalog). */
-  usage: (u: { input: number; output: number; cacheRead: number }) => Usage;
+  usage: (u: { input: number; output: number; cacheRead: number; cost: { total: number } }) => Usage;
 }
 
 const STOP: Record<string, StopReason> = {

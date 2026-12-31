@@ -10,6 +10,8 @@ export interface ModelInfo {
   contextWindow: number;
   maxOutputTokens: number;
   reasoning: boolean;
+  /** Reasoning cannot be switched off. */
+  alwaysReasons?: boolean;
   tools: boolean;
   vision: boolean;
   /** USD per 1M tokens. */
@@ -80,6 +82,18 @@ export const BUILTIN_MODELS: ModelInfo[] = [
     tools: true,
     vision: false,
     price: { input: 0, output: 0, cachedInput: 0 },
+  },
+  {
+    // GET openrouter.ai/api/v1/models, 2026-12-31. Other OpenRouter models are looked up when first used.
+    provider: "openrouter",
+    id: "qwen/qwen3.8-27b",
+    kind: "chat",
+    contextWindow: 262_144,
+    maxOutputTokens: 32_768,
+    reasoning: true,
+    tools: true,
+    vision: true,
+    price: { input: 0.06, output: 1.96, cachedInput: 0.059 },
   },
   {
     provider: "fake",

@@ -22,6 +22,7 @@ export interface PiModel {
   maxTokens: number;
   headers?: Record<string, string>;
   compat?: Record<string, unknown>;
+  thinkingLevelMap?: Record<string, string | null>;
 }
 type PiText = { type: "text"; text: string };
 type PiImage = { type: "image"; data: string; mimeType: string };
@@ -132,6 +133,8 @@ export function toPiModel(info: ModelInfo, api: string, baseUrl: string): PiMode
     reasoning: info.reasoning,
     contextWindow: info.contextWindow,
     maxTokens: info.maxOutputTokens || 8192,
+    // null = pi-ai does not ask to switch reasoning off, which such a model rejects.
+    ...(info.alwaysReasons ? { thinkingLevelMap: { off: null } } : {}),
   };
 }
 

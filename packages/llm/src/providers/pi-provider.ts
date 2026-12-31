@@ -15,6 +15,8 @@ export interface PiBackedConfig {
   catalog: ModelCatalog;
   /** pi-ai compat overrides for OpenAI-compatible hosts pi does not auto-detect (merged over detectCompat). */
   compat?: Record<string, unknown>;
+  /** Use the cost the provider reports for the request instead of catalog prices (OpenRouter). */
+  reportedCost?: boolean;
   /** Optional adjustment of model info (e.g. discovered Ollama context window). */
   modelInfo?: (id: string) => Promise<ReturnType<ModelCatalog["get"]>>;
 }
@@ -67,7 +69,7 @@ export async function* piBackedStream(cfg: PiBackedConfig, req: ProviderStreamRe
           cachedInputTokens: u.cacheRead,
           outputTokens: u.output,
         };
-        return { ...base, costUsd: costOf(cfg.catalog, ref, base) };
+        return { ...base, costUsd: cfg.reportedCost ? u.cost.total : costOf(cfg.catalog, ref, base) };
       },
     });
   } catch (e) {

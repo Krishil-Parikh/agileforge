@@ -1,7 +1,14 @@
 // Roster rules + lane/skill assignment (plan P8-08, TA §14.2–14.3).
 import { expect, test } from "bun:test";
 import { loadSkills, SKILLS_DIR } from "@agileforge/memory";
-import { type ComplexitySignals, developersFor, maxParallelFor, proposeRoster, scoreComplexity } from "../src/index.ts";
+import {
+  type ComplexitySignals,
+  developersFor,
+  maxParallelFor,
+  proposeRoster,
+  scoreComplexity,
+  statedTags,
+} from "../src/index.ts";
 
 const skills = loadSkills([SKILLS_DIR]).skills.map((s) => ({ name: s.name, stackTags: s.stackTags }));
 const sig = (over: Partial<ComplexitySignals>): ComplexitySignals => ({
@@ -110,4 +117,9 @@ test("parallelism follows the staffed team (wizard maxDevelopers, +/− edits), 
   expect([grown.developers, grown.maxParallel]).toEqual([3, 3]);
   const shrunk = applyEdits(r, [{ action: "remove_developer" }]);
   expect([shrunk.developers, shrunk.maxParallel]).toEqual([1, 1]);
+});
+
+test("an empty repository takes its stack from the problem statement", () => {
+  expect(statedTags("A Python CLI, tested with pytest.")).toEqual(["python", "pytest"]);
+  expect(statedTags("A web shop")).toEqual([]);
 });

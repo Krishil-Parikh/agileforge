@@ -83,6 +83,12 @@ function defaultSkills(lane: Lane, python: boolean, ml: boolean): string[] {
   }
 }
 
+/** With no code to look at, the stack is whatever the problem statement asks for by name. */
+export function statedTags(problem: string): string[] {
+  const said: string[] = problem.toLowerCase().match(/[a-z]+/g) ?? [];
+  return ["python", "pytest", "fastapi", "django", "flask"].filter((t) => said.includes(t));
+}
+
 const DEV_NAME: Record<string, [string, string]> = {
   frontend: ["fe", "Dev FE"],
   backend: ["be", "Dev BE"],

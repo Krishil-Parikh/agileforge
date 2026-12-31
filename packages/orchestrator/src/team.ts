@@ -8,7 +8,7 @@ import { type Complexity, computeComplexity } from "./complexity.ts";
 import type { ProjectRuntime } from "./hub.ts";
 import { ingestReport } from "./ingesting.ts";
 import type { PhaseOutcome, PhaseRunner } from "./lifecycle.ts";
-import { proposeRoster, type Roster } from "./roster.ts";
+import { proposeRoster, type Roster, statedTags } from "./roster.ts";
 import { ensureDeveloper } from "./single-task.ts";
 
 export interface TeamFormingOptions {
@@ -124,7 +124,7 @@ async function computeProposal(rt: ProjectRuntime, opts: TeamFormingOptions): Pr
   }));
   const base = proposeRoster({
     complexity,
-    tags: report?.stack.tags ?? [],
+    tags: report?.stack.tags.length ? report.stack.tags : statedTags(rt.project.problem_statement),
     lanes: report?.stack.lanes ?? {},
     skills,
     ...(wiz.maxDevelopers ? { developers: wiz.maxDevelopers } : {}),

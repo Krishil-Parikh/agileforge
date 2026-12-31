@@ -6,7 +6,9 @@ import { buildView } from "../src/standup/view.ts";
 import { diffSnapshots } from "../src/workspace/diff.ts";
 import { ProjectFeed, TERMINAL_LINES } from "../src/workspace/feed.ts";
 import { linkNotes } from "../src/workspace/memory.ts";
+import { buildMessages } from "../src/workspace/messages.ts";
 import { approvalMessages, gateMessages } from "../src/workspace/questions.ts";
+import type { Sources } from "../src/workspace/sources.ts";
 import { parseStandup, readableTurn } from "../src/workspace/text.ts";
 import { type WireSnapshot, wireMeetId } from "../src/workspace/wire.ts";
 import { ev } from "./fake-daemon.ts";
@@ -148,5 +150,26 @@ test("memory: wiki links and folders connect notes, each pair once", () => {
   expect(e.map((x) => [x.source, x.relation, x.target])).toEqual([
     ["decisions/0001.md", "links to", "hot.md"],
     ["decisions/0002.md", "same folder", "decisions/0001.md"],
+  ]);
+});
+
+test("documents: each finished writing step is told, other model calls are not", () => {
+  const f = new ProjectFeed();
+  const usage = (purpose: string) =>
+    ev("llm.usage", {
+      provider: "p",
+      model: "m",
+      purpose,
+      inputTokens: 1,
+      cachedInputTokens: 0,
+      outputTokens: 1,
+      costUsd: 0,
+    });
+  for (const p of ["critique", "doc-prd", "doc-prd:retry", "doc-mermaid-fix:DESIGN.md"]) f.add(usage(p));
+  const src = { feed: f, approvals: [], overview: {}, state: { agents: [], tasks: [] } } as unknown as Sources;
+  expect(buildMessages(src).map((m) => m.message.text)).toEqual([
+    "The first draft of the PRD is written.",
+    "The PRD was missing something and is rewritten.",
+    "Repaired a diagram in the documents.",
   ]);
 });

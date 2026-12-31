@@ -41,6 +41,11 @@ const TERMINAL_ONLY = new Set([
   "qa.test_result",
 ]);
 
+/** A model call that finished a step of the PRD, technical approach or design: the only sign of life while they are written. */
+function isDocumentStep(ev: AnyEvent): boolean {
+  return ev.type === "llm.usage" && ev.payload.purpose.startsWith("doc-");
+}
+
 export class ProjectFeed {
   lastSeq = 0;
   /** Everything worth telling, oldest first. */
@@ -52,7 +57,7 @@ export class ProjectFeed {
   /** Returns true when the project state may have changed too (not just a terminal). */
   add(ev: AnyEvent): boolean {
     this.lastSeq = Math.max(this.lastSeq, ev.seq);
-    if (STORY.has(ev.type)) this.story.push(ev);
+    if (STORY.has(ev.type) || isDocumentStep(ev)) this.story.push(ev);
     if (ev.agentId) this.terminal(ev.agentId, ev);
     return !TERMINAL_ONLY.has(ev.type);
   }

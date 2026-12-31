@@ -20,6 +20,22 @@ const PHASE_LINE: Record<string, string> = {
   verifying: "Verifying every requirement against the integrated code.",
 };
 
+const DOC_STEP: Record<string, string> = {
+  "doc-prd": "The first draft of the PRD is written.",
+  "doc-prd:retry": "The PRD was missing something and is rewritten.",
+  "doc-ta": "The first draft of the technical approach is written.",
+  "doc-ta:retry": "The technical approach was missing something and is rewritten.",
+  "doc-design": "The first draft of the design is written.",
+  "doc-design:retry": "The design was missing something and is rewritten.",
+};
+
+/** What a finished "doc-…" model call means for the reader. */
+function documentStep(purpose: string): string | null {
+  if (purpose.startsWith("doc-mermaid-fix")) return "Repaired a diagram in the documents.";
+  if (purpose.startsWith("doc-consistency")) return "Corrected a place where the documents disagreed.";
+  return DOC_STEP[purpose] ?? null;
+}
+
 export function displayName(src: Sources, id: string | null | undefined): string {
   if (!id) return "Scrum Master";
   if (id === "sme" || id === "human") return "You";
@@ -38,6 +54,8 @@ function narrate(ev: AnyEvent, src: Sources): string | null {
       return ev.payload.to === "completed"
         ? "The final branch integrated is ready. Every requirement was verified."
         : (PHASE_LINE[ev.payload.to] ?? null);
+    case "llm.usage":
+      return documentStep(ev.payload.purpose);
     case "project.paused":
       return `The run is paused${ev.payload.reason ? `: ${ev.payload.reason}` : "."}`;
     case "project.resumed":

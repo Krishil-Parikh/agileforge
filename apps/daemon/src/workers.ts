@@ -1,6 +1,7 @@
 // Worker supervisor (TA §5): one OS process per agent; restart on crash and replay from the last durable cursor
 // (the worker reconciles its own ledger on start); stop with SIGTERM then SIGKILL.
 import { join } from "node:path";
+import { NO_KEYS_ENV } from "@agileforge/llm";
 import { type AgentHost, agentPaths, type ProjectRuntime } from "@agileforge/orchestrator";
 import { killTree, randomToken } from "@agileforge/shared";
 import { parseJson } from "@agileforge/store";
@@ -70,7 +71,7 @@ export class WorkerSupervisor implements AgentHost {
       resolveReady = r;
     });
     const profilePath = join(import.meta.dir, "..", "..", "..", "profiles", `${opts.profile}.md`);
-    const proc = Bun.spawn([process.execPath, WORKER_ENTRY], {
+    const proc = Bun.spawn([process.execPath, "--no-env-file", WORKER_ENTRY], {
       env: {
         ...process.env,
         AF_DAEMON_URL: this.d.daemonUrl(),
@@ -87,8 +88,7 @@ export class WorkerSupervisor implements AgentHost {
         ...(this.d.autoApprove ? { AF_AUTO_APPROVE: "1" } : {}),
         ...(this.d.sandbox ? { AF_SANDBOX: this.d.sandbox } : {}),
         // Keys never reach workers (TA §22.3).
-        GEMINI_API_KEY: "",
-        GOOGLE_API_KEY: "",
+        ...NO_KEYS_ENV,
       },
       stdout: "ignore",
       stderr: "pipe",

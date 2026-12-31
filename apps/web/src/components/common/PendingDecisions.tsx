@@ -80,13 +80,24 @@ export function DecisionCard({ message, onAnswer }: { message: WorkspaceMessage;
 /** Decisions the backend is waiting on, shown wherever the person happens to be (live backend only). */
 export const PendingDecisions: React.FC<PendingDecisionsProps> = ({ questions, kinds, onAnswer }) => {
   const shown = questions.filter((message) => message.question && kinds.includes(message.question.kind));
+  // Tucked away it stays a button that says how many wait; a new question opens it again.
+  const newest = shown[shown.length - 1]?.id ?? '';
+  const [hidden, setHidden] = useState('');
   if (shown.length === 0) return null;
+  if (hidden === newest)
+    return (
+      <button type="button" onClick={() => setHidden('')} className="fixed bottom-4 right-4 z-[90] flex items-center gap-2 rounded-full border border-[#161616] bg-[#161616] px-4 py-2 text-xs font-medium text-[#FCFCFB] shadow-xl">
+        <ShieldAlert className="h-3.5 w-3.5" />
+        {shown.length === 1 ? '1 decision waits for you' : `${shown.length} decisions wait for you`}
+      </button>
+    );
   return (
     <section
       role="region"
       aria-label="Decisions waiting for you"
       className="fixed bottom-4 right-4 z-[90] flex max-h-[80vh] w-[min(420px,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto"
     >
+      <button type="button" onClick={() => setHidden(newest)} className="self-end rounded-lg border border-[#D5D3CA] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#5B5B5B] shadow-sm hover:text-[#161616]">Hide for now</button>
       {shown.map((message) => (
         <DecisionCard key={message.id} message={message} onAnswer={onAnswer} />
       ))}

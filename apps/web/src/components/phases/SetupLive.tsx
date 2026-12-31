@@ -34,19 +34,20 @@ export const SetupLive: React.FC = () => {
   return (
     <div className="grid w-full max-w-[1080px] gap-10 px-6 py-10 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div>
-        <h1 className="mb-5 text-[26px] font-semibold tracking-tight">{started ? 'The team is getting ready' : 'Ready when you are'}</h1>
+        <h1 className="mb-5 text-[26px] font-semibold tracking-tight">{!started ? 'Ready when you are' : project.paused ? 'The run is stopped' : 'The team is getting ready'}</h1>
         <ol className="space-y-1">
           {STEPS.map((s) => {
             const i = ORDER.indexOf(s.phase);
             const status = i < at ? 'done' : i === at && started ? 'now' : 'next';
             return (
               <li key={s.phase} className="flex gap-3 py-2" aria-current={status === 'now' ? 'step' : undefined}>
-                <span aria-hidden className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${status === 'done' ? 'bg-[#161616]' : status === 'now' ? 'animate-pulse bg-[#E60000]' : 'border-2 border-[#D5D3CA]'}`} />
+                <span aria-hidden className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${status === 'done' ? 'bg-[#161616]' : status === 'now' ? `bg-[#E60000] ${project.paused ? '' : 'animate-pulse'}` : 'border-2 border-[#D5D3CA]'}`} />
                 <div><p className={`text-[14px] font-medium ${status === 'next' ? 'text-[#5B5B5B]' : ''}`}>{s.title}{status === 'done' && <span className="font-normal text-[#5B5B5B]">, done</span>}</p><p className="text-[13px] text-[#5B5B5B]">{s.phase === 'ingesting' && ingest.data?.report ? `Read ${ingest.data.report.graph?.files ?? 0} source files into ${ingest.data.report.memory?.notes ?? 0} notes.` : s.note}</p></div>
               </li>
             );
           })}
         </ol>
+        {started && project.paused && <Button kind="primary" className="mt-5 px-5 py-2.5" disabled={action.busy} onClick={() => void action.run(() => api.post('resume')).then(state.reload)}>Resume</Button>}
         {!started && <Button kind="primary" className="mt-5 px-5 py-2.5" disabled={action.busy} onClick={() => void action.run(() => api.post('start')).then(() => { overview.reload(); state.reload(); })}>Start the team</Button>}
         <div className="mt-3"><Outcome action={action} /></div>
         {project.phase === 'team_forming' && <div className="mt-8"><h2 className="mb-3 text-[17px] font-semibold">The proposed team</h2><Roster /></div>}

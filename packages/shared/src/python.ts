@@ -8,6 +8,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { normalizePytest } from "./test-command.ts";
 
 export const PYTHON_CANDIDATES = ["python", "python3"] as const;
 const PROBE_FILE = "test_af_probe.py";
@@ -54,4 +55,26 @@ export function pytestPython(
   }
   if (!opts.probe) cached = chosen;
   return chosen;
+}
+
+/**
+ * The interpreter for one project: the first that can collect the project's own tests. A one-line probe cannot tell
+ * (live run, todo-list-1 T-001: `python` crashed on the probe because of an old pytest-asyncio, which the project's
+ * pytest.ini turns off, so QA used MSYS2's python3, which has no SQLAlchemy, and failed a suite that passed).
+ * `run` executes a command line where the tests will run (the sandbox, for an agent) and returns its exit code.
+ * Falls back to pytestPython() when neither can collect.
+ */
+export async function projectPython(
+  command: string | undefined,
+  run: (command: string) => Promise<number | null>,
+  opts: { env?: Record<string, string | undefined>; fallback?: () => string } = {},
+): Promise<string> {
+  const pinned = (opts.env ?? process.env).AF_PYTHON;
+  if (pinned) return pinned;
+  const fallback = opts.fallback ?? pytestPython;
+  const own = command?.trim() ?? "pytest";
+  if (!/^pytest(?:\.exe)?(?=\s|$)/.test(own) || /[|;&<>\n]/.test(own)) return fallback();
+  for (const bin of PYTHON_CANDIDATES)
+    if ((await run(`${normalizePytest(own, bin)} --collect-only -q -p no:cacheprovider`)) === 0) return bin;
+  return fallback();
 }

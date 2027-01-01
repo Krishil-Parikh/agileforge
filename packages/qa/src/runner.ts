@@ -3,7 +3,15 @@
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { killTree, nestedTestEnv, normalizePytest, ownGroup, pytestPython, pytestWithJUnit } from "@agileforge/shared";
+import {
+  killTree,
+  nestedTestEnv,
+  normalizePytest,
+  ownGroup,
+  projectPython,
+  pytestWithJUnit,
+  shellArgv,
+} from "@agileforge/shared";
 
 export interface TestCase {
   id: string;
@@ -105,12 +113,21 @@ export function parseJUnit(xml: string): TestCase[] {
   return out;
 }
 
-export function shell(command: string): string[] {
-  if (process.platform === "win32") {
-    const bash = Bun.which("bash");
-    return bash ? [bash, "-lc", command] : ["cmd.exe", "/d", "/s", "/c", command];
+/** Runs a command quietly in `root`; its exit code. */
+export async function exitCode(root: string, command: string, timeoutMs = 60_000): Promise<number | null> {
+  const p = Bun.spawn(shellArgv(command), {
+    cwd: root,
+    stdout: "ignore",
+    stderr: "ignore",
+    windowsHide: true,
+    ...ownGroup,
+  });
+  const timer = setTimeout(() => killTree(p.pid, "SIGKILL"), timeoutMs);
+  try {
+    return await p.exited;
+  } finally {
+    clearTimeout(timer);
   }
-  return ["/bin/sh", "-c", command];
 }
 
 /** Runs the suite in `root`. `override` replaces the detected command (project config / task card). */
@@ -120,11 +137,13 @@ export async function runSuite(
 ): Promise<TestRun> {
   const dir = mkdtempSync(join(tmpdir(), "af-qa-"));
   const junit = join(dir, "junit.xml");
-  // One interpreter for QA and the developer's run_tests: the first whose pytest really collects (shared/python.ts).
-  const py = pytestPython();
-  const det = opts.override
-    ? { runner: "custom", ...withJUnit(opts.override, junit, py) }
-    : detectCommand(root, junit, py);
+  const plan = (py: string) =>
+    opts.override ? { runner: "custom", ...withJUnit(opts.override, junit, py) } : detectCommand(root, junit, py);
+  // One interpreter for QA and the developer's run_tests: the first that collects this project (shared/python.ts).
+  const det =
+    plan("python")?.command === plan("python3")?.command
+      ? plan("python")
+      : plan(await projectPython(opts.override, (c) => exitCode(root, c)));
   const started = Date.now();
   if (!det)
     return {
@@ -138,7 +157,7 @@ export async function runSuite(
       output: "no test runner detected",
       durationMs: 0,
     };
-  const p = Bun.spawn(shell(det.command), {
+  const p = Bun.spawn(shellArgv(det.command), {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
@@ -149,18 +168,18 @@ export async function runSuite(
   const timer = setTimeout(() => killTree(p.pid, "SIGKILL"), opts.timeoutMs ?? 20 * 60_000);
   opts.signal?.addEventListener("abort", () => killTree(p.pid));
   const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
-  const exitCode = await p.exited;
+  const code = await p.exited;
   clearTimeout(timer);
   const tests = det.junit && existsSync(junit) ? parseJUnit(readFileSync(junit, "utf8")) : [];
   const failed = tests.filter((t) => t.status === "failed").length;
   return {
-    ok: exitCode === 0 && failed === 0,
+    ok: code === 0 && failed === 0,
     runner: det.runner,
     command: det.command,
     tests,
     passed: tests.filter((t) => t.status === "passed").length,
     failed,
-    exitCode,
+    exitCode: code,
     output: `${out}\n${err}`.slice(-50_000),
     durationMs: Date.now() - started,
   };

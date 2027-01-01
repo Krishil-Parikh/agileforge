@@ -2,8 +2,8 @@
 // acceptance checks (each REQ maps to a test id that must exist and pass), and the contract checks (each
 // agreed contract carries its own verification command). Structured results; the integrator turns them into
 // qa.* events. qa imports only gitops/shared (TA §6.3) — no events, no orchestrator.
-import { killTree, ownGroup } from "@agileforge/shared";
-import { runSuite, shell, type TestCase, type TestRun } from "./runner.ts";
+import { killTree, ownGroup, shellArgv } from "@agileforge/shared";
+import { runSuite, type TestCase, type TestRun } from "./runner.ts";
 
 export interface AcceptanceCheck {
   reqId: string;
@@ -33,7 +33,13 @@ export interface CandidateReport {
 }
 
 async function runCheck(root: string, command: string, timeoutMs: number): Promise<{ ok: boolean; output: string }> {
-  const p = Bun.spawn(shell(command), { cwd: root, stdout: "pipe", stderr: "pipe", windowsHide: true, ...ownGroup });
+  const p = Bun.spawn(shellArgv(command), {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+    ...ownGroup,
+  });
   const timer = setTimeout(() => killTree(p.pid, "SIGKILL"), timeoutMs);
   try {
     const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);

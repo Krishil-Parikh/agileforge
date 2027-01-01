@@ -6,7 +6,7 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { globCovers } from "@agileforge/shared";
+import { globCovers, shellArgv } from "@agileforge/shared";
 import type { ContractKind } from "@agileforge/store";
 
 export interface CheckResult {
@@ -23,14 +23,6 @@ export interface CheckInput {
 }
 
 const checkCommand = (spec: string): string | null => /^\s*check-command:\s*(.+)$/im.exec(spec)?.[1]?.trim() ?? null;
-
-function shellArgv(command: string): string[] {
-  if (process.platform === "win32") {
-    const bash = Bun.which("bash");
-    return bash ? [bash, "-lc", command] : ["cmd.exe", "/d", "/s", "/c", command];
-  }
-  return ["/bin/sh", "-c", command];
-}
 
 async function runShell(root: string, command: string): Promise<CheckResult> {
   const p = Bun.spawn(shellArgv(command), { cwd: root, stdout: "pipe", stderr: "pipe", windowsHide: true });

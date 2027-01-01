@@ -1,6 +1,6 @@
 // pytestPython: the first of python, python3 whose pytest can collect a test; AF_PYTHON pins it.
 import { expect, test } from "bun:test";
-import { normalizePytest, pytestPython, pytestWithJUnit } from "../src/index.ts";
+import { normalizePytest, projectPython, pytestPython, pytestWithJUnit } from "../src/index.ts";
 
 const env = {};
 
@@ -32,4 +32,22 @@ test("a bare pytest runs on the chosen interpreter; a named interpreter is left 
   expect(pytestWithJUnit("pytest -q", "j.xml", "python3")).toBe(
     'python3 -m pytest -q --continue-on-collection-errors --junitxml="j.xml"',
   );
+});
+
+test("the project's own tests pick the interpreter (todo-list-1: only `python` had SQLAlchemy)", async () => {
+  const ran: string[] = [];
+  const only = (bin: string) => async (c: string) => (ran.push(c), c.startsWith(`${bin} `) ? 0 : 2);
+  const o = { env, fallback: () => "fallback" };
+  expect(await projectPython("pytest tests/a.py -v", only("python"), o)).toBe("python");
+  expect(ran).toEqual(["python -m pytest tests/a.py -v --collect-only -q -p no:cacheprovider"]);
+  expect(await projectPython(undefined, only("python3"), o)).toBe("python3");
+  expect(await projectPython("pytest", only("neither"), o)).toBe("fallback");
+});
+
+test("the project probe never runs a chained command, and AF_PYTHON still wins", async () => {
+  const never = async () => {
+    throw new Error("probed");
+  };
+  expect(await projectPython("pytest && ./deploy.sh", never, { env, fallback: () => "fallback" })).toBe("fallback");
+  expect(await projectPython("pytest", never, { env: { AF_PYTHON: "py" } })).toBe("py");
 });

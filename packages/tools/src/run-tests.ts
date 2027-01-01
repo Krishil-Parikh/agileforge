@@ -2,7 +2,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { nestedTestEnv, normalizePytest, pytestPython, pytestWithJUnit } from "@agileforge/shared";
+import { nestedTestEnv, normalizePytest, projectPython, pytestWithJUnit } from "@agileforge/shared";
 import { z } from "zod";
 import { capTail } from "./truncate.ts";
 import { defineTool, type TestCaseResult, type ToolContext } from "./types.ts";
@@ -127,8 +127,19 @@ const decode = (s: string) =>
 
 export async function runTests(ctx: ToolContext, filter?: string, command?: string) {
   // Same interpreter as the QA gate (shared/python.ts), so a local pass means a QA pass.
-  const py = pytestPython();
-  const runner = command ? customRunner(command, py) : detectRunner(ctx.root, py);
+  const plan = (py: string) => (command ? customRunner(command, py) : detectRunner(ctx.root, py));
+  const probe = async (c: string) =>
+    (
+      await ctx.sandbox.run(c, {
+        cwd: ctx.root,
+        timeoutMs: 60_000,
+        ...(ctx.signal ? { signal: ctx.signal } : {}),
+      })
+    ).exitCode;
+  const runner =
+    plan("python")?.command("x") === plan("python3")?.command("x")
+      ? plan("python")
+      : plan(await projectPython(command, probe));
   if (!runner)
     return {
       ok: false,
